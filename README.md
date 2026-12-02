@@ -1,6 +1,6 @@
 # ki-dev-bewerbung
 
-Ablauf-Paket für [ki-dev](../ki-dev): Aus einer Stelle, den eigenen
+Ablauf-Paket für [ki-dev](https://github.com/blaumohn/ki-dev): Aus einer Stelle, den eigenen
 Lebenslauf-Daten und einer Anschreiben-Vorlage entsteht ein Vorschlag.
 Ein zweiter Agent prüft ihn nur lesend gegen die Daten, dann gibt der
 Mensch frei.

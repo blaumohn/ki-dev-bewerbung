@@ -5,8 +5,10 @@ Lebenslauf-Daten und einer Anschreiben-Vorlage entsteht ein Vorschlag.
 Ein zweiter Agent prüft ihn nur lesend gegen die Daten, dann gibt der
 Mensch frei.
 
-**Stand: Entwurf.** Es gibt noch keinen Ablauf und keinen Code. Die
-Arbeit steht in den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
+**Stand: Entwurf.** Der Ablauf schreibt einen Entwurf, prüft Belege und
+Platzhalter, legt ihn ab und hält zur Freigabe. Der zweite Agent
+fehlt noch. Die Arbeit steht in den Vorgängen (Präfix `bewerbung`,
+Epic `bewerbung-wml`).
 
 ## Gedanke
 
@@ -19,6 +21,53 @@ Arbeit steht in den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
   Lebenslauf-Daten stehen; Erfundenes wird zurückgewiesen.
 - **Klein anfangen:** Erste Scheibe sind Entwerfer, Prüfer und Halt zur
   Freigabe. Stellenseiten lesen und der Update-Ablauf kommen danach.
+
+## Start
+
+Der Ablauf braucht ki-dev und `bd`. Diese Befehle laufen im Ordner
+dieses Repos:
+
+```sh
+ki-dev workdir init /tmp/fall --bead-title "Bewerbung" \
+  --handoff-max-chars 20000 \
+  --copy beispiele/fall/stelle.md \
+  --copy beispiele/fall/lebenslauf.yaml \
+  --copy beispiele/fall/vorlage.md
+(cd /tmp/fall && bd update VORGANG --description "Erfundene Bewerbung")
+ki-dev -f bewerbung start VORGANG --profile profil.toml
+```
+
+`VORGANG` ist die Kennung, die der erste Befehl ausgibt. Die
+Beschreibung ist Pflicht. `--handoff-max-chars` setzt, wie lang Stelle,
+Lebenslauf-Daten und Vorlage zusammen sein dürfen; ohne Angabe gelten
+5000 Zeichen.
+
+Ein Beispiel für `profil.toml`; das Modell wählst du selbst:
+
+```toml
+workdir = "/tmp/fall"
+access_profile = "write"
+
+[finalization]
+target_workdir = "/tmp/fall"
+target_ref = "refs/heads/main"
+commit_message = "Bewerbung"
+
+[entwerfer]
+executor = "claude"
+model = "MODELL"
+effort = "medium"
+```
+
+Am Halt liegen `ausgabe/vorschlag.yaml` und `ausgabe/anschreiben.md`
+im Fallordner. Lies beide und antworte dann:
+
+```sh
+ki-dev -f bewerbung resume LAUF --answer '{"event": "freigeben"}'
+```
+
+`LAUF` steht in der Ausgabe von `start`. Statt `freigeben` geht auch
+`ablehnen`. Beides beendet den Lauf, die Dateien bleiben liegen.
 
 ## Abgrenzung
 

@@ -1,0 +1,23 @@
+Rolle: Entwerfer.
+Schreibe einen Entwurf für die Bewerbung auf die Stelle unten. Er
+besteht aus dem Vorschlag und dem Anschreiben.
+
+Regeln:
+- Jede Aussage über die Person muss in den Lebenslauf-Daten stehen,
+  im Vorschlag und im Anschreiben. Erfinde nichts.
+- Nenne im Vorschlag je Aussage:
+  - text: die Aussage in einem Satz,
+  - beleg: den Weg zum Eintrag in den Lebenslauf-Daten, mit Punkten
+    getrennt; Listen zählen ab 0, etwa liste.0.feld,
+  - wert: genau den Wert dieses Eintrags. Erlaubt ist nur ein einzelner
+    Wert (Text, Zahl, Ja/Nein oder leer). Belege Listen und Zuordnungen
+    je Element, etwa kenntnisse.datenbanken.0.
+- Schreibe das Anschreiben in Markdown nach der Vorlage. Ersetze jeden
+  Text in spitzen Klammern.
+- Lass alle Platzhalter in doppelten geschweiften Klammern unverändert
+  stehen. Füge keine anderen hinzu. Suche nicht nach Kontaktdaten.
+- Stehen unten Befunde, behebe jeden davon.
+- Lege selbst keine Dateien an; den Entwurf legt der Ablauf ab.
+
+Antworte zum Schluss mit genau einem JSON-Objekt:
+{"event": "done", "vorschlag": {"aussagen": [{"text": "…", "beleg": "…", "wert": …}]}, "anschreiben": "…"}

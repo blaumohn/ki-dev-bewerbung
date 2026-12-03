@@ -1,0 +1,129 @@
+# Aus Stelle, Lebenslauf-Daten und Anschreiben-Vorlage entsteht ein
+# Entwurf. Danach hält der Lauf, bis der Mensch freigibt.
+name = "bewerbung"
+ops = "./bewerbung_ops"
+start = "einlesen"
+final = ["finished"]
+
+[vocabulary]
+kinds = ["work", "wait", "final"]
+events = ["eingelesen", "done", "korrektur", "freigeben", "ablehnen"]
+operations = ["einlesen", "ablage", "turn", "ask"]
+context = ["stelle", "lebenslauf", "vorlage", "befunde"]
+
+[roles.entwerfer]
+beads = "none"
+worktree = "write"
+
+[op.einlesen]
+do = "lesen"
+input = []
+output.stelle = ["stelle"]
+output.lebenslauf = ["lebenslauf"]
+output.vorlage = ["vorlage"]
+success = "eingelesen"
+
+[op.ablage]
+do = "ablegen"
+input = ["vorschlag", "anschreiben", "lebenslauf", "vorlage"]
+output.befunde = ["befunde"]
+events = ["done", "korrektur"]
+
+[[state]]
+id = "einlesen"
+kind = "work"
+operation = [{ do = "einlesen", repeatable = true }]
+
+[[state]]
+id = "entwurf"
+kind = "work"
+actor = "Entwerfer"
+
+[[state.operation]]
+do = "turn"
+role = "entwerfer"
+template = "entwerfer"
+context = [
+  { use = "stelle" }, { use = "lebenslauf" },
+  { use = "vorlage" }, { use = "befunde" },
+]
+[state.operation.input]
+stelle = "einlesen"
+lebenslauf = "einlesen"
+vorlage = "einlesen"
+befunde = { from = "ablage", optional = true }
+
+[state.answer_schema]
+required = ["vorschlag", "anschreiben"]
+
+[state.answer_schema.properties.anschreiben]
+type = "string"
+minLength = 1
+
+[state.answer_schema.properties.vorschlag]
+type = "object"
+required = ["aussagen"]
+additionalProperties = false
+
+[state.answer_schema.properties.vorschlag.properties.aussagen]
+type = "array"
+minItems = 1
+
+[state.answer_schema.properties.vorschlag.properties.aussagen.items]
+type = "object"
+required = ["text", "beleg", "wert"]
+additionalProperties = false
+
+[state.answer_schema.properties.vorschlag.properties.aussagen.items.properties]
+text = { type = "string", minLength = 1 }
+beleg = { type = "string", minLength = 1 }
+# Ein einzelner Eintrag der Lebenslauf-Daten, keine Liste oder Zuordnung.
+wert = { type = ["string", "number", "boolean", "null"] }
+
+[[state]]
+id = "ablage"
+kind = "work"
+operation = [{ do = "ablage", repeatable = true }]
+
+[[state]]
+id = "freigabe"
+kind = "wait"
+actor = "Mensch"
+operation = [{ do = "ask", template = "freigabe" }]
+
+[[state]]
+id = "finished"
+kind = "final"
+
+[[transition]]
+source = "einlesen"
+event = "eingelesen"
+target = "entwurf"
+
+[[transition]]
+source = "entwurf"
+event = "done"
+target = "ablage"
+
+[[transition]]
+source = "ablage"
+event = "done"
+target = "freigabe"
+
+[[transition]]
+source = "ablage"
+event = "korrektur"
+target = "entwurf"
+hint = "Befunde an den Entwerfer"
+
+[[transition]]
+source = "freigabe"
+event = "freigeben"
+target = "finished"
+hint = "Entwurf unter ausgabe/ verwenden"
+
+[[transition]]
+source = "freigabe"
+event = "ablehnen"
+target = "finished"
+hint = "Entwurf unter ausgabe/ bleibt liegen"

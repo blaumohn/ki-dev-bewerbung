@@ -1,0 +1,13 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[[tool.ki-dev.handoff.preflight.checks]]
+name = "pytest"
+argv = ["python", "-m", "pytest"]
+timeout_s = 300
+
+[[tool.ki-dev.handoff.preflight.checks]]
+name = "ruff"
+argv = ["ruff", "check", "."]
+timeout_s = 120

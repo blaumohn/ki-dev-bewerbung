@@ -1,0 +1,6 @@
+# Erfundene Kontaktwerte. Das Paket liest diese Datei nicht, nur Tests.
+kontakt:
+  name: Toni Beispiel
+  anschrift: Erfundene Gasse 7, 00000 Musterstadt
+  telefon: "+49 000 1234567"
+  email: toni.beispiel@example.org

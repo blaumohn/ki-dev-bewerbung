@@ -1,0 +1,20 @@
+# Erfundene Person und erfundene Stationen.
+profil:
+  berufsbezeichnung: Softwareentwicklung
+  jahre_python: 5
+stationen:
+  - firma: Nordlicht Software AG
+    rolle: Entwicklung von Webdiensten
+    von: "2021-04"
+    bis: "2026-09"
+  - firma: Datenhof eG
+    rolle: Werkstudium Datenpflege
+    von: "2019-10"
+    bis: "2021-03"
+kenntnisse:
+  datenbanken:
+    - PostgreSQL
+    - SQLite
+  sprachen:
+    deutsch: Muttersprache
+    englisch: verhandlungssicher

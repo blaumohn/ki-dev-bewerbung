@@ -2,8 +2,8 @@ Der Entwurf liegt im Arbeitsordner:
 - ausgabe/vorschlag.yaml
 - ausgabe/anschreiben.md
 
-Bitte lies beide Dateien. Der freie Text des Anschreibens wurde noch
-nicht gegen die Lebenslauf-Daten geprüft.
+Bitte lies beide Dateien. Ein KI-Prüfer hat sie gegen die
+Lebenslauf-Daten gelesen. Er kann Fehler übersehen.
 
 Antworte mit genau einem JSON-Objekt:
 - {"event": "freigeben"}

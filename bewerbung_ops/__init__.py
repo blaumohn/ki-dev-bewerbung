@@ -63,14 +63,23 @@ def _stelle(turn):
 
 
 def _lebenslauf(turn):
-    daten = yaml.safe_dump(
-        turn.data["lebenslauf"], allow_unicode=True, sort_keys=False
-    )
+    daten = _als_yaml(turn.data["lebenslauf"])
     return ["", "## Lebenslauf-Daten", "", daten]
 
 
 def _vorlage(turn):
     return ["", "## Vorlage", "", turn.data["vorlage"]]
+
+
+def _entwurf(turn):
+    return [
+        "", "## Entwurf: vorschlag", "", _als_yaml(turn.data["vorschlag"]),
+        "", "## Entwurf: anschreiben", "", turn.data["anschreiben"],
+    ]
+
+
+def _als_yaml(daten):
+    return yaml.safe_dump(daten, allow_unicode=True, sort_keys=False)
 
 
 def _befunde(turn):
@@ -87,6 +96,7 @@ PLUG = Plug(
         "stelle": _stelle,
         "lebenslauf": _lebenslauf,
         "vorlage": _vorlage,
+        "entwurf": _entwurf,
         "befunde": _befunde,
     },
 )

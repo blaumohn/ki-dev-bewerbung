@@ -1,4 +1,4 @@
-"""Läufe der echten bewerbung.toml; nur die Rolle ist ein mock."""
+"""Läufe der echten bewerbung.toml; nur die Rollen sind mocks."""
 
 import json
 import os
@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+import tomllib
 import yaml
 
 WURZEL = Path(__file__).resolve().parent.parent
@@ -19,9 +20,10 @@ KONTAKT = yaml.safe_load(
 )["kontakt"]
 VORLAGE = (BEISPIELE / "fall" / "vorlage.md").read_text("utf-8")
 PLATZHALTER = re.findall(r"\{\{[^{}]*\}\}", VORLAGE)
-ROLLENTEXT = (
-    WURZEL / "templates" / "bewerbung" / "entwerfer.txt"
-).read_text("utf-8")
+VORLAGEN = WURZEL / "templates" / "bewerbung"
+ROLLENTEXT = (VORLAGEN / "entwerfer.txt").read_text("utf-8")
+PRUEFER_TEXT = (VORLAGEN / "pruefer.txt").read_text("utf-8")
+OK = {"event": "ok", "befunde": []}
 
 
 @dataclass
@@ -50,9 +52,11 @@ class Fall:
         )
         return json.loads(ergebnis.stdout)
 
-    def starte(self, *antworten):
+    def starte(self, *antworten, pruefer=(OK,)):
+        """Lauf mit den Antworten des Entwerfers und des Prüfers."""
         profil = self.laeufe.parent / "profil.toml"
-        profil.write_text(_profil(self.ordner, antworten), "utf-8")
+        rollen = {"entwerfer": antworten, "pruefer": pruefer}
+        profil.write_text(_profil(self.ordner, rollen), "utf-8")
         return self.rufe(
             "start", self.bead, "--profile", str(profil),
             "--run-id", "lauf",
@@ -63,14 +67,14 @@ class Fall:
             "resume", "lauf", "--answer", json.dumps({"event": ereignis})
         )
 
-    def uebergaben(self):
-        """Übergaben an den Entwerfer in der Reihenfolge des Laufs."""
+    def uebergaben(self, rollentext=ROLLENTEXT):
+        """Übergaben an eine Rolle in der Reihenfolge des Laufs."""
         ordner = self.laufordner / "handoffs" / "turns"
         texte = [
             p.read_text("utf-8") for p in sorted(ordner.rglob("*"))
             if p.is_file()
         ]
-        return [t for t in texte if t.startswith(ROLLENTEXT.rstrip())]
+        return [t for t in texte if t.startswith(rollentext.rstrip())]
 
 
 def _befehl(argv, env, ordner):
@@ -82,23 +86,26 @@ def _befehl(argv, env, ordner):
     return ergebnis
 
 
-def _profil(ordner, antworten):
+def _profil(ordner, rollen):
     def text(wert):
         # JSON-Text ist auch ein gültiger TOML-Text.
         return json.dumps(wert, ensure_ascii=False)
 
-    return "\n".join([
+    zeilen = [
         f"workdir = {text(str(ordner))}",
         'access_profile = "write"',
         "[finalization]",
         f"target_workdir = {text(str(ordner))}",
         'target_ref = "refs/heads/main"',
         'commit_message = "Test"',
-        "[entwerfer]",
-        'executor = "mock"',
-        f"answers = {text([json.dumps(a) for a in antworten])}",
-        "",
-    ])
+    ]
+    for rolle, antworten in rollen.items():
+        zeilen += [
+            f"[{rolle}]",
+            'executor = "mock"',
+            f"answers = {text([json.dumps(a) for a in antworten])}",
+        ]
+    return "\n".join([*zeilen, ""])
 
 
 @pytest.fixture
@@ -225,6 +232,9 @@ def test_korrektur_geht_mit_befund_zum_entwerfer(fall, schlecht, befund):
     erste, zweite = fall.uebergaben()
     assert befund not in erste
     assert befund in zweite
+    # Nur der zweite Entwurf kam zum Prüfer.
+    (pruefung,) = fall.uebergaben(PRUEFER_TEXT)
+    assert "Zweiter Entwurf." in pruefung
     assert _gefundene_kontaktwerte(fall.laufordner, fall.ausgabe) == []
 
 
@@ -239,6 +249,7 @@ def test_bei_korrektur_schreibt_die_ablage_nichts(fall, schlecht):
 
     assert status["state"] == "entwurf"
     assert not fall.ausgabe.exists()
+    assert fall.uebergaben(PRUEFER_TEXT) == []
 
 
 def _liste_als_wert():
@@ -326,3 +337,100 @@ def test_uebergabe_enthaelt_nur_rollentext_und_falldaten(fall):
     assert re.fullmatch(
         r"## Befunde zum letzten Entwurf\n\n- [^\n]+", befunde
     )
+
+
+def test_befunde_des_pruefers_gehen_zum_entwerfer(fall):
+    schlecht, gut = _antwort("Erfundenes."), _antwort("Zweiter Entwurf.")
+    befunde = ["„Leitete zehn Teams“ fehlt.", "„Spricht Dänisch“ fehlt."]
+    korrektur = {"event": "korrektur", "befunde": befunde}
+
+    status = fall.starte(schlecht, gut, pruefer=(korrektur, OK))
+
+    assert (status["status"], status["state"]) == (
+        "awaiting_input", "freigabe",
+    )
+    erste, zweite = fall.uebergaben()
+    rest = zweite.removeprefix(erste.rstrip()).strip().splitlines()
+    assert rest == [
+        "## Befunde zum letzten Entwurf", "",
+        *(f"- {befund}" for befund in befunde),
+    ]
+    _, zweite_pruefung = fall.uebergaben(PRUEFER_TEXT)
+    assert "Zweiter Entwurf." in zweite_pruefung
+    assert "Erfundenes." not in zweite_pruefung
+    assert befunde[0] not in zweite_pruefung
+    assert _abgelegt(fall) == (gut["vorschlag"], gut["anschreiben"])
+    assert _gefundene_kontaktwerte(fall.laufordner, fall.ausgabe) == []
+
+
+def test_pruefer_antwort_ohne_befunde_wird_abgelehnt(fall):
+    status = fall.starte(_antwort(), pruefer=({"event": "ok"},))
+
+    assert status["state"] == "pruefung"
+    abgelehnt = [
+        zeile for zeile in _ereignisse(fall)
+        if zeile["event"] == "protocol_error"
+    ]
+    assert "befunde" in abgelehnt[0]["reason"]
+
+
+def test_pruefer_ist_eigene_rolle_und_liest_nur():
+    ablauf = tomllib.loads(ABLAUF.read_text("utf-8"))
+    (entwurf,), (pruefung,) = (
+        zustand["operation"] for zustand in ablauf["state"]
+        if zustand["id"] in ("entwurf", "pruefung")
+    )
+
+    assert entwurf["role"] == "entwerfer"
+    assert pruefung["role"] == "pruefer"
+    assert pruefung["session"] == "fresh"
+    assert ablauf["roles"]["pruefer"] == {
+        "beads": "none", "worktree": "read", "purpose": "review",
+    }
+
+
+def test_pruefer_uebergabe_enthaelt_nur_rollentext_und_entwurf(fall):
+    antwort = _antwort()
+
+    fall.starte(antwort)
+
+    (uebergabe,) = fall.uebergaben(PRUEFER_TEXT)
+    (entwerfer,) = fall.uebergaben()
+    falldaten = entwerfer.removeprefix(ROLLENTEXT.rstrip()).strip()
+    rest = uebergabe.removeprefix(PRUEFER_TEXT.rstrip()).strip()
+    # Stelle, Lebenslauf-Daten und Vorlage wie beim Entwerfer.
+    assert rest.startswith(falldaten)
+    entwurf = rest.removeprefix(falldaten).strip()
+    kopf, _, inhalt = entwurf.partition("## Entwurf: vorschlag")
+    vorschlag, _, anschreiben = inhalt.partition("## Entwurf: anschreiben")
+    assert kopf == ""
+    assert yaml.safe_load(vorschlag) == antwort["vorschlag"]
+    assert anschreiben.strip() == antwort["anschreiben"].strip()
+
+
+def test_rollentext_des_pruefers_verlangt_belege_und_korrektur(fall):
+    fall.starte(_antwort())
+
+    (uebergabe,) = fall.uebergaben(PRUEFER_TEXT)
+    auftrag = " ".join(uebergabe.partition("## Stelle")[0].split())
+    for satz in (
+        (
+            "besteht aus vorschlag und anschreiben. Prüfe beide nur gegen "
+            "die Lebenslauf-Daten"
+        ),
+        (
+            "vorschlag: Prüfe bei jeder Aussage, ob text zu beleg und wert "
+            "passt."
+        ),
+        (
+            "anschreiben: Prüfe, ob jede Aussage über die Person durch die "
+            "Lebenslauf-Daten belegt ist."
+        ),
+        (
+            "Jede unbelegte Aussage ist ein eigener Befund. Zitiere sie "
+            "darin wörtlich."
+        ),
+        "Antworte bei mindestens einem Befund mit korrektur, sonst mit ok.",
+        '{"event": "korrektur", "befunde": ["…"]}',
+    ):
+        assert satz in auftrag

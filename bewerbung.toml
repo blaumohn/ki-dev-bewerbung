@@ -1,5 +1,6 @@
 # Aus Stelle, Lebenslauf-Daten und Anschreiben-Vorlage entsteht ein
-# Entwurf. Danach hält der Lauf, bis der Mensch freigibt.
+# Entwurf. Ein Prüfer liest ihn gegen die Lebenslauf-Daten. Danach hält
+# der Lauf, bis der Mensch freigibt.
 name = "bewerbung"
 ops = "./bewerbung_ops"
 start = "einlesen"
@@ -7,13 +8,18 @@ final = ["finished"]
 
 [vocabulary]
 kinds = ["work", "wait", "final"]
-events = ["eingelesen", "done", "korrektur", "freigeben", "ablehnen"]
+events = ["eingelesen", "done", "ok", "korrektur", "freigeben", "ablehnen"]
 operations = ["einlesen", "ablage", "turn", "ask"]
-context = ["stelle", "lebenslauf", "vorlage", "befunde"]
+context = ["stelle", "lebenslauf", "vorlage", "entwurf", "befunde"]
 
 [roles.entwerfer]
 beads = "none"
 worktree = "write"
+
+[roles.pruefer]
+beads = "none"
+worktree = "read"
+purpose = "review"
 
 [op.einlesen]
 do = "lesen"
@@ -86,6 +92,34 @@ kind = "work"
 operation = [{ do = "ablage", repeatable = true }]
 
 [[state]]
+id = "pruefung"
+kind = "work"
+actor = "Prüfer"
+
+[[state.operation]]
+do = "turn"
+role = "pruefer"
+session = "fresh"
+template = "pruefer"
+context = [
+  { use = "stelle" }, { use = "lebenslauf" },
+  { use = "vorlage" }, { use = "entwurf" },
+]
+[state.operation.input]
+stelle = "einlesen"
+lebenslauf = "einlesen"
+vorlage = "einlesen"
+vorschlag = "entwurf"
+anschreiben = "entwurf"
+
+[state.answer_schema]
+required = ["befunde"]
+
+[state.answer_schema.properties.befunde]
+type = "array"
+items = { type = "string", minLength = 1 }
+
+[[state]]
 id = "freigabe"
 kind = "wait"
 actor = "Mensch"
@@ -108,10 +142,21 @@ target = "ablage"
 [[transition]]
 source = "ablage"
 event = "done"
-target = "freigabe"
+target = "pruefung"
 
 [[transition]]
 source = "ablage"
+event = "korrektur"
+target = "entwurf"
+hint = "Befunde an den Entwerfer"
+
+[[transition]]
+source = "pruefung"
+event = "ok"
+target = "freigabe"
+
+[[transition]]
+source = "pruefung"
 event = "korrektur"
 target = "entwurf"
 hint = "Befunde an den Entwerfer"

@@ -6,9 +6,9 @@ Ein zweiter Agent prüft ihn nur lesend gegen die Daten, dann gibt der
 Mensch frei.
 
 **Stand: Entwurf.** Der Ablauf schreibt einen Entwurf, prüft Belege und
-Platzhalter, legt ihn ab und hält zur Freigabe. Der zweite Agent
-fehlt noch. Die Arbeit steht in den Vorgängen (Präfix `bewerbung`,
-Epic `bewerbung-wml`).
+Platzhalter und legt ihn ab. Ein zweiter Agent prüft ihn gegen die
+Lebenslauf-Daten, dann hält der Lauf zur Freigabe. Die Arbeit steht in
+den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
 
 ## Gedanke
 
@@ -54,6 +54,11 @@ target_ref = "refs/heads/main"
 commit_message = "Bewerbung"
 
 [entwerfer]
+executor = "claude"
+model = "MODELL"
+effort = "medium"
+
+[pruefer]
 executor = "claude"
 model = "MODELL"
 effort = "medium"

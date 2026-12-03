@@ -37,6 +37,13 @@ def ablegen(context):
     return {"event": "done", "befunde": []}
 
 
+def auswerten(context):
+    """Nach den Befunden des Prüfers entscheiden: ohne Befund ``ok``."""
+    gefunden = context.inputs["befunde"]
+    ereignis = "korrektur" if gefunden else "ok"
+    return {"event": ereignis, "befunde": gefunden}
+
+
 def _als_json(lebenslauf):
     """Laufdaten und Antworten sind JSON; YAML kennt dazu Datumswerte.
 

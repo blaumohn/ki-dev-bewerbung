@@ -9,8 +9,7 @@ Regeln:
   brauchen keinen Beleg im Lebenslauf.
 - Jede unbelegte Aussage ist ein eigener Befund. Zitiere sie darin
   wörtlich.
-- Antworte bei mindestens einem Befund mit korrektur, sonst mit ok.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:
-- ohne Befund: {"event": "ok", "befunde": []}
-- mit Befund: {"event": "korrektur", "befunde": ["…"]}
+- ohne Befund: {"event": "done", "befunde": []}
+- mit Befund: {"event": "done", "befunde": ["…"]}

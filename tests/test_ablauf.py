@@ -23,7 +23,13 @@ PLATZHALTER = re.findall(r"\{\{[^{}]*\}\}", VORLAGE)
 VORLAGEN = WURZEL / "templates" / "bewerbung"
 ROLLENTEXT = (VORLAGEN / "entwerfer.txt").read_text("utf-8")
 PRUEFER_TEXT = (VORLAGEN / "pruefer.txt").read_text("utf-8")
-OK = {"event": "ok", "befunde": []}
+
+
+def _pruefung(*befunde):
+    return {"event": "done", "befunde": list(befunde)}
+
+
+OHNE_BEFUND = _pruefung()
 
 
 @dataclass
@@ -52,7 +58,7 @@ class Fall:
         )
         return json.loads(ergebnis.stdout)
 
-    def starte(self, *antworten, pruefer=(OK,)):
+    def starte(self, *antworten, pruefer=(OHNE_BEFUND,)):
         """Lauf mit den Antworten des Entwerfers und des Prüfers."""
         profil = self.laeufe.parent / "profil.toml"
         rollen = {"entwerfer": antworten, "pruefer": pruefer}
@@ -342,9 +348,10 @@ def test_uebergabe_enthaelt_nur_rollentext_und_falldaten(fall):
 def test_befunde_des_pruefers_gehen_zum_entwerfer(fall):
     schlecht, gut = _antwort("Erfundenes."), _antwort("Zweiter Entwurf.")
     befunde = ["„Leitete zehn Teams“ fehlt.", "„Spricht Dänisch“ fehlt."]
-    korrektur = {"event": "korrektur", "befunde": befunde}
 
-    status = fall.starte(schlecht, gut, pruefer=(korrektur, OK))
+    status = fall.starte(
+        schlecht, gut, pruefer=(_pruefung(*befunde), OHNE_BEFUND)
+    )
 
     assert (status["status"], status["state"]) == (
         "awaiting_input", "freigabe",
@@ -363,8 +370,59 @@ def test_befunde_des_pruefers_gehen_zum_entwerfer(fall):
     assert _gefundene_kontaktwerte(fall.laufordner, fall.ausgabe) == []
 
 
+def test_freigabe_erst_nach_pruefung_ohne_befund(fall):
+    entwuerfe = [_antwort(f"Entwurf {n}.") for n in (1, 2, 3)]
+    pruefungen = (
+        _pruefung("Erster Befund."),
+        _pruefung("Zweiter Befund."),
+    )
+
+    # Ohne dritte Prüferantwort hält der mock-Executor in pruefung.
+    status = fall.starte(*entwuerfe, pruefer=pruefungen)
+
+    assert status["state"] == "pruefung"
+    assert len(fall.uebergaben()) == 3
+    assert "Entwurf 3." in fall.uebergaben(PRUEFER_TEXT)[-1]
+
+
+@pytest.mark.parametrize(
+    "antwort",
+    [
+        {"event": ereignis, "befunde": befunde}
+        for ereignis in ("ok", "korrektur")
+        for befunde in ([], ["Unbelegt."])
+    ],
+    ids=["ok-leer", "ok-befund", "korrektur-leer", "korrektur-befund"],
+)
+def test_ereignis_des_pruefers_ausser_done_wird_abgelehnt(fall, antwort):
+    status = fall.starte(_antwort(), pruefer=(antwort,))
+
+    assert status["state"] == "pruefung"
+    abgelehnt = [
+        zeile for zeile in _ereignisse(fall)
+        if zeile["event"] == "protocol_error"
+    ]
+    assert "pruefung.event: enum" in abgelehnt[0]["reason"]
+    assert len(fall.uebergaben()) == 1
+
+
+def test_auswertung_ruft_kein_modell_auf():
+    ablauf = tomllib.loads(ABLAUF.read_text("utf-8"))
+    (zustand,) = (
+        z for z in ablauf["state"] if z["id"] == "auswertung"
+    )
+
+    assert zustand == {
+        "id": "auswertung",
+        "kind": "work",
+        "operation": [{"do": "auswerten", "repeatable": True}],
+    }
+    # Die Operation ist an eine Ablauffunktion gebunden, nicht an turn.
+    assert ablauf["op"]["auswerten"]["do"] == "auswerten"
+
+
 def test_pruefer_antwort_ohne_befunde_wird_abgelehnt(fall):
-    status = fall.starte(_antwort(), pruefer=({"event": "ok"},))
+    status = fall.starte(_antwort(), pruefer=({"event": "done"},))
 
     assert status["state"] == "pruefung"
     abgelehnt = [
@@ -408,7 +466,7 @@ def test_pruefer_uebergabe_enthaelt_nur_rollentext_und_entwurf(fall):
     assert anschreiben.strip() == antwort["anschreiben"].strip()
 
 
-def test_rollentext_des_pruefers_verlangt_belege_und_korrektur(fall):
+def test_rollentext_des_pruefers_verlangt_befunde_und_nur_done(fall):
     fall.starte(_antwort())
 
     (uebergabe,) = fall.uebergaben(PRUEFER_TEXT)
@@ -430,7 +488,9 @@ def test_rollentext_des_pruefers_verlangt_belege_und_korrektur(fall):
             "Jede unbelegte Aussage ist ein eigener Befund. Zitiere sie "
             "darin wörtlich."
         ),
-        "Antworte bei mindestens einem Befund mit korrektur, sonst mit ok.",
-        '{"event": "korrektur", "befunde": ["…"]}',
+        '{"event": "done", "befunde": []}',
+        '{"event": "done", "befunde": ["…"]}',
     ):
         assert satz in auftrag
+    assert set(re.findall(r'"event": "(\w+)"', auftrag)) == {"done"}
+    assert not re.search(r"\b(ok|korrektur)\b", auftrag)

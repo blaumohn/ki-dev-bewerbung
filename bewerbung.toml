@@ -9,7 +9,7 @@ final = ["finished"]
 [vocabulary]
 kinds = ["work", "wait", "final"]
 events = ["eingelesen", "done", "ok", "korrektur", "freigeben", "ablehnen"]
-operations = ["einlesen", "ablage", "turn", "ask"]
+operations = ["einlesen", "ablage", "auswerten", "turn", "ask"]
 context = ["stelle", "lebenslauf", "vorlage", "entwurf", "befunde"]
 
 [roles.entwerfer]
@@ -34,6 +34,13 @@ do = "ablegen"
 input = ["vorschlag", "anschreiben", "lebenslauf", "vorlage"]
 output.befunde = ["befunde"]
 events = ["done", "korrektur"]
+
+# Ob der Entwurf zur Freigabe geht, folgt allein aus der Liste.
+[op.auswerten]
+do = "auswerten"
+input = ["befunde"]
+output.befunde = ["befunde"]
+events = ["ok", "korrektur"]
 
 [[state]]
 id = "einlesen"
@@ -120,6 +127,11 @@ type = "array"
 items = { type = "string", minLength = 1 }
 
 [[state]]
+id = "auswertung"
+kind = "work"
+operation = [{ do = "auswerten", repeatable = true }]
+
+[[state]]
 id = "freigabe"
 kind = "wait"
 actor = "Mensch"
@@ -152,11 +164,16 @@ hint = "Befunde an den Entwerfer"
 
 [[transition]]
 source = "pruefung"
+event = "done"
+target = "auswertung"
+
+[[transition]]
+source = "auswertung"
 event = "ok"
 target = "freigabe"
 
 [[transition]]
-source = "pruefung"
+source = "auswertung"
 event = "korrektur"
 target = "entwurf"
 hint = "Befunde an den Entwerfer"

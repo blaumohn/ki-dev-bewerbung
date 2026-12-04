@@ -83,8 +83,10 @@ ki-dev -f bewerbung.toml resume 0001 \
 Das Programm hängt den Hinweis an `ausgabe/hinweise.yaml` an. Die KI
 überarbeitet dann ihren letzten Entwurf, Programm und Prüfer prüfen neu,
 und der Lauf hält wieder zur Freigabe. Frühere Hinweise gelten weiter,
-der neueste geht vor. Ohne Hinweis, mit leerem Hinweis oder mit mehr als
-2000 Zeichen weist ki-dev die Antwort ab, und der Lauf bleibt am Halt.
+der neueste geht vor. Derselbe Hinweis zweimal direkt nacheinander zählt
+einmal. Ein neuer Lauf löscht die Hinweise des früheren Laufs. Ohne
+Hinweis, mit leerem Hinweis oder mit mehr als 2000 Zeichen weist ki-dev
+die Antwort ab, und der Lauf bleibt am Halt.
 Ein Hinweis ersetzt keinen Beleg: Was du darin über dich schreibst, muss
 in den Lebenslauf-Daten stehen, sonst bleibt es ein Befund. Der Prüfer
 sieht den Hinweis nicht. Schreib keine Kontaktdaten hinein; sie setzt
@@ -224,6 +226,10 @@ schreibt nichts. Ebenso bricht es bei einem kaputten Platzhalter wie
   bestehende Ordner darüber bleiben, wie sie sind. Das Ziel darf nicht
   im Bewerbungsordner liegen.
 - `--ueberschreiben` ersetzt bestehende Dateien im Ziel.
+
+Ist der Ordner `0001` im Ziel ein symbolischer Link, bricht das Skript
+ab und schreibt nichts. Ein leerer Kontaktwert, auch nur aus Leerzeichen,
+zählt wie ein fehlender.
 
 **Demo-Lauf.** Ohne Kontaktdatei setzt das Skript eingebaute Demo-Daten
 ein und sagt es. Das geht mit jedem Benutzer, auch ohne Ablauf, hier mit

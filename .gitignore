@@ -5,3 +5,5 @@ __pycache__/
 /beispiele/fall/bewerbungen/
 /beispiele/fall/laeufe/
 /beispiele/fall/profile/
+# Restdatei, wenn das Schreiben der Hinweise abbricht.
+**/ausgabe/*.neu

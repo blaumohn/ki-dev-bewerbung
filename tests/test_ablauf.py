@@ -12,7 +12,7 @@ import pytest
 import tomllib
 import yaml
 
-from bewerbung_ops.pruefung import hinweise_merken
+from bewerbung_ops.pruefung import hinweise_loeschen, hinweise_merken
 
 WURZEL = Path(__file__).resolve().parent.parent
 ABLAUF = WURZEL / "bewerbung.toml"
@@ -983,9 +983,12 @@ def test_neuer_lauf_beginnt_ohne_alte_hinweise(gross):
     alt = gross.ausgabe / "hinweise.yaml"
     alt.parent.mkdir()
     alt.write_text(yaml.safe_dump(["Alter Hinweis."]), "utf-8")
+    rest = gross.ausgabe / ".hinweise.yaml.neu"
+    rest.write_text(yaml.safe_dump(["Halber Hinweis."]), "utf-8")
     gross.starte(_antwort(), _antwort("Zweiter."), pruefer=(OHNE_BEFUND,) * 2)
 
     assert not alt.exists()
+    assert not rest.exists()
     _aendere(gross, ERSTER)
 
     assert yaml.safe_load(alt.read_text("utf-8")) == [ERSTER]
@@ -1002,3 +1005,43 @@ def test_merken_ist_wiederholbar_und_atomar(tmp_path):
     assert [p.name for p in ausgabe.iterdir()] == ["hinweise.yaml"]
     gespeichert = yaml.safe_load((ausgabe / "hinweise.yaml").read_text("utf-8"))
     assert gespeichert == [ERSTER, ZWEITER]
+
+
+def test_einlesen_loescht_auch_eine_restdatei(tmp_path):
+    ausgabe = tmp_path / "ausgabe"
+    ausgabe.mkdir()
+    for name in ("hinweise.yaml", ".hinweise.yaml.neu", "anschreiben.md"):
+        (ausgabe / name).write_text("- Alter Hinweis.\n", "utf-8")
+
+    hinweise_loeschen(tmp_path)
+    hinweise_loeschen(tmp_path)
+
+    assert [p.name for p in ausgabe.iterdir()] == ["anschreiben.md"]
+
+
+def test_merken_laesst_nach_einem_fehler_keine_restdatei(
+    tmp_path, monkeypatch
+):
+    def fehler(*_argumente):
+        raise OSError("voll")
+
+    monkeypatch.setattr(Path, "replace", fehler)
+    with pytest.raises(OSError, match="voll"):
+        hinweise_merken(tmp_path, ERSTER)
+
+    assert list((tmp_path / "ausgabe").iterdir()) == []
+
+
+def test_restdatei_der_hinweise_ist_ausgeschlossen():
+    ergebnis = subprocess.run(
+        [
+            "git", "-C", str(WURZEL), "check-ignore", "--no-index",
+            "ausgabe/.hinweise.yaml.neu",
+            "beispiele/x/ausgabe/.hinweise.yaml.neu",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    assert len(ergebnis.stdout.splitlines()) == 2

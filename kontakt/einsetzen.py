@@ -79,7 +79,7 @@ def _ausfuehren(argumente):
     ziel = _zielordner(argumente.ziel, bewerbung)
     eingang = _eingang_lesen(ausgabe)
     werte = _platzhalterwerte(_kontakt_lesen())
-    fertig = _ersetzen(eingang, werte)
+    fertig = _ersetzen(ausgabe, eingang, werte)
     _bestand_pruefen(ziel, fertig, argumente.ueberschreiben)
     try:
         _schreiben(ziel, fertig)
@@ -236,12 +236,15 @@ def _yaml_zuordnung(pfad, text):
 
 
 def _platzhalterwerte(kontakt):
+    """Werte je Platzhalter; ein leerer Wert zählt als fehlend."""
     return {
-        "{{kontakt." + feld + "}}": wert for feld, wert in kontakt.items()
+        "{{kontakt." + feld + "}}": wert
+        for feld, wert in kontakt.items()
+        if wert.strip()
     }
 
 
-def _ersetzen(eingang, werte):
+def _ersetzen(ausgabe, eingang, werte):
     """Fertiger Inhalt je Datei; ein fehlender Wert bricht ab."""
     fehlend = {}
 
@@ -267,12 +270,20 @@ def _ersetzen(eingang, werte):
                 allow_unicode=True,
                 sort_keys=False,
             )
-        except (yaml.YAMLError, RecursionError):
-            raise Abbruch(f"{name} lässt sich nicht schreiben.") from None
+        except Abbruch:
+            raise
+        # Auch ValueError, etwa bei einer Zahl mit tausenden Stellen.
+        except Exception:  # noqa: BLE001
+            # Ohne Ursache: Sie könnte Inhalt der Datei zitieren.
+            raise Abbruch(
+                f"{ausgabe / name} lässt sich nicht schreiben."
+            ) from None
     if fehlend:
         # repr macht Steuerzeichen im Namen sichtbar.
         namen = ", ".join(repr(name) for name in fehlend)
-        raise Abbruch(f"Kein Wert für Platzhalter: {namen}")
+        raise Abbruch(
+            f"Kein Wert für Platzhalter: {namen} (fehlt oder ist leer)"
+        )
     try:
         return {name: text.encode("utf-8") for name, text in fertig.items()}
     except UnicodeEncodeError:
@@ -300,13 +311,18 @@ def _klammern_pruefen(name, wert):
 
 
 def _in_texten(wert, einsetzen):
-    """Kopie mit ersetzten Texten; Schlüssel bleiben unverändert."""
+    """Kopie mit ersetzten Texten; Schlüssel bleiben unverändert.
+
+    Die Elemente eines YAML-Sets (!!set) sind Werte und werden ersetzt.
+    """
     if isinstance(wert, str):
         return einsetzen(wert)
     if isinstance(wert, dict):
         return {k: _in_texten(v, einsetzen) for k, v in wert.items()}
     if isinstance(wert, list | tuple):
         return [_in_texten(v, einsetzen) for v in wert]
+    if isinstance(wert, set | frozenset):
+        return {_in_texten(v, einsetzen) for v in wert}
     return wert
 
 

@@ -482,5 +482,43 @@ def test_readme_beschreibt_das_einsetzen():
         "--ziel ORDNER",
         "--ueberschreiben",
         "Demo-Lauf",
+        "Ist der Ordner `0001` im Ziel ein symbolischer Link",
+        "Ein leerer Kontaktwert",
     ):
         assert teil in abschnitt
+
+
+@pytest.mark.parametrize("wert", ["", " ", "\t \n"])
+def test_leerer_kontaktwert_bricht_ab(fall, wert):
+    fall.kontakt_schreiben({**KONTAKT, "telefon": wert})
+    fall.abbruch("{{kontakt.telefon}}", "leer")
+
+
+@pytest.mark.parametrize("zahl", ["0x" + "f" * 5000, "0b" + "1" * 20000])
+def test_fehler_beim_schreiben_der_yaml_nennt_den_pfad(fall, zahl):
+    lebenslauf = fall.ausgabe / "lebenslauf.yaml"
+    lebenslauf.write_text(
+        f"name: '{{{{kontakt.name}}}}'\nzahl: {zahl}\n", "utf-8"
+    )
+    fall.abbruch(str(lebenslauf), "nicht schreiben")
+
+
+def test_platzhalter_im_yaml_set_wird_ersetzt(fall):
+    (fall.ausgabe / "lebenslauf.yaml").write_text(
+        "a: !!set {'{{kontakt.name}}': null, x: null,\n"
+        "  'Tel. {{kontakt.telefon}}': null}\n"
+        "b: [!!set {'{{kontakt.email}}': null}]\n",
+        "utf-8",
+    )
+    assert fall.lauf().returncode == 0
+    assert fall.lebenslauf() == {
+        "a": {KONTAKT["name"], f"Tel. {KONTAKT['telefon']}", "x"},
+        "b": [{KONTAKT["email"]}],
+    }
+
+
+def test_platzhalter_ohne_wert_im_yaml_set_bricht_ab(fall):
+    (fall.ausgabe / "lebenslauf.yaml").write_text(
+        "a: !!set {'{{kontakt.fax}}': null}\n", "utf-8"
+    )
+    fall.abbruch("{{kontakt.fax}}")

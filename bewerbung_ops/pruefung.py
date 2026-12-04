@@ -78,8 +78,10 @@ def schreiben(ordner, vorschlag, anschreiben, lebenslauf):
 
 
 def hinweise_loeschen(ordner):
-    """Hinweise eines früheren Laufs entfernen."""
-    (Path(ordner) / AUSGABE_ORDNER / HINWEISE_DATEI).unlink(missing_ok=True)
+    """Hinweise eines früheren Laufs entfernen, auch eine Restdatei."""
+    datei = Path(ordner) / AUSGABE_ORDNER / HINWEISE_DATEI
+    datei.unlink(missing_ok=True)
+    _hinweise_neu(datei).unlink(missing_ok=True)
 
 
 def hinweise_merken(ordner, hinweis):
@@ -101,12 +103,21 @@ def hinweise_merken(ordner, hinweis):
     if gesammelt[-1:] == [hinweis]:
         return gesammelt
     gesammelt.append(hinweis)
-    neu = datei.with_name(f".{HINWEISE_DATEI}.neu")
-    neu.write_text(
-        yaml.safe_dump(gesammelt, allow_unicode=True), encoding="utf-8"
-    )
-    neu.replace(datei)
+    neu = _hinweise_neu(datei)
+    try:
+        neu.write_text(
+            yaml.safe_dump(gesammelt, allow_unicode=True), encoding="utf-8"
+        )
+        neu.replace(datei)
+    finally:
+        # Nach einem Fehler bleibt sonst die halbe Datei liegen.
+        neu.unlink(missing_ok=True)
     return gesammelt
+
+
+def _hinweise_neu(datei):
+    """Temporäre Datei neben ``datei`` für das atomare Schreiben."""
+    return datei.with_name(f".{datei.name}.neu")
 
 
 def _text_lesen(pfad, name=None):

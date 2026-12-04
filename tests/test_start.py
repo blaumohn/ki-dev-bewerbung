@@ -20,6 +20,7 @@ from bewerbung.daten import (
     StartFehler,
     eingaben_kopieren,
     eingaben_pruefen,
+    orte_lesen,
 )
 
 WURZEL = Path(__file__).resolve().parent.parent
@@ -546,3 +547,22 @@ def test_fehlende_verwiesene_datei_wird_gemeldet_und_aufgeraeumt(anwender):
     for ordner in ("bewerbungen", "basis", "profile", "laeufe"):
         assert not (anwender.daten / ordner).exists(), ordner
     assert anwender.stand(anwender.wurzel) == vorher
+
+
+def test_scheitert_schema_kopieren_bleibt_nichts(anwender, monkeypatch):
+    _mit_schema(anwender)
+    for name in list(os.environ):
+        if name not in anwender.env:
+            monkeypatch.delenv(name)
+    for name, wert in anwender.env.items():
+        monkeypatch.setenv(name, wert)
+
+    def scheitern(*_):
+        raise OSError("Platte voll")
+
+    monkeypatch.setattr(start, "schema_kopieren", scheitern)
+    with pytest.raises(StartFehler, match="Schema kopieren: Platte voll"):
+        start.starten(orte_lesen(), anwender.stelle, None, 60000)
+
+    for ordner in ("bewerbungen", "basis", "profile", "laeufe"):
+        assert not (anwender.daten / ordner).exists(), ordner

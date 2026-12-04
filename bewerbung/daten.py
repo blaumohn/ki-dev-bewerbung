@@ -2,12 +2,10 @@
 
 import json
 import os
-import posixpath
 import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
 
 import tomllib
 
@@ -202,9 +200,11 @@ def eingaben_kopieren(quellen, ziel):
 def schema_pruefen(schema):
     """Relative Namen des Schemas und aller verwiesenen Dateien.
 
-    Folgt jedem ``$ref`` mit Dateiteil, auch in verwiesenen Dateien;
-    ein Name ist relativ zum Ordner des Schemas. Prüft nur, dass jede
-    Datei da und JSON ist; ein Fehler nennt die Datei.
+    Folgt jedem ``$ref`` mit Dateiteil an Schema-Stellen, auch in
+    verwiesenen Dateien; ein Name ist relativ zum Ordner des Schemas.
+    Prüft, dass jede Datei da und JSON ist, ihr ``$schema`` bekannt ist
+    und kein absolutes ``$id`` über einem relativen Verweis steht; ein
+    Fehler nennt die Datei.
     """
     ordner = schema.parent
     namen, offen = [], [schema.name]
@@ -223,41 +223,28 @@ def schema_pruefen(schema):
             raise StartFehler(
                 f"{pfad} ist kein gültiges JSON: {fehler}"
             ) from fehler
-        for verweis in _verweise(inhalt):
+        for verweis in _verweise(inhalt, pfad):
             offen.append(_verwiesen(name, verweis, pfad))
     return namen
 
 
-def _verweise(inhalt):
-    if isinstance(inhalt, dict):
-        for schluessel, wert in inhalt.items():
-            if schluessel == "$ref" and isinstance(wert, str):
-                yield wert
-            else:
-                yield from _verweise(wert)
-    elif isinstance(inhalt, list):
-        for wert in inhalt:
-            yield from _verweise(wert)
+def _verweise(inhalt, pfad):
+    from bewerbung_ops.schema import verweise
+
+    try:
+        return verweise(inhalt, str(pfad))
+    except ValueError as fehler:
+        raise StartFehler(str(fehler)) from fehler
 
 
 def _verwiesen(name, verweis, pfad):
     """Name der Datei hinter ``verweis`` aus der Datei ``name``."""
-    teile = urlsplit(verweis)
-    if teile.scheme or teile.netloc or teile.path.startswith("/"):
-        raise StartFehler(
-            f"{pfad}: $ref {verweis} ist nicht relativ; nur Dateien neben "
-            "dem Schema gehen"
-        )
-    if not teile.path:
-        return name
-    ziel = posixpath.normpath(
-        posixpath.join(posixpath.dirname(name), unquote(teile.path))
-    )
-    if ziel == ".." or ziel.startswith("../"):
-        raise StartFehler(
-            f"{pfad}: $ref {verweis} führt aus dem Ordner des Schemas hinaus"
-        )
-    return ziel
+    from bewerbung_ops.schema import verwiesen
+
+    try:
+        return verwiesen(name, verweis)
+    except ValueError as fehler:
+        raise StartFehler(f"{pfad}: {fehler}") from fehler
 
 
 def schema_kopieren(schema, namen, ziel):

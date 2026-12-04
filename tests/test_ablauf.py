@@ -1091,3 +1091,40 @@ def test_gebaute_fassung_nach_schema_ohne_befund(fall):
     )
     assert len(_fassung(fall)["stationen"]) == 1
     assert len(fall.uebergaben()) == 1
+
+
+def test_ablage_prueft_gegen_schema_der_laufdaten(fall):
+    from types import SimpleNamespace
+
+    from bewerbung_ops import ablegen, lesen
+
+    _schema_einstellen(fall, MINDESTENS_EINE_STATION)
+    eingelesen = lesen(SimpleNamespace(workdir=fall.ordner, inputs={}))
+    # Nach dem Einlesen kann der Entwerfer eingabe/ ändern.
+    (fall.ordner / "eingabe" / "schema.txt").unlink()
+    shutil.rmtree(fall.ordner / "eingabe" / "schema")
+    antwort = _antwort(auswahl={STATIONEN: []})
+
+    ergebnis = ablegen(SimpleNamespace(
+        workdir=fall.ordner, inputs={**eingelesen, **antwort},
+    ))
+
+    assert ergebnis["event"] == "korrektur"
+    (befund,) = ergebnis["befunde"]
+    assert "ausgabe/lebenslauf.yaml" in befund
+    assert " stationen: Regel minItems: " in befund
+    assert not fall.ausgabe.exists()
+
+
+def test_schema_eingestellt_laufdaten_ohne_schema_haelt(tmp_path):
+    from types import SimpleNamespace
+
+    from bewerbung_ops import ablegen
+
+    (tmp_path / "eingabe").mkdir()
+    (tmp_path / "eingabe" / "schema.txt").write_text("s.json\n", "utf-8")
+    inputs = {"lebenslauf_schema": None}
+
+    with pytest.raises(ValueError, match="Laufdaten enthalten aber keines"):
+        ablegen(SimpleNamespace(workdir=tmp_path, inputs=inputs))
+    assert not (tmp_path / "ausgabe").exists()

@@ -18,7 +18,13 @@ from .pruefung import (
     hinweise_merken,
     schreiben,
 )
-from .schema import beschreiben, schema_laden, verstoesse
+from .schema import (
+    beschreiben,
+    buendel_lesen,
+    eingestellt,
+    pruefer,
+    verstoesse,
+)
 
 
 def lesen(context):
@@ -26,10 +32,12 @@ def lesen(context):
 
     ``lebenslauf_daten`` sind die Daten je Fassung, nach Namen geordnet.
     Ist ein Schema eingestellt, hält ein Verstoß einer Fassung den Lauf
-    vor dem ersten Aufruf der KI an.
+    vor dem ersten Aufruf der KI an. Das Schema geht als Bündel in
+    ``lebenslauf_schema`` an die Ablage, ohne Schema ``None``.
     """
     eingaben = eingaben_lesen(context.workdir)
-    pruefer = schema_laden(context.workdir)
+    schema = buendel_lesen(context.workdir)
+    geprueft = None if schema is None else pruefer(schema)
     # Hinweise gehören zu einem Lauf; ein neuer Lauf beginnt ohne.
     hinweise_loeschen(context.workdir)
     # Der Name lebenslauf gehört der Antwort des Entwerfers; seine
@@ -38,18 +46,27 @@ def lesen(context):
     for name, dateiname, inhalt in eingaben.pop("lebenslauf"):
         daten[name] = _als_json(inhalt, dateiname)
         eindeutig_pruefen(daten[name], name, dateiname)
-        if pruefer is not None:
-            _fassung_pruefen(pruefer, daten[name], dateiname)
-    return {**eingaben, "lebenslauf_daten": daten}
+        if geprueft is not None:
+            _fassung_pruefen(geprueft, daten[name], dateiname)
+    return {**eingaben, "lebenslauf_daten": daten, "lebenslauf_schema": schema}
 
 
 def ablegen(context):
     """Entwurf prüfen; nur ohne Befund unter ``ausgabe/`` schreiben.
 
     Ist ein Schema eingestellt, ist jeder Verstoß der gebauten Fassung
-    ein Befund.
+    ein Befund. Das Schema kommt nur aus den Laufdaten; liegt im
+    Arbeitsordner ein Schema, die Laufdaten haben aber keines, hält der
+    Lauf, statt ohne Prüfung abzulegen.
     """
     daten = context.inputs
+    schema = daten["lebenslauf_schema"]
+    if schema is None and eingestellt(context.workdir):
+        raise ValueError(
+            "Der Startbefehl hat ein Schema eingestellt (eingabe/schema.txt "
+            "oder eingabe/schema/), die Laufdaten enthalten aber keines; "
+            "ohne Schema legt die Ablage nichts ab"
+        )
     quelle = daten["lebenslauf_daten"]
     basis, auswahl, frei = (
         daten["lebenslauf"][t] for t in ("basis", "auswahl", "frei")
@@ -64,7 +81,7 @@ def ablegen(context):
     gebaut = None
     if not zur_auswahl:
         gebaut = bauen(quelle, basis, auswahl, frei)
-        gefunden += _ausgabe_befunde(context.workdir, gebaut)
+        gefunden += _ausgabe_befunde(schema, gebaut)
     gefunden += zur_auswahl
     if gefunden:
         return {"event": "korrektur", "befunde": gefunden}
@@ -99,14 +116,13 @@ def _fassung_pruefen(pruefer, daten, dateiname):
         )
 
 
-def _ausgabe_befunde(ordner, gebaut):
-    pruefer = schema_laden(ordner)
-    if pruefer is None:
+def _ausgabe_befunde(schema, gebaut):
+    if schema is None:
         return []
     return [
         "Die gebaute Fassung (ausgabe/lebenslauf.yaml) verletzt das "
         f"Schema {beschreiben(*verstoss)}."
-        for verstoss in verstoesse(pruefer, gebaut)
+        for verstoss in verstoesse(pruefer(schema), gebaut)
     ]
 
 

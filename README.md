@@ -114,11 +114,22 @@ Der Startbefehl kopiert das Schema und alle Dateien, auf die es über
 relative `$ref` verweist, auch mittelbar, nach `eingabe/schema/` im
 Arbeitsordner; Namen und Lage zueinander bleiben. `eingabe/schema.txt`
 nennt die Datei des Schemas. Ein `$ref` darf nur auf Dateien im Ordner
-des Schemas oder darunter zeigen, nicht ins Netz. Fehlt eine Datei oder
-ist sie kein JSON, bricht der Befehl ab, bevor er etwas anlegt.
+des Schemas oder darunter zeigen, nicht ins Netz. Es zählen nur `$ref`
+an Stellen, die selbst Schema sind; in Datenwerten wie `const`, `enum`,
+`examples` oder `default` ist `$ref` ein gewöhnlicher Wert. Fehlt eine
+Datei, ist sie kein JSON, nennt sie ein unbekanntes `$schema` oder steht
+ein absolutes `$id` (etwa `https://…`) über einem relativen `$ref` auf
+eine Datei, bricht der Befehl ab, bevor er etwas anlegt. Ein solches
+`$id` ließe den Verweis auf diese Adresse zeigen statt auf die Datei
+daneben; entferne es oder mache es relativ.
 
 Der Ablauf wählt den Prüfer nach `$schema` des Schemas (etwa Draft 07
-oder 2020-12) und löst Verweise nur aus `eingabe/schema/` auf. Er prüft
+oder 2020-12); fehlt `$schema`, gilt 2020-12. Beim Einlesen legt er das
+Schema samt verwiesener Dateien in die Laufdaten; die Ablage prüft nur
+dagegen, nicht gegen `eingabe/`, Änderungen dort nach dem Einlesen
+wirken also nicht. Liegt ein Schema in `eingabe/`, die Laufdaten haben
+aber keines, oder fehlt `eingabe/schema.txt` neben `eingabe/schema/`,
+hält der Lauf mit Meldung, statt ohne Prüfung weiterzugehen. Er prüft
 jede Fassung beim Einlesen; ein Verstoß hält den Lauf vor dem ersten
 Aufruf der KI an, die Meldung nennt Datei, Weg und Regel, etwa
 `lebenslauf.yaml verletzt das Schema: bei sprachen.0: Regel required:

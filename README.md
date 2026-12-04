@@ -33,9 +33,10 @@ python -m bewerbung_ops start STELLE --titel "Titel der Bewerbung"
 ```
 
 `STELLE` ist die Datei mit der Ausschreibung. Der Befehl legt die
-Bewerbung an, startet den Ablauf und zeigt alle Pfade und den Befehl zum
-Fortsetzen. `--max-zeichen` setzt, wie lang Stelle, Lebenslauf-Daten und
-Vorlage zusammen sein dürfen; ohne Angabe gelten 60000 Zeichen.
+Bewerbung an, startet den Ablauf und zeigt alle Pfade und die Befehle
+zum Fortsetzen und zum Ändern. `--max-zeichen` setzt, wie lang Stelle,
+Lebenslauf-Daten und Vorlage zusammen sein dürfen; ohne Angabe gelten
+60000 Zeichen.
 `python -m bewerbung_ops pfad` zeigt die Pfade und jede Bewerbung.
 
 Deine Einstellungen liegen unter `$XDG_CONFIG_HOME/ki-dev-bewerbung/`,
@@ -67,6 +68,36 @@ Am Halt liegen `ausgabe/vorschlag.yaml`, `ausgabe/anschreiben.md` und
 dann den Befehl hinter `Fortsetzen:` aus, den `start` gezeigt hat. Er
 geht aus jedem Ordner. Statt `freigeben` geht auch `ablehnen`. Beides
 beendet den Lauf, die Dateien bleiben liegen.
+
+Willst du etwas anders, antworte mit `aendern` und einem Hinweis. Den
+Befehl dazu zeigt `start` hinter `Ändern:`; ersetze darin den
+Beispieltext hinter `hinweis`, etwa:
+
+```sh
+ki-dev -f bewerbung.toml resume 0001 \
+  --answer '{"event": "aendern",
+    "hinweis": "Anschreiben kürzer, drei Absätze."}' \
+  --runs-dir DATENORDNER/laeufe
+```
+
+Das Programm hängt den Hinweis an `ausgabe/hinweise.yaml` an. Die KI
+überarbeitet dann ihren letzten Entwurf, Programm und Prüfer prüfen neu,
+und der Lauf hält wieder zur Freigabe. Frühere Hinweise gelten weiter,
+der neueste geht vor. Ohne Hinweis, mit leerem Hinweis oder mit mehr als
+2000 Zeichen weist ki-dev die Antwort ab, und der Lauf bleibt am Halt.
+Ein Hinweis ersetzt keinen Beleg: Was du darin über dich schreibst, muss
+in den Lebenslauf-Daten stehen, sonst bleibt es ein Befund. Der Prüfer
+sieht den Hinweis nicht. Schreib keine Kontaktdaten hinein; sie setzt
+nur das Skript ein. Nach einem Hinweis sieht die KI auch ihren letzten
+Entwurf; `--max-zeichen` muss dafür Platz lassen.
+
+**Runden.** Jede Runde kostet Aufrufe der KI. Ihre Zahl im ganzen Lauf
+begrenzt `max_agent_calls` unter `[limits]` im Profil, damit auch die
+Zahl der Runden; `beispiele/profil.toml` setzt 12, ohne Angabe gilt die
+Vorgabe von ki-dev (6). Ist die Grenze erreicht, hält der Lauf. Erhöhe
+sie dann in `profile/0001.toml` und setze mit
+`--profile DATENORDNER/profile/0001.toml` fort. Für neue Bewerbungen
+erhöhst du sie in deinem `profil.toml`.
 
 ## Lebenslauf-Fassung
 

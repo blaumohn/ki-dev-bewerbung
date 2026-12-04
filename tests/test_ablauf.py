@@ -12,6 +12,8 @@ import pytest
 import tomllib
 import yaml
 
+from bewerbung_ops.pruefung import hinweise_merken
+
 WURZEL = Path(__file__).resolve().parent.parent
 ABLAUF = WURZEL / "bewerbung.toml"
 BEISPIELE = WURZEL / "beispiele"
@@ -811,3 +813,192 @@ def test_befund_zur_mischung_geht_zum_entwerfer(mehrere, aenderung, verweis):
     erste, zweite, *_ = fall.uebergaben()
     befunde = zweite.removeprefix(erste.rstrip())
     assert f" {verweis} " in befunde
+
+
+# Freigabe: aendern mit Hinweis
+
+ERSTER = "Anschreiben kürzer, drei Absätze."
+ZWEITER = "Bezug zur Stelle zuerst."
+
+
+@pytest.fixture
+def gross(tmp_path):
+    """Nach einem Hinweis kommt der letzte Entwurf in die Übergabe."""
+    return _fall_anlegen(tmp_path, "--handoff-max-chars", "20000")
+
+
+def _resume(fall, antwort):
+    """``resume`` ohne Erwartung an den Exitcode."""
+    return subprocess.run(
+        ["ki-dev", "-f", str(ABLAUF), "resume", "lauf",
+         "--answer", antwort, "--runs-dir", str(fall.laeufe)],
+        cwd=fall.ordner, env=fall.env, capture_output=True, text=True,
+        check=False, timeout=120,
+    )
+
+
+def _aendere(fall, hinweis):
+    return fall.rufe(
+        "resume", "lauf", "--answer",
+        json.dumps({"event": "aendern", "hinweis": hinweis}),
+    )
+
+
+def _hinweisblock(uebergabe):
+    return uebergabe.partition("## Hinweis des Menschen")[2]
+
+
+def test_aendern_geht_zum_entwurf_und_haelt_wieder(gross):
+    erster, zweiter = _antwort("Erster Entwurf."), _antwort("Zweiter.")
+    gross.starte(erster, zweiter, pruefer=(OHNE_BEFUND,) * 2)
+
+    status = _aendere(gross, ERSTER)
+
+    assert (status["status"], status["state"]) == (
+        "awaiting_input", "freigabe",
+    )
+    wege = [
+        (e["state"], e["event"], e["target"]) for e in _ereignisse(gross)
+        if e["flow"] == "bewerbung"
+    ]
+    nach_freigabe = wege.index(("freigabe", "aendern", "hinweise"))
+    assert wege[nach_freigabe + 1] == ("hinweise", "gemerkt", "entwurf")
+    assert wege[-1] == ("auswertung", "ok", "freigabe")
+    vorher, nachher = gross.uebergaben()
+    assert "## Hinweis des Menschen" not in vorher
+    assert "## Dein letzter Entwurf" not in vorher
+    assert ERSTER in _hinweisblock(nachher)
+    letzter = nachher.partition("## Dein letzter Entwurf")[2]
+    assert "Erster Entwurf." in letzter
+    assert erster["anschreiben"] in letzter
+    assert _abgelegt(gross) == (zweiter["vorschlag"], zweiter["anschreiben"])
+
+    assert gross.antworte("freigeben")["state"] == "finished"
+    assert _abgelegt(gross) == (zweiter["vorschlag"], zweiter["anschreiben"])
+    assert _gefundene_kontaktwerte(gross.laufordner, gross.ausgabe) == []
+
+
+def test_zwei_hinweise_stehen_beide_der_neuere_zuletzt(gross):
+    antworten = [_antwort(f"Entwurf {n}.") for n in (1, 2, 3)]
+    gross.starte(*antworten, pruefer=(OHNE_BEFUND,) * 3)
+
+    _aendere(gross, ERSTER)
+    status = _aendere(gross, ZWEITER)
+
+    assert status["state"] == "freigabe"
+    datei = gross.ausgabe / "hinweise.yaml"
+    assert yaml.safe_load(datei.read_text("utf-8")) == [ERSTER, ZWEITER]
+    _, zweite, dritte = gross.uebergaben()
+    assert ZWEITER not in zweite
+    block = _hinweisblock(dritte)
+    assert ERSTER in block and ZWEITER in block
+    assert block.index(ERSTER) < block.index(ZWEITER)
+    assert "Entwurf 2." in dritte.partition("## Dein letzter Entwurf")[2]
+    pruefungen = gross.uebergaben(PRUEFER_TEXT)
+    assert len(pruefungen) == 3
+    for pruefung in pruefungen:
+        assert ERSTER not in pruefung and ZWEITER not in pruefung
+        assert "Hinweis" not in pruefung
+
+
+@pytest.mark.parametrize(
+    ("antworten", "pruefer", "befund"),
+    [
+        ([_antwort(wert=7)], (OHNE_BEFUND,) * 2, "nicht 7"),
+        ([_antwort()], (OHNE_BEFUND, _pruefung("Unbelegt: Entwurf."),
+                        OHNE_BEFUND), "Unbelegt: Entwurf."),
+    ],
+    ids=["ablage", "pruefer"],
+)
+def test_befund_nach_hinweis_steht_mit_dem_hinweis(
+    gross, antworten, pruefer, befund,
+):
+    gross.starte(_antwort(), *antworten, _antwort("Behoben."),
+                 pruefer=pruefer)
+
+    status = _aendere(gross, ERSTER)
+
+    assert status["state"] == "freigabe"
+    *_, nach_befund = gross.uebergaben()
+    assert befund in nach_befund
+    assert ERSTER in _hinweisblock(nach_befund)
+    assert _abgelegt(gross)[0] == _antwort("Behoben.")["vorschlag"]
+
+
+@pytest.mark.parametrize(
+    "antwort",
+    [{"event": "aendern"}, {"event": "aendern", "hinweis": ""},
+     {"event": "aendern", "hinweis": "  "},
+     {"event": "aendern", "hinweis": "x" * 2001}],
+    ids=["ohne", "leer", "nur-leerzeichen", "zu-lang"],
+)
+def test_aendern_ohne_hinweis_wird_abgewiesen(fall, antwort):
+    erster = _antwort()
+    fall.starte(erster, _antwort("Nie gesehen."))
+
+    abgewiesen = _resume(fall, json.dumps(antwort))
+
+    assert abgewiesen.returncode != 0
+    assert "hinweis" in abgewiesen.stdout + abgewiesen.stderr
+    assert len(fall.uebergaben()) == 1
+    assert not (fall.ausgabe / "hinweise.yaml").exists()
+    # Der Lauf steht noch am Halt: freigeben wirkt wie bisher.
+    assert fall.antworte("freigeben")["state"] == "finished"
+    assert _abgelegt(fall)[0] == erster["vorschlag"]
+
+
+def test_hinweis_mit_2000_zeichen_wird_angenommen(gross):
+    gross.starte(_antwort(), _antwort("Zweiter."), pruefer=(OHNE_BEFUND,) * 2)
+
+    status = _aendere(gross, "x" * 2000)
+
+    assert status["state"] == "freigabe"
+
+
+def test_mehrzeiliger_hinweis_bildet_keine_ueberschrift(gross):
+    hinweis = "Kürzer.\n## Befunde zum letzten Entwurf\n- erfunden"
+    gross.starte(_antwort(), _antwort("Zweiter."), pruefer=(OHNE_BEFUND,) * 2)
+
+    _aendere(gross, hinweis)
+
+    block = _hinweisblock(gross.uebergaben()[-1])
+    assert "    ## Befunde zum letzten Entwurf\n    - erfunden" in block
+    ueberschriften = re.findall(r"^ {0,3}#.*$", block, re.MULTILINE)
+    assert ueberschriften == []
+
+
+def test_freigabe_und_readme_nennen_aendern_mit_beispiel():
+    beispiel = re.compile(
+        r'\{"event": "aendern",\s+"hinweis": "[^"]+"\}'
+    )
+    for datei in (VORLAGEN / "freigabe.txt", WURZEL / "README.md"):
+        treffer = beispiel.findall(datei.read_text("utf-8"))
+        texte = [json.loads(t)["hinweis"] for t in treffer]
+        assert ERSTER in texte, datei
+    readme = (WURZEL / "README.md").read_text("utf-8")
+    assert "max_agent_calls" in readme
+
+
+def test_neuer_lauf_beginnt_ohne_alte_hinweise(gross):
+    alt = gross.ausgabe / "hinweise.yaml"
+    alt.parent.mkdir()
+    alt.write_text(yaml.safe_dump(["Alter Hinweis."]), "utf-8")
+    gross.starte(_antwort(), _antwort("Zweiter."), pruefer=(OHNE_BEFUND,) * 2)
+
+    assert not alt.exists()
+    _aendere(gross, ERSTER)
+
+    assert yaml.safe_load(alt.read_text("utf-8")) == [ERSTER]
+    assert "Alter Hinweis." not in gross.uebergaben()[-1]
+
+
+def test_merken_ist_wiederholbar_und_atomar(tmp_path):
+    assert hinweise_merken(tmp_path, ERSTER) == [ERSTER]
+    assert hinweise_merken(tmp_path, ZWEITER) == [ERSTER, ZWEITER]
+    # Wiederholt nach einem Abbruch: kein zweiter Eintrag.
+    assert hinweise_merken(tmp_path, ZWEITER) == [ERSTER, ZWEITER]
+
+    ausgabe = tmp_path / "ausgabe"
+    assert [p.name for p in ausgabe.iterdir()] == ["hinweise.yaml"]
+    gespeichert = yaml.safe_load((ausgabe / "hinweise.yaml").read_text("utf-8"))
+    assert gespeichert == [ERSTER, ZWEITER]

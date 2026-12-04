@@ -25,6 +25,10 @@ VOM_BEFEHL_GESETZT = ("workdir", "access_profile", "finalization")
 FREIE_TABELLEN = ("container", "limits")
 ZWEIG = "refs/heads/main"
 FREIGEBEN = json.dumps({"event": "freigeben"})
+AENDERN = json.dumps(
+    {"event": "aendern", "hinweis": "Anschreiben kürzer, drei Absätze."},
+    ensure_ascii=False,
+)
 
 
 @dataclass(frozen=True)
@@ -115,6 +119,7 @@ def starten(orte, stelle, titel, max_zeichen):
         "--run-id", nummer, *laeufe,
     ]
     weiter = [*ablauf, "resume", nummer, "--answer", FREIGEBEN, *laeufe]
+    aendern = [*ablauf, "resume", nummer, "--answer", AENDERN, *laeufe]
     print(
         f"Bewerbung: {nummer} {titel}",
         f"Arbeitsordner: {arbeit}",
@@ -122,6 +127,7 @@ def starten(orte, stelle, titel, max_zeichen):
         f"Läufe: {orte.laeufe}",
         f"Start: {shlex.join(start)}",
         f"Fortsetzen: {shlex.join(weiter)}",
+        f"Ändern: {shlex.join(aendern)}",
         sep="\n", flush=True,
     )
     code = subprocess.run(start, env=programme.env, check=False).returncode

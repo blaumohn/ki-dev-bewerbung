@@ -16,6 +16,7 @@ VORLAGE_DATEI = "vorlage.md"
 AUSGABE_ORDNER = "ausgabe"
 VORSCHLAG_DATEI = "vorschlag.yaml"
 ANSCHREIBEN_DATEI = "anschreiben.md"
+HINWEISE_DATEI = "hinweise.yaml"
 
 _PLATZHALTER = re.compile(r"\{\{[^{}]*\}\}")
 _FASSUNG = re.compile(r"[\w-]+")
@@ -74,6 +75,38 @@ def schreiben(ordner, vorschlag, anschreiben, lebenslauf):
         daten = yaml.safe_dump(inhalt, allow_unicode=True, sort_keys=False)
         (ausgabe / name).write_text(daten, encoding="utf-8")
     (ausgabe / ANSCHREIBEN_DATEI).write_text(anschreiben, encoding="utf-8")
+
+
+def hinweise_loeschen(ordner):
+    """Hinweise eines früheren Laufs entfernen."""
+    (Path(ordner) / AUSGABE_ORDNER / HINWEISE_DATEI).unlink(missing_ok=True)
+
+
+def hinweise_merken(ordner, hinweis):
+    """``hinweis`` an ``ausgabe/hinweise.yaml`` anhängen; alle Hinweise.
+
+    Wiederholbar: Ist der letzte Eintrag schon dieser Hinweis, bleibt die
+    Datei, wie sie ist. Geschrieben wird atomar über eine temporäre Datei.
+    """
+    ausgabe = Path(ordner) / AUSGABE_ORDNER
+    ausgabe.mkdir(parents=True, exist_ok=True)
+    datei = ausgabe / HINWEISE_DATEI
+    gesammelt = []
+    if datei.exists():
+        gesammelt = yaml.safe_load(_text_lesen(datei)) or []
+        if not isinstance(gesammelt, list) or not all(
+            isinstance(text, str) for text in gesammelt
+        ):
+            raise ValueError(f"{HINWEISE_DATEI}: keine Liste von Texten")
+    if gesammelt[-1:] == [hinweis]:
+        return gesammelt
+    gesammelt.append(hinweis)
+    neu = datei.with_name(f".{HINWEISE_DATEI}.neu")
+    neu.write_text(
+        yaml.safe_dump(gesammelt, allow_unicode=True), encoding="utf-8"
+    )
+    neu.replace(datei)
+    return gesammelt
 
 
 def _text_lesen(pfad, name=None):

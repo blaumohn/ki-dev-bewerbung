@@ -13,3 +13,8 @@ effort = "medium"
 executor = "claude"
 model = "MODELL"
 effort = "medium"
+
+# Jede Runde mit aendern kostet Aufrufe der KI; die Grenze gilt für den
+# ganzen Lauf und begrenzt so die Zahl der Runden. Vorgabe von ki-dev: 6.
+[limits]
+max_agent_calls = 12

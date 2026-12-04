@@ -11,5 +11,13 @@ andere im Lebenslauf hat das Programm aus deinen Daten übernommen.
 Antworte mit genau einem JSON-Objekt:
 - {"event": "freigeben"}
 - {"event": "ablehnen"}
+- {"event": "aendern", "hinweis": "…"}
 
-Beides beendet den Lauf; die Dateien bleiben liegen.
+freigeben und ablehnen beenden den Lauf; die Dateien bleiben liegen.
+Mit aendern überarbeitet der Entwerfer den Entwurf nach deinem Hinweis,
+etwa:
+{"event": "aendern", "hinweis": "Anschreiben kürzer, drei Absätze."}
+Danach prüfen Programm und Prüfer neu, und der Lauf hält wieder hier.
+Der Hinweis darf nicht leer sein. Frühere Hinweise gelten weiter. Was
+du über dich schreibst, muss auch in den Lebenslauf-Daten stehen; sonst
+gilt es weiter als unbelegt.

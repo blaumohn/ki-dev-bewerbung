@@ -1,6 +1,7 @@
 # Aus Stelle, Lebenslauf-Daten und Anschreiben-Vorlage entsteht ein
 # Entwurf. Ein Prüfer liest ihn gegen die Lebenslauf-Daten. Danach hält
-# der Lauf, bis der Mensch freigibt.
+# der Lauf, bis der Mensch freigibt, ablehnt oder mit einem Hinweis
+# eine Änderung verlangt; dann überarbeitet der Entwerfer den Entwurf.
 name = "bewerbung"
 ops = "./bewerbung_ops"
 start = "einlesen"
@@ -8,9 +9,17 @@ final = ["finished"]
 
 [vocabulary]
 kinds = ["work", "wait", "final"]
-events = ["eingelesen", "done", "ok", "korrektur", "freigeben", "ablehnen"]
-operations = ["einlesen", "ablage", "auswerten", "turn", "ask"]
-context = ["stelle", "lebenslauf", "vorlage", "entwurf", "befunde"]
+events = [
+  "eingelesen", "done", "ok", "korrektur", "freigeben", "ablehnen", "aendern",
+  "gemerkt",
+]
+operations = [
+  "einlesen", "ablage", "auswerten", "merken", "turn", "ask",
+]
+context = [
+  "stelle", "lebenslauf", "vorlage", "entwurf", "befunde",
+  "letzter_entwurf", "hinweis",
+]
 
 [roles.entwerfer]
 beads = "none"
@@ -38,6 +47,14 @@ input = [
 output.befunde = ["befunde"]
 events = ["done", "korrektur"]
 
+# Hängt den Hinweis des Menschen an ausgabe/hinweise.yaml an und gibt
+# alle Hinweise weiter, ältester zuerst.
+[op.merken]
+do = "merken"
+input = ["hinweis"]
+output.hinweise = ["hinweise"]
+success = "gemerkt"
+
 # Ob der Entwurf zur Freigabe geht, folgt allein aus der Liste.
 [op.auswerten]
 do = "auswerten"
@@ -62,12 +79,18 @@ template = "entwerfer"
 context = [
   { use = "stelle" }, { use = "lebenslauf" },
   { use = "vorlage" }, { use = "befunde" },
+  { use = "letzter_entwurf" }, { use = "hinweis" },
 ]
 [state.operation.input]
 stelle = "einlesen"
 lebenslauf_daten = "einlesen"
 vorlage = "einlesen"
 befunde = { from = "ablage", optional = true }
+hinweise = { from = "hinweise", optional = true }
+# Der letzte Entwurf, sichtbar nach einem Hinweis des Menschen.
+vorschlag = { from = "entwurf", optional = true }
+anschreiben = { from = "entwurf", optional = true }
+lebenslauf = { from = "entwurf", optional = true }
 
 [state.answer_schema]
 required = ["vorschlag", "anschreiben", "lebenslauf"]
@@ -155,10 +178,29 @@ kind = "work"
 operation = [{ do = "auswerten", repeatable = true }]
 
 [[state]]
+id = "hinweise"
+kind = "work"
+operation = [{ do = "merken", repeatable = true }]
+
+[[state]]
 id = "freigabe"
 kind = "wait"
 actor = "Mensch"
 operation = [{ do = "ask", template = "freigabe" }]
+
+# aendern verlangt einen Hinweis; ki-dev weist die Antwort sonst ab,
+# und der Lauf bleibt am Halt.
+[state.answer_schema.properties.hinweis]
+type = "string"
+minLength = 1
+maxLength = 2000
+pattern = "\\S"
+
+[state.answer_schema.if]
+properties = { event = { const = "aendern" } }
+
+[state.answer_schema.then]
+required = ["hinweis"]
 
 [[state]]
 id = "finished"
@@ -212,3 +254,16 @@ source = "freigabe"
 event = "ablehnen"
 target = "finished"
 hint = "Entwurf unter ausgabe/ bleibt liegen"
+
+# Die Zahl der Runden begrenzt das Profil mit max_agent_calls.
+[[transition]]
+source = "freigabe"
+event = "aendern"
+target = "hinweise"
+hint = "Hinweis des Menschen ablegen"
+
+[[transition]]
+source = "hinweise"
+event = "gemerkt"
+target = "entwurf"
+hint = "Hinweise an den Entwerfer"

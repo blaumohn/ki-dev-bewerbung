@@ -14,6 +14,8 @@ from .auswahl import (
 from .pruefung import (
     befunde,
     eingaben_lesen,
+    hinweise_loeschen,
+    hinweise_merken,
     schreiben,
 )
 
@@ -24,6 +26,8 @@ def lesen(context):
     ``lebenslauf_daten`` sind die Daten je Fassung, nach Namen geordnet.
     """
     eingaben = eingaben_lesen(context.workdir)
+    # Hinweise gehören zu einem Lauf; ein neuer Lauf beginnt ohne.
+    hinweise_loeschen(context.workdir)
     # Der Name lebenslauf gehört der Antwort des Entwerfers; seine
     # Auswahl würde die Daten sonst in den Laufdaten ersetzen.
     daten = {}
@@ -58,6 +62,15 @@ def ablegen(context):
         bauen(quelle, basis, auswahl, frei),
     )
     return {"event": "done", "befunde": []}
+
+
+def merken(context):
+    """Neuen Hinweis an ``ausgabe/hinweise.yaml`` anhängen.
+
+    Liefert alle Hinweise der Datei, ältester zuerst.
+    """
+    gesammelt = hinweise_merken(context.workdir, context.inputs["hinweis"])
+    return {"hinweise": gesammelt}
 
 
 def auswerten(context):
@@ -128,12 +141,46 @@ def _befunde(turn):
     return ["", "## Befunde zum letzten Entwurf", "", *zeilen]
 
 
+def _letzter_entwurf(turn):
+    """Die letzte Antwort des Entwerfers, nur nach einem Hinweis."""
+    if not turn.data.get("hinweise"):
+        return []
+    kopf = "## Dein letzter Entwurf:"
+    return [
+        "", f"{kopf} vorschlag", "", _als_yaml(turn.data["vorschlag"]),
+        "", f"{kopf} lebenslauf", "", _als_yaml(turn.data["lebenslauf"]),
+        "", f"{kopf} anschreiben", "", turn.data["anschreiben"],
+    ]
+
+
+HINWEISREGELN = """\
+Überarbeite deinen letzten Entwurf nach den Hinweisen unten. Alle
+gelten weiter; widersprechen sie sich, gilt der neueste, er steht
+zuletzt. Ein Hinweis belegt nichts: Jede Aussage über die Person muss
+weiter in den Lebenslauf-Daten stehen. Verlangt ein Hinweis
+Kontaktdaten, lass die Platzhalter trotzdem stehen."""
+
+
+def _hinweis(turn):
+    """Jeder Hinweis eingerückt: Keine seiner Zeilen wird Überschrift."""
+    gefunden = turn.data.get("hinweise")
+    if not gefunden:
+        return []
+    zeilen = ["", "## Hinweis des Menschen", "", HINWEISREGELN]
+    for nummer, hinweis in enumerate(gefunden, 1):
+        zeilen += ["", f"Hinweis {nummer}:", ""]
+        zeilen += [f"    {zeile}" for zeile in hinweis.splitlines()]
+    return zeilen
+
+
 BLOCKS = {
     "stelle": _stelle,
     "lebenslauf": _lebenslauf,
     "vorlage": _vorlage,
     "entwurf": _entwurf,
     "befunde": _befunde,
+    "letzter_entwurf": _letzter_entwurf,
+    "hinweis": _hinweis,
 }
 
 

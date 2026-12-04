@@ -3,7 +3,8 @@ Der Entwurf liegt im Arbeitsordner:
 - ausgabe/anschreiben.md
 - ausgabe/lebenslauf.yaml
 
-Bitte lies alle drei Dateien. Ein KI-Prüfer hat Vorschlag, Anschreiben
+Bitte lies alle Dateien; ohne Anschreiben fehlt anschreiben.md, siehe
+unten. Ein KI-Prüfer hat Vorschlag, Anschreiben
 und die freien Texte im Lebenslauf gegen die Lebenslauf-Daten gelesen,
 die freien Texte auch gegen die Stelle. Er kann Fehler übersehen. Alles
 andere im Lebenslauf hat das Programm aus deinen Daten übernommen.

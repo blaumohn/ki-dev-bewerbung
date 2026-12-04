@@ -1,7 +1,8 @@
 """Eingaben lesen, Entwurf prüfen und ablegen; ohne KI.
 
 Ein Entwurf besteht aus dem Vorschlag, dem Anschreiben und der
-Lebenslauf-Fassung. Kontaktdaten stehen darin nur als Platzhalter wie ``{{kontakt.telefon}}``.
+Lebenslauf-Fassung. Kontaktdaten stehen darin nur als Platzhalter wie
+``{{kontakt.telefon}}``.
 """
 
 import re
@@ -9,26 +10,29 @@ from pathlib import Path
 
 import yaml
 
+from .anschreiben import bogen_pruefen
+
 STELLE_DATEI = "stelle.md"
 LEBENSLAUF_DATEI = "lebenslauf.yaml"
 LEBENSLAUF_ORDNER = "lebenslauf"
-VORLAGE_DATEI = "vorlage.md"
+BOGEN_DATEI = "anschreiben.md"
+BOGEN_ORDNER = "anschreiben"
 AUSGABE_ORDNER = "ausgabe"
 VORSCHLAG_DATEI = "vorschlag.yaml"
 ANSCHREIBEN_DATEI = "anschreiben.md"
 HINWEISE_DATEI = "hinweise.yaml"
 
-_PLATZHALTER = re.compile(r"\{\{[^{}]*\}\}")
 _FASSUNG = re.compile(r"[\w-]+")
 _FEHLT = object()
 
 
 def eingaben_lesen(ordner):
-    """Stelle, Lebenslauf-Daten und Vorlage aus ``ordner`` lesen.
+    """Stelle, Lebenslauf-Daten und Anschreiben-Bögen aus ``ordner``.
 
     Liefert ein Wörterbuch mit ``stelle``, ``lebenslauf`` und
     ``vorlage``. ``lebenslauf`` sind die Fassungen als Liste von
     (Name, Dateiname, Daten); der Name ist der Vorsatz der Verweise.
+    ``vorlage`` sind die Bögen als Text je Name.
     Wirft ``ValueError`` mit dem Dateinamen, wenn eine Datei nicht
     lesbar oder das YAML ungültig ist.
     """
@@ -36,7 +40,7 @@ def eingaben_lesen(ordner):
     return {
         "stelle": _text_lesen(ordner / STELLE_DATEI),
         "lebenslauf": _fassungen_lesen(ordner),
-        "vorlage": _text_lesen(ordner / VORLAGE_DATEI),
+        "vorlage": _boegen_lesen(ordner),
     }
 
 
@@ -49,8 +53,8 @@ def _beleg_eintrag(dateien, beleg):
     return None if eintrag is _FEHLT else (eintrag,)
 
 
-def befunde(vorschlag, anschreiben, lebenslauf, vorlage):
-    """Belege und Platzhalter prüfen; eine leere Liste heißt in Ordnung.
+def befunde(vorschlag, lebenslauf):
+    """Belege prüfen; eine leere Liste heißt in Ordnung.
 
     ``lebenslauf`` sind die Daten je Datei; ein Beleg nennt die Datei
     wie ein Verweis, etwa ``lebenslauf:profil.jahre_python``.
@@ -58,14 +62,15 @@ def befunde(vorschlag, anschreiben, lebenslauf, vorlage):
     Die Belegprüfung erfasst nur die Aussagen des Vorschlags, nicht den
     freien Text des Anschreibens.
     """
-    return [
-        *_beleg_befunde(vorschlag, lebenslauf),
-        *_platzhalter_befunde(anschreiben, vorlage),
-    ]
+    return _beleg_befunde(vorschlag, lebenslauf)
 
 
 def schreiben(ordner, vorschlag, anschreiben, lebenslauf):
-    """Entwurf unter ``ordner/ausgabe`` ablegen; prüft nicht."""
+    """Entwurf unter ``ordner/ausgabe`` ablegen; prüft nicht.
+
+    Ohne Anschreiben (``None``) entfällt ``anschreiben.md``, auch die
+    eines früheren Entwurfs.
+    """
     ausgabe = Path(ordner) / AUSGABE_ORDNER
     ausgabe.mkdir(parents=True, exist_ok=True)
     for name, inhalt in (
@@ -74,7 +79,11 @@ def schreiben(ordner, vorschlag, anschreiben, lebenslauf):
     ):
         daten = yaml.safe_dump(inhalt, allow_unicode=True, sort_keys=False)
         (ausgabe / name).write_text(daten, encoding="utf-8")
-    (ausgabe / ANSCHREIBEN_DATEI).write_text(anschreiben, encoding="utf-8")
+    datei = ausgabe / ANSCHREIBEN_DATEI
+    if anschreiben is None:
+        datei.unlink(missing_ok=True)
+    else:
+        datei.write_text(anschreiben, encoding="utf-8")
 
 
 def hinweise_loeschen(ordner):
@@ -167,6 +176,47 @@ def _fassungen_lesen(ordner):
     return fassungen
 
 
+def _boegen_lesen(ordner):
+    """Entweder ``anschreiben.md`` oder der Ordner ``anschreiben/``.
+
+    Liefert den Text je Bogen; der Name ist der Dateiname ohne Endung.
+    """
+    datei, unter = ordner / BOGEN_DATEI, ordner / BOGEN_ORDNER
+    if not unter.exists() and not unter.is_symlink():
+        text = _text_lesen(datei)
+        bogen_pruefen(text, BOGEN_DATEI)
+        return {"anschreiben": text}
+    if datei.exists() or datei.is_symlink():
+        raise ValueError(
+            f"Es gibt {BOGEN_DATEI} und {BOGEN_ORDNER}/; nur eines geht."
+        )
+    if unter.is_symlink():
+        raise ValueError(f"{BOGEN_ORDNER}/ ist ein symbolischer Link.")
+    if not unter.is_dir():
+        raise ValueError(f"{BOGEN_ORDNER} ist kein Ordner.")
+    for pfad in sorted(unter.iterdir()):
+        if pfad.is_symlink():
+            raise ValueError(
+                f"{BOGEN_ORDNER}/{pfad.name} ist ein symbolischer Link."
+            )
+    pfade = sorted(unter.glob("*.md"))
+    if not pfade:
+        raise ValueError(
+            f"{BOGEN_ORDNER}/ enthält keine Markdown-Datei (*.md)."
+        )
+    boegen = {}
+    for pfad in pfade:
+        name = f"{BOGEN_ORDNER}/{pfad.name}"
+        if not _FASSUNG.fullmatch(pfad.stem):
+            raise ValueError(
+                f"{name}: Der Name darf nur Buchstaben, Ziffern, Binde- "
+                "und Unterstrich enthalten."
+            )
+        boegen[pfad.stem] = _text_lesen(pfad, name)
+        bogen_pruefen(boegen[pfad.stem], name)
+    return boegen
+
+
 def _yaml_lesen(pfad, name=None):
     name = name or pfad.name
     text = _text_lesen(pfad, name)
@@ -228,19 +278,3 @@ def _eintrag(daten, pfad):
         else:
             return _FEHLT
     return daten
-
-
-def _platzhalter_befunde(anschreiben, vorlage):
-    erwartet = dict.fromkeys(_PLATZHALTER.findall(vorlage))
-    vorhanden = dict.fromkeys(_PLATZHALTER.findall(anschreiben))
-    fehlend = [
-        f"Im Anschreiben fehlt der Platzhalter {name}."
-        for name in erwartet
-        if name not in vorhanden
-    ]
-    fremd = [
-        f"Das Anschreiben enthält den fremden Platzhalter {name}."
-        for name in vorhanden
-        if name not in erwartet
-    ]
-    return fehlend + fremd

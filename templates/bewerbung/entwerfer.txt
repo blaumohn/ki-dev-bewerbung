@@ -13,8 +13,17 @@ Regeln:
   - wert: genau den Wert dieses Eintrags. Erlaubt ist nur ein einzelner
     Wert (Text, Zahl, Ja/Nein oder leer). Belege Listen und Zuordnungen
     je Element, etwa lebenslauf:kenntnisse.0.tags.0.
-- Schreibe das Anschreiben in Markdown nach der Vorlage. Ersetze jeden
-  Text in spitzen Klammern.
+- Das Anschreiben entsteht aus einem Bogen. Die Bögen stehen unten je
+  Name. Ein Bogen ist fester Text mit freien Plätzen {{frei.NAME}}.
+  Gib in anschreiben an:
+  - bogen: den Namen des passenden Bogens, oder null für kein
+    Anschreiben, wenn keiner passt oder die Stelle keines verlangt.
+  - plaetze: je Platz des gewählten Bogens genau ein Text in Markdown,
+    Schlüssel ist NAME. Fülle jeden Platz, nenne keinen anderen. Bei
+    null bleibt plaetze leer. Der feste Text bleibt, wie er ist; das
+    Anschreiben setzt der Ablauf zusammen.
+  - Ein Text enthält keine doppelten geschweiften Klammern.
+- Schreibe Daten im Anschreiben als Monat und Jahr, etwa April 2021.
 - Die Lebenslauf-Daten stehen unten je Datei in einem Abschnitt. Vor
   jedem Listenelement steht sein Verweis: Dateiname ohne Endung,
   Doppelpunkt, Weg, etwa lebenslauf:liste.0.
@@ -39,11 +48,11 @@ Regeln:
     Klammern.
 - Verweise sind immer die Wege unten, auch nach dem Umordnen. Schreibe
   in auswahl keinen Wortlaut; ihn kopiert der Ablauf.
-- Lass im Anschreiben alle Platzhalter in doppelten geschweiften
-  Klammern unverändert stehen. Füge keine anderen hinzu. Suche nicht
-  nach Kontaktdaten.
+- Kontaktdaten stehen im Bogen nur als Platzhalter wie
+  {{kontakt.name}}; der Ablauf lässt sie stehen. Suche nicht nach
+  Kontaktdaten.
 - Stehen unten Befunde, behebe jeden davon.
 - Lege keine Dateien an; das macht der Ablauf.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:
-{"event": "done", "vorschlag": {"aussagen": [{"text": "…", "beleg": "lebenslauf:…", "wert": …}]}, "anschreiben": "…", "lebenslauf": {"basis": "lebenslauf", "auswahl": {"lebenslauf:liste": ["lebenslauf:liste.0"]}, "frei": {"lebenslauf:abschnitt.feld": "…"}}}
+{"event": "done", "vorschlag": {"aussagen": [{"text": "…", "beleg": "lebenslauf:…", "wert": …}]}, "anschreiben": {"bogen": "anschreiben", "plaetze": {"bezug": "…"}}, "lebenslauf": {"basis": "lebenslauf", "auswahl": {"lebenslauf:liste": ["lebenslauf:liste.0"]}, "frei": {"lebenslauf:abschnitt.feld": "…"}}}

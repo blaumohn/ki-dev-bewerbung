@@ -12,17 +12,19 @@ import pytest
 import tomllib
 import yaml
 
+from bewerbung_ops.anschreiben import plaetze, zusammensetzen
 from bewerbung_ops.pruefung import hinweise_loeschen, hinweise_merken
 
 WURZEL = Path(__file__).resolve().parent.parent
 ABLAUF = WURZEL / "bewerbung.toml"
 BEISPIELE = WURZEL / "beispiele"
-EINGABEDATEIEN = ["stelle.md", "lebenslauf.yaml", "vorlage.md"]
+EINGABEDATEIEN = ["stelle.md", "lebenslauf.yaml", "anschreiben.md"]
 KONTAKT = yaml.safe_load(
     (BEISPIELE / "kontakt.yaml").read_text("utf-8")
 )
-VORLAGE = (BEISPIELE / "fall" / "vorlage.md").read_text("utf-8")
-PLATZHALTER = re.findall(r"\{\{[^{}]*\}\}", VORLAGE)
+BOGEN = (BEISPIELE / "fall" / "anschreiben.md").read_text("utf-8")
+BOEGEN = {"anschreiben": BOGEN}
+PLATZHALTER = re.findall(r"\{\{kontakt\.[^{}]*\}\}", BOGEN)
 VORLAGEN = WURZEL / "templates" / "bewerbung"
 ROLLENTEXT = (VORLAGEN / "entwerfer.txt").read_text("utf-8")
 PRUEFER_TEXT = (VORLAGEN / "pruefer.txt").read_text("utf-8")
@@ -165,8 +167,10 @@ def mehrere(tmp_path):
     """Fallordner mit dem Ordner lebenslauf/ statt lebenslauf.yaml."""
     # Zwei Fassungen brauchen mehr als die Vorgabe der Übergabegrenze.
     fall = _fall_anlegen(tmp_path, "--handoff-max-chars", "20000")
-    (fall.ordner / "lebenslauf.yaml").unlink()
-    shutil.copytree(MEHRERE / "lebenslauf", fall.ordner / "lebenslauf")
+    for name in ("lebenslauf.yaml", "anschreiben.md"):
+        (fall.ordner / name).unlink()
+    for name in ("lebenslauf", "anschreiben"):
+        shutil.copytree(MEHRERE / name, fall.ordner / name)
     shutil.copyfile(MEHRERE / "stelle.md", fall.ordner / "stelle.md")
     return fall
 
@@ -174,7 +178,10 @@ def mehrere(tmp_path):
 def _antwort(text="Entwurf.", wert=5, beleg="lebenslauf:kenntnisse.0.wert",
              anschreiben=None, auswahl=None, frei=None, basis="lebenslauf"):
     if anschreiben is None:
-        anschreiben = re.sub(r"<[^<>]+>", text, VORLAGE)
+        anschreiben = {
+            "bogen": "anschreiben",
+            "plaetze": {platz: text for platz in plaetze(BOGEN)},
+        }
     aussage = {"text": text, "beleg": beleg, "wert": wert}
     return {
         "event": "done",
@@ -188,14 +195,29 @@ def _antwort(text="Entwurf.", wert=5, beleg="lebenslauf:kenntnisse.0.wert",
     }
 
 
-def _ohne_telefon():
+def _text(antwort, boegen=None):
+    """Das Anschreiben, wie das Programm es aus der Antwort baut."""
+    return zusammensetzen(boegen or BOEGEN, antwort["anschreiben"])
+
+
+def _mit_plaetzen(**geaendert):
+    """Antwort mit dem Bogen des Beispiels; ``None`` entfernt den Platz."""
+    gefuellt = {platz: "Text." for platz in plaetze(BOGEN)}
+    gefuellt.update(geaendert)
+    gefuellt = {k: v for k, v in gefuellt.items() if v is not None}
     return _antwort(
-        anschreiben=VORLAGE.replace("{{kontakt.telefon}}", "")
+        anschreiben={"bogen": "anschreiben", "plaetze": gefuellt}
     )
 
 
-def _mit_fax():
-    return _antwort(anschreiben=VORLAGE + "{{kontakt.fax}}\n")
+def _ohne_bogen():
+    return _antwort(anschreiben={"bogen": None, "plaetze": {}})
+
+
+def _bogen(name):
+    antwort = _mit_plaetzen()
+    antwort["anschreiben"]["bogen"] = name
+    return antwort
 
 
 def _abgelegt(fall):
@@ -262,7 +284,7 @@ def test_lauf_haelt_zur_freigabe_mit_abgelegtem_entwurf(fall):
     )
     vorschlag, anschreiben = _abgelegt(fall)
     assert vorschlag == antwort["vorschlag"]
-    assert anschreiben == antwort["anschreiben"]
+    assert anschreiben == _text(antwort)
     assert "{{kontakt.telefon}}" in PLATZHALTER
     assert re.findall(r"\{\{[^{}]*\}\}", anschreiben) == PLATZHALTER
 
@@ -285,11 +307,10 @@ def test_antwort_beendet_den_lauf(fall, ereignis):
         (_antwort(beleg="lebenslauf:kenntnisse.0.jahre_java"),
          "lebenslauf:kenntnisse.0.jahre_java fehlt"),
         (_antwort(wert=7), "nicht 7"),
-        (_ohne_telefon(), "fehlt der Platzhalter {{kontakt.telefon}}"),
-        (_mit_fax(), "fremden Platzhalter {{kontakt.fax}}"),
+        (_mit_plaetzen(bezug=None), "Platz bezug im Bogen anschreiben"),
+        (_mit_plaetzen(fax="x"), "Platz fax ist kein Platz"),
     ],
-    ids=["beleg-fehlt", "wert-falsch", "platzhalter-fehlt",
-         "platzhalter-fremd"],
+    ids=["beleg-fehlt", "wert-falsch", "platz-fehlt", "platz-fremd"],
 )
 def test_korrektur_geht_mit_befund_zum_entwerfer(fall, schlecht, befund):
     gut = _antwort("Zweiter Entwurf.")
@@ -297,7 +318,7 @@ def test_korrektur_geht_mit_befund_zum_entwerfer(fall, schlecht, befund):
     status = fall.starte(schlecht, gut)
 
     assert status["state"] == "freigabe"
-    assert _abgelegt(fall) == (gut["vorschlag"], gut["anschreiben"])
+    assert _abgelegt(fall) == (gut["vorschlag"], _text(gut))
     erste, zweite = fall.uebergaben()
     assert befund not in erste
     assert befund in zweite
@@ -309,8 +330,8 @@ def test_korrektur_geht_mit_befund_zum_entwerfer(fall, schlecht, befund):
 
 @pytest.mark.parametrize(
     "schlecht",
-    [_antwort(wert=7), _ohne_telefon(), _mit_fax()],
-    ids=["wert-falsch", "platzhalter-fehlt", "platzhalter-fremd"],
+    [_antwort(wert=7), _mit_plaetzen(bezug=None), _mit_plaetzen(fax="x")],
+    ids=["wert-falsch", "platz-fehlt", "platz-fremd"],
 )
 def test_bei_korrektur_schreibt_die_ablage_nichts(fall, schlecht):
     # Ohne zweite Antwort hält der mock-Executor im Zustand entwurf.
@@ -413,14 +434,14 @@ def test_uebergabe_enthaelt_nur_rollentext_und_falldaten(fall):
     stelle = (BEISPIELE / "fall" / "stelle.md").read_text("utf-8")
     rest = erste.removeprefix(ROLLENTEXT.rstrip())
     vor_daten, _, daten_und_vorlage = rest.partition("## Lebenslauf-Daten")
-    daten, _, vorlage = daten_und_vorlage.partition("## Vorlage")
+    daten, _, vorlage = daten_und_vorlage.partition("## Anschreiben-Bögen")
     assert vor_daten.strip() == f"## Stelle\n\n{stelle.strip()}"
     # Zurückgewandelt die Quelle: kein Wert fehlt oder steht doppelt.
     assert _ohne_verweise(yaml.safe_load(daten)) == LEBENSLAUF
     verweise = re.findall(r"^ *(lebenslauf:[^:]+):", daten, re.MULTILINE)
     assert verweise == _element_verweise(LEBENSLAUF, "lebenslauf:")
     assert "lebenslauf:berufserfahrung.1.stellen.0.punkte.0" in verweise
-    assert vorlage.strip() == VORLAGE.strip()
+    assert vorlage.strip() == f"### Bogen anschreiben\n\n{BOGEN.strip()}"
     befunde = zweite.removeprefix(erste.rstrip()).strip()
     assert re.fullmatch(
         r"## Befunde zum letzten Entwurf\n\n- [^\n]+", befunde
@@ -448,7 +469,7 @@ def test_befunde_des_pruefers_gehen_zum_entwerfer(fall):
     assert "Zweiter Entwurf." in zweite_pruefung
     assert "Erfundenes." not in zweite_pruefung
     assert befunde[0] not in zweite_pruefung
-    assert _abgelegt(fall) == (gut["vorschlag"], gut["anschreiben"])
+    assert _abgelegt(fall) == (gut["vorschlag"], _text(gut))
     assert _gefundene_kontaktwerte(fall.laufordner, fall.ausgabe) == []
 
 
@@ -647,7 +668,7 @@ def test_pruefer_uebergabe_enthaelt_nur_rollentext_und_entwurf(fall):
     vorschlag, _, frei = vorschlag.partition("## Entwurf: freie Texte")
     assert yaml.safe_load(vorschlag) == antwort["vorschlag"]
     assert yaml.safe_load(frei) == antwort["lebenslauf"]["frei"]
-    assert anschreiben.strip() == antwort["anschreiben"].strip()
+    assert anschreiben.strip() == _text(antwort).strip()
 
 
 def test_rollentext_des_pruefers_verlangt_befunde_und_nur_done(fall):
@@ -685,6 +706,10 @@ def test_rollentext_des_pruefers_verlangt_befunde_und_nur_done(fall):
 
 
 MEHRERE = BEISPIELE / "mehrere"
+MEHRBOEGEN = {
+    p.stem: p.read_text("utf-8")
+    for p in sorted((MEHRERE / "anschreiben").glob("*.md"))
+}
 FASSUNGEN = {
     p.stem: yaml.safe_load(p.read_text("utf-8"))
     for p in sorted((MEHRERE / "lebenslauf").glob("*.yaml"))
@@ -702,6 +727,10 @@ def _gemischt():
             ],
         },
         frei={"web:motivation": "Freier Text."},
+        anschreiben={
+            "bogen": "web",
+            "plaetze": dict.fromkeys(plaetze(MEHRBOEGEN["web"]), "Text."),
+        },
     )
 
 
@@ -738,7 +767,7 @@ def test_uebergabe_nennt_jede_datei_und_jeden_verweis(mehrere):
 
     (uebergabe,) = fall.uebergaben()
     daten = uebergabe.partition("## Lebenslauf-Daten")[2]
-    daten = daten.partition("## Vorlage")[0]
+    daten = daten.partition("## Anschreiben-Bögen")[0]
     abschnitte = re.split(r"^### (.*)$", daten, flags=re.MULTILINE)
     assert abschnitte[1::2] == [
         "Datei test.yaml, Vorsatz test:", "Datei web.yaml, Vorsatz web:",
@@ -877,11 +906,11 @@ def test_aendern_geht_zum_entwurf_und_haelt_wieder(gross):
     assert ERSTER in _hinweisblock(nachher)
     letzter = nachher.partition("## Dein letzter Entwurf")[2]
     assert "Erster Entwurf." in letzter
-    assert erster["anschreiben"] in letzter
-    assert _abgelegt(gross) == (zweiter["vorschlag"], zweiter["anschreiben"])
+    assert "bogen: anschreiben" in letzter
+    assert _abgelegt(gross) == (zweiter["vorschlag"], _text(zweiter))
 
     assert gross.antworte("freigeben")["state"] == "finished"
-    assert _abgelegt(gross) == (zweiter["vorschlag"], zweiter["anschreiben"])
+    assert _abgelegt(gross) == (zweiter["vorschlag"], _text(zweiter))
     assert _gefundene_kontaktwerte(gross.laufordner, gross.ausgabe) == []
 
 
@@ -1135,3 +1164,148 @@ def test_schema_eingestellt_laufdaten_ohne_schema_haelt(tmp_path):
     with pytest.raises(ValueError, match="Laufdaten enthalten aber keines"):
         ablegen(SimpleNamespace(workdir=tmp_path, inputs=inputs))
     assert not (tmp_path / "ausgabe").exists()
+
+
+# Anschreiben-Bögen
+
+FREIGABE_TEXT = (VORLAGEN / "freigabe.txt").read_text("utf-8")
+ZWEI_PLAETZE = (
+    "{{kontakt.name}}\n\n# Bewerbung: {{frei.stelle}}\n\n"
+    "Fester Absatz, *unverändert*.\n\n{{frei.bezug}}\n\n"
+    "Grüße\n{{kontakt.name}}\n"
+)
+
+
+def test_bogen_mit_zwei_plaetzen_ergibt_das_anschreiben(fall):
+    (fall.ordner / "anschreiben.md").write_text(ZWEI_PLAETZE, "utf-8")
+    antwort = _antwort(anschreiben={
+        "bogen": "anschreiben",
+        "plaetze": {"bezug": "Ihr Team baut Werkzeuge.", "stelle": "Dev"},
+    })
+
+    status = fall.starte(antwort)
+
+    assert status["state"] == "freigabe"
+    assert _abgelegt(fall)[1] == (
+        "{{kontakt.name}}\n\n# Bewerbung: Dev\n\n"
+        "Fester Absatz, *unverändert*.\n\nIhr Team baut Werkzeuge.\n\n"
+        "Grüße\n{{kontakt.name}}\n"
+    )
+    (pruefung,) = fall.uebergaben(PRUEFER_TEXT)
+    gebaut = pruefung.partition("## Entwurf: anschreiben")[2]
+    assert gebaut.strip() == _abgelegt(fall)[1].strip()
+
+
+@pytest.mark.parametrize(
+    ("schlecht", "befund"),
+    [
+        (_bogen("fehlt"), "Bogen fehlt gibt es nicht"),
+        (_mit_plaetzen(bezug=None),
+         "Platz bezug im Bogen anschreiben ist nicht gefüllt"),
+        (_mit_plaetzen(fax="x"), "Platz fax ist kein Platz des Bogens"),
+        (_mit_plaetzen(bezug="{{kontakt.fax}}"),
+         "Platz bezug enthält doppelte geschweifte Klammern"),
+    ],
+    ids=["unbekannter-bogen", "platz-fehlt", "platz-fremd", "klammern"],
+)
+def test_befund_zum_bogen_schreibt_nichts(fall, schlecht, befund):
+    # Ohne dritte Antwort hält der mock-Executor im Zustand entwurf.
+    status = fall.starte(schlecht, schlecht)
+
+    assert status["state"] == "entwurf"
+    assert not fall.ausgabe.exists()
+    assert fall.uebergaben(PRUEFER_TEXT) == []
+    erste, zweite, *_ = fall.uebergaben()
+    rest = zweite.removeprefix(erste.rstrip()).strip()
+    kopf, _, befunde = rest.partition("\n\n- ")
+    assert kopf == "## Befunde zum letzten Entwurf"
+    assert befund in befunde
+    assert "\n- " not in befunde
+
+
+@pytest.mark.parametrize(
+    "anschreiben",
+    [{"bogen": "anschreiben"}, {"plaetze": {}}, "Text.",
+     {"bogen": 1, "plaetze": {}}, {"bogen": None, "plaetze": {"a": 1}},
+     {"bogen": None, "plaetze": {}, "text": "x"}],
+)
+def test_anschreiben_der_antwort_hat_feste_form(fall, anschreiben):
+    status = fall.starte(_antwort(anschreiben=anschreiben))
+
+    assert status["state"] == "entwurf"
+    assert not fall.ausgabe.exists()
+    abgelehnt = [
+        zeile for zeile in _ereignisse(fall)
+        if zeile["event"] == "protocol_error"
+    ]
+    assert "anschreiben" in abgelehnt[0]["reason"]
+
+
+def test_ohne_bogen_kein_anschreiben_und_freigabe(fall):
+    status = fall.starte(_ohne_bogen())
+
+    assert (status["status"], status["state"]) == (
+        "awaiting_input", "freigabe",
+    )
+    assert sorted(p.name for p in fall.ausgabe.iterdir()) == [
+        "lebenslauf.yaml", "vorschlag.yaml",
+    ]
+    (meldung,) = fall.uebergaben(FREIGABE_TEXT)
+    assert "kein Anschreiben" in meldung.removeprefix(FREIGABE_TEXT)
+    (pruefung,) = fall.uebergaben(PRUEFER_TEXT)
+    assert "kein Anschreiben" in pruefung.partition(
+        "## Entwurf: anschreiben"
+    )[2]
+
+    assert fall.antworte("freigeben")["state"] == "finished"
+    assert not (fall.ausgabe / "anschreiben.md").exists()
+
+
+def test_freigabe_nennt_den_gewaehlten_bogen(fall):
+    fall.starte(_antwort())
+
+    (meldung,) = fall.uebergaben(FREIGABE_TEXT)
+    rest = meldung.removeprefix(FREIGABE_TEXT.rstrip())
+    assert "aus dem Bogen anschreiben" in rest
+    assert "kein Anschreiben" not in rest
+
+
+def test_null_nach_hinweis_entfernt_das_alte_anschreiben(gross):
+    gross.starte(_antwort(), _ohne_bogen(), pruefer=(OHNE_BEFUND,) * 2)
+    assert (gross.ausgabe / "anschreiben.md").exists()
+
+    status = _aendere(gross, "Ohne Anschreiben.")
+
+    assert status["state"] == "freigabe"
+    assert not (gross.ausgabe / "anschreiben.md").exists()
+
+
+def test_mehrere_boegen_stehen_je_name_in_der_uebergabe(mehrere):
+    fall = mehrere
+
+    fall.starte(_gemischt())
+
+    (uebergabe,) = fall.uebergaben()
+    boegen = uebergabe.partition("## Anschreiben-Bögen")[2]
+    abschnitte = re.split(r"^### (.*)$", boegen, flags=re.MULTILINE)
+    assert abschnitte[1::2] == ["Bogen test", "Bogen web"]
+    assert _abgelegt(fall)[1] == _text(_gemischt(), MEHRBOEGEN)
+
+
+def test_kein_beispielordner_enthaelt_vorlage():
+    assert list(BEISPIELE.rglob("vorlage.md")) == []
+    assert len(MEHRBOEGEN) == 2
+
+
+def test_texte_beschreiben_boegen():
+    entwerfer = " ".join(ROLLENTEXT.split())
+    for teil in ("Bogen", "Bögen", "{{frei.NAME}}", "plaetze", "null",
+                 "April 2021"):
+        assert teil in entwerfer, teil
+    readme = (WURZEL / "README.md").read_text("utf-8")
+    abschnitt = readme.split("## Anschreiben-Bögen\n")[1].split("\n## ")[0]
+    for teil in ("`anschreiben/`", "`anschreiben.md`", "{{frei.NAME}}",
+                 '"bogen": null', "kein\nAnschreiben", "April 2021"):
+        assert teil in abschnitt, teil
+    assert "`anschreiben/`" in readme.split("## Anschreiben-Bögen\n")[0]
+    assert "vorlage.md" not in readme

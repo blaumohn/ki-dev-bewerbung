@@ -1,6 +1,7 @@
 """Das Kontakt-Skript als eigener Prozess, nur mit erfundenen Daten."""
 
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -135,8 +136,10 @@ def _rechte(pfad):
 def fall(tmp_path):
     fall = Fall(tmp_path)
     fall.ausgabe.mkdir(parents=True)
-    shutil.copy(
-        BEISPIELE / "fall" / "vorlage.md", fall.ausgabe / "anschreiben.md"
+    # Ein gebautes Anschreiben: der Bogen mit gefüllten Plätzen.
+    bogen = (BEISPIELE / "fall" / "anschreiben.md").read_text("utf-8")
+    (fall.ausgabe / "anschreiben.md").write_text(
+        re.sub(r"\{\{frei\.\w+\}\}", "Text.", bogen), "utf-8"
     )
     shutil.copy(BEISPIELE / "fall" / "lebenslauf.yaml", fall.ausgabe)
     (fall.ausgabe / "vorschlag.yaml").write_text("aussagen: []\n", "utf-8")

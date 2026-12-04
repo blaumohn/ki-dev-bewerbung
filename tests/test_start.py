@@ -25,7 +25,6 @@ from bewerbung.daten import (
 
 WURZEL = Path(__file__).resolve().parent.parent
 FALL = WURZEL / "beispiele" / "fall"
-VORLAGE = (FALL / "vorlage.md").read_text("utf-8")
 ANTWORT = {
     "event": "done",
     "vorschlag": {
@@ -33,7 +32,10 @@ ANTWORT = {
             {"text": "Text.", "beleg": "lebenslauf:kenntnisse.0.wert", "wert": 5}
         ]
     },
-    "anschreiben": re.sub(r"<[^<>]+>", "Text.", VORLAGE),
+    "anschreiben": {
+        "bogen": "anschreiben",
+        "plaetze": {"stelle": "Text.", "bezug": "Text.", "erfahrung": "Text."},
+    },
     "lebenslauf": {
         "basis": "lebenslauf",
         "auswahl": {},
@@ -63,7 +65,7 @@ class Anwender:
         self.config = wurzel / "config" / "ki-dev-bewerbung"
         self.daten.mkdir()
         self.config.mkdir(parents=True)
-        for name in ("lebenslauf.yaml", "vorlage.md"):
+        for name in ("lebenslauf.yaml", "anschreiben.md"):
             shutil.copyfile(FALL / name, self.daten / name)
         self.stelle = wurzel / "anzeige.txt"
         shutil.copyfile(FALL / "stelle.md", self.stelle)
@@ -376,11 +378,12 @@ def _config(text):
     [
         (lambda a: a.stelle.unlink(), "anzeige.txt"),
         (_ohne("lebenslauf.yaml"), "lebenslauf.yaml"),
-        (_ohne("vorlage.md"), "vorlage.md"),
+        (_ohne("anschreiben.md"), "anschreiben.md"),
+        (lambda a: (a.daten / "anschreiben").mkdir(), "anschreiben.md"),
         (lambda a: (a.daten / "lebenslauf").mkdir(), "lebenslauf.yaml"),
         (_link(lambda a: a.stelle), "anzeige.txt"),
         (_link(lambda a: a.daten / "lebenslauf.yaml"), "lebenslauf.yaml"),
-        (_link(lambda a: a.daten / "vorlage.md"), "vorlage.md"),
+        (_link(lambda a: a.daten / "anschreiben.md"), "anschreiben.md"),
         (_link(lambda a: a.config / "config.toml"), "config.toml"),
         (_link(lambda a: a.config / "profil.toml"), "profil.toml"),
         (_link(lambda a: a.daten), "daten"),
@@ -453,7 +456,7 @@ def test_ordner_lebenslauf_wird_unveraendert_kopiert(tmp_path):
     daten, ziel = tmp_path / "daten", tmp_path / "ziel"
     (daten / "lebenslauf").mkdir(parents=True)
     ziel.mkdir()
-    (daten / "vorlage.md").write_text("V", "utf-8")
+    (daten / "anschreiben.md").write_text("V", "utf-8")
     stelle = tmp_path / "s.txt"
     stelle.write_text("S", "utf-8")
     with pytest.raises(StartFehler, match="keine YAML"):
@@ -567,3 +570,26 @@ def test_scheitert_schema_kopieren_bleibt_nichts(anwender, monkeypatch):
 
     for ordner in ("bewerbungen", "basis", "profile", "laeufe"):
         assert not (anwender.daten / ordner).exists(), ordner
+
+
+def test_ordner_anschreiben_wird_mitkopiert(tmp_path):
+    daten, ziel = tmp_path / "daten", tmp_path / "ziel"
+    (daten / "anschreiben").mkdir(parents=True)
+    ziel.mkdir()
+    shutil.copyfile(FALL / "lebenslauf.yaml", daten / "lebenslauf.yaml")
+    stelle = tmp_path / "s.txt"
+    stelle.write_text("S", "utf-8")
+    with pytest.raises(StartFehler, match="keine Markdown"):
+        eingaben_pruefen(stelle, daten)
+    for name in ("web", "test"):
+        (daten / "anschreiben" / f"{name}.md").write_text(name, "utf-8")
+    (daten / "anschreiben.md").write_text("B", "utf-8")
+    with pytest.raises(StartFehler, match="nur eines geht"):
+        eingaben_pruefen(stelle, daten)
+    (daten / "anschreiben.md").unlink()
+
+    eingaben_kopieren(eingaben_pruefen(stelle, daten), ziel)
+
+    kopiert = sorted(p.name for p in (ziel / "anschreiben").iterdir())
+    assert kopiert == ["test.md", "web.md"]
+    assert not (ziel / "anschreiben.md").exists()

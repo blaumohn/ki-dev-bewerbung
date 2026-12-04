@@ -3,13 +3,15 @@
 {{kontakt.email}}
 {{kontakt.telefon}}
 
-# Bewerbung: <Stellenbezeichnung>
+# Bewerbung: {{frei.stelle}}
 
 Guten Tag,
 
-<Bezug zur Stelle>
+{{frei.bezug}}
 
-<Passende Erfahrung aus dem Lebenslauf>
+Gern zeige ich Ihnen in einem Gespräch, wie ich Tests plane.
+
+{{frei.erfahrung}}
 
 Mit freundlichen Grüßen
 {{kontakt.name}}

@@ -5,11 +5,12 @@ from pathlib import Path
 import pytest
 import yaml
 
+from bewerbung_ops.anschreiben import plaetze, zusammensetzen
 from bewerbung_ops.pruefung import befunde, eingaben_lesen, schreiben
 
 BEISPIELE = Path(__file__).resolve().parent.parent / "beispiele"
 FALL = BEISPIELE / "fall"
-EINGABEDATEIEN = ["stelle.md", "lebenslauf.yaml", "vorlage.md"]
+EINGABEDATEIEN = ["stelle.md", "lebenslauf.yaml", "anschreiben.md"]
 PLATZHALTER = [
     "{{kontakt.name}}",
     "{{kontakt.ort}}",
@@ -45,18 +46,10 @@ def _vorschlag():
     }
 
 
-def _anschreiben():
-    return "\n".join(
-        [*PLATZHALTER, "", "Guten Tag,", "ich bewerbe mich.", ""]
-    )
-
-
-def _befunde(eingaben, vorschlag=None, anschreiben=None):
+def _befunde(eingaben, vorschlag=None):
     return befunde(
         vorschlag or _vorschlag(),
-        _anschreiben() if anschreiben is None else anschreiben,
         {name: daten for name, _, daten in eingaben["lebenslauf"]},
-        eingaben["vorlage"],
     )
 
 
@@ -65,7 +58,9 @@ def test_eingaben_lesen_liefert_die_drei_eingaben(eingaben):
     [(name, datei, daten)] = eingaben["lebenslauf"]
     assert (name, datei) == ("lebenslauf", "lebenslauf.yaml")
     assert daten["kenntnisse"][0]["wert"] == 5
-    assert eingaben["vorlage"] == (FALL / "vorlage.md").read_text("utf-8")
+    assert eingaben["vorlage"] == {
+        "anschreiben": (FALL / "anschreiben.md").read_text("utf-8"),
+    }
 
 
 @pytest.mark.parametrize("name", EINGABEDATEIEN)
@@ -133,25 +128,12 @@ def test_vorschlag_ohne_aussage_hat_einen_befund(eingaben):
     assert len(_befunde(eingaben, vorschlag={"aussagen": []})) == 1
 
 
-def test_fehlender_platzhalter_wird_genannt(eingaben):
-    anschreiben = _anschreiben().replace("{{kontakt.telefon}}", "")
-
-    [befund] = _befunde(eingaben, anschreiben=anschreiben)
-
-    assert "{{kontakt.telefon}}" in befund
-
-
-def test_fremder_platzhalter_wird_genannt(eingaben):
-    anschreiben = _anschreiben() + "{{kontakt.fax}}\n"
-
-    [befund] = _befunde(eingaben, anschreiben=anschreiben)
-
-    assert "{{kontakt.fax}}" in befund
-
-
 def test_schreiben_legt_den_entwurf_ab(tmp_path, eingaben):
-    vorlage = eingaben["vorlage"]
-    entwurf = re.sub(r"<[^<>]+>", "Ausgefüllt.", vorlage)
+    bogen = eingaben["vorlage"]["anschreiben"]
+    gefuellt = dict.fromkeys(plaetze(bogen), "Ausgefüllt.")
+    entwurf = zusammensetzen(
+        eingaben["vorlage"], {"bogen": "anschreiben", "plaetze": gefuellt}
+    )
 
     schreiben(tmp_path, _vorschlag(), entwurf, {})
 
@@ -160,10 +142,17 @@ def test_schreiben_legt_den_entwurf_ab(tmp_path, eingaben):
     anschreiben = (ausgabe / "anschreiben.md").read_text("utf-8")
     assert yaml.safe_load(vorschlag) == _vorschlag()
     assert anschreiben == entwurf
-    platzhalter = re.findall(r"\{\{[^{}]*\}\}", vorlage)
+    assert "{{frei." not in anschreiben
+    platzhalter = re.findall(r"\{\{[^{}]*\}\}", anschreiben)
     assert set(platzhalter) == set(PLATZHALTER)
-    assert all(name in anschreiben for name in platzhalter)
-    assert _befunde(eingaben, anschreiben=anschreiben) == []
+
+
+def test_schreiben_ohne_anschreiben_entfernt_das_alte(tmp_path):
+    schreiben(tmp_path, _vorschlag(), "alt\n", {})
+    schreiben(tmp_path, _vorschlag(), None, {})
+
+    namen = sorted(p.name for p in (tmp_path / "ausgabe").iterdir())
+    assert namen == ["lebenslauf.yaml", "vorschlag.yaml"]
 
 
 def test_schreiben_ersetzt_einen_frueheren_entwurf(tmp_path):
@@ -184,3 +173,43 @@ def test_beispielkontakt_passt_zur_vorlage_und_bleibt_draussen(eingaben):
     assert set(PLATZHALTER) == felder - {"{{kontakt.linkedin}}"}
     for wert in kontakt.values():
         assert all(wert not in str(inhalt) for inhalt in eingaben.values())
+
+
+def _boegen_ordner(fall, **boegen):
+    (fall / "anschreiben.md").unlink()
+    ordner = fall / "anschreiben"
+    ordner.mkdir()
+    for name, text in boegen.items():
+        (ordner / name).write_text(text, "utf-8")
+    return ordner
+
+
+def test_ordner_anschreiben_liefert_boegen_je_name(fall):
+    _boegen_ordner(fall, **{"web.md": "W {{frei.a}}", "test.md": "T"})
+
+    assert eingaben_lesen(fall)["vorlage"] == {
+        "test": "T", "web": "W {{frei.a}}",
+    }
+
+
+@pytest.mark.parametrize(
+    ("aendern", "genannt"),
+    [
+        (lambda f: (f / "anschreiben").mkdir(), "anschreiben.md und"),
+        (lambda f: _boegen_ordner(f, **{"a.txt": "x"}), "keine Markdown"),
+        (lambda f: _boegen_ordner(f, **{"a.b.md": "x"}), "a.b.md"),
+        (lambda f: _boegen_ordner(f, **{"a.md": "{{frei.Name}}"}),
+         "{{frei.Name}}"),
+        (lambda f: (f / "anschreiben.md").write_text("{{frei.}}", "utf-8"),
+         "anschreiben.md"),
+        (lambda f: (_boegen_ordner(f, **{"a.md": "x"}) / "b.md")
+         .symlink_to(f / "anschreiben" / "a.md"), "b.md"),
+    ],
+    ids=["datei-und-ordner", "leer", "name", "platzname", "platz-leer",
+         "link"],
+)
+def test_falsche_boegen_nennen_die_datei(fall, aendern, genannt):
+    aendern(fall)
+
+    with pytest.raises(ValueError, match=re.escape(genannt)):
+        eingaben_lesen(fall)

@@ -5,6 +5,8 @@ from datetime import date
 
 import yaml
 
+from .anschreiben import befunde as anschreiben_befunde
+from .anschreiben import zusammensetzen
 from .auswahl import (
     auswahl_befunde,
     bauen,
@@ -71,12 +73,9 @@ def ablegen(context):
     basis, auswahl, frei = (
         daten["lebenslauf"][t] for t in ("basis", "auswahl", "frei")
     )
-    gefunden = befunde(
-        daten["vorschlag"],
-        daten["anschreiben"],
-        quelle,
-        daten["vorlage"],
-    )
+    boegen = daten["vorlage"]
+    gefunden = befunde(daten["vorschlag"], quelle)
+    gefunden += anschreiben_befunde(boegen, daten["anschreiben"])
     zur_auswahl = auswahl_befunde(quelle, basis, auswahl, frei)
     gebaut = None
     if not zur_auswahl:
@@ -85,9 +84,8 @@ def ablegen(context):
     gefunden += zur_auswahl
     if gefunden:
         return {"event": "korrektur", "befunde": gefunden}
-    schreiben(
-        context.workdir, daten["vorschlag"], daten["anschreiben"], gebaut
-    )
+    anschreiben = zusammensetzen(boegen, daten["anschreiben"])
+    schreiben(context.workdir, daten["vorschlag"], anschreiben, gebaut)
     return {"event": "done", "befunde": []}
 
 
@@ -163,7 +161,20 @@ def _lebenslauf(turn):
 
 
 def _vorlage(turn):
-    return ["", "## Vorlage", "", turn.data["vorlage"]]
+    """Je Anschreiben-Bogen ein Abschnitt mit seinem Namen."""
+    zeilen = ["", "## Anschreiben-Bögen"]
+    for name, text in turn.data["vorlage"].items():
+        zeilen += ["", f"### Bogen {name}", "", text]
+    return zeilen
+
+
+KEIN_ANSCHREIBEN = "kein Anschreiben (Bogen null)"
+
+
+def _anschreiben(turn):
+    """Das gebaute Anschreiben, wie es unter ``ausgabe/`` liegt."""
+    text = zusammensetzen(turn.data["vorlage"], turn.data["anschreiben"])
+    return KEIN_ANSCHREIBEN if text is None else text
 
 
 def _entwurf(turn):
@@ -171,7 +182,7 @@ def _entwurf(turn):
         "", "## Entwurf: vorschlag", "", _als_yaml(turn.data["vorschlag"]),
         "", "## Entwurf: freie Texte", "",
         _als_yaml(turn.data["lebenslauf"]["frei"]),
-        "", "## Entwurf: anschreiben", "", turn.data["anschreiben"],
+        "", "## Entwurf: anschreiben", "", _anschreiben(turn),
     ]
 
 
@@ -195,7 +206,7 @@ def _letzter_entwurf(turn):
     return [
         "", f"{kopf} vorschlag", "", _als_yaml(turn.data["vorschlag"]),
         "", f"{kopf} lebenslauf", "", _als_yaml(turn.data["lebenslauf"]),
-        "", f"{kopf} anschreiben", "", turn.data["anschreiben"],
+        "", f"{kopf} anschreiben", "", _als_yaml(turn.data["anschreiben"]),
     ]
 
 
@@ -219,6 +230,18 @@ def _hinweis(turn):
     return zeilen
 
 
+def _freigabe_anschreiben(turn):
+    """Zeile zum Anschreiben in der Freigabe-Meldung."""
+    name = turn.data["anschreiben"]["bogen"]
+    if name is None:
+        zeile = (
+            "Diesmal gibt es kein Anschreiben: Der Entwerfer hat keinen "
+            "Bogen gewählt (null)."
+        )
+        return [zeile]
+    return [f"Das Anschreiben ist aus dem Bogen {name} gebaut."]
+
+
 BLOCKS = {
     "stelle": _stelle,
     "lebenslauf": _lebenslauf,
@@ -227,6 +250,7 @@ BLOCKS = {
     "befunde": _befunde,
     "letzter_entwurf": _letzter_entwurf,
     "hinweis": _hinweis,
+    "freigabe_anschreiben": _freigabe_anschreiben,
 }
 
 

@@ -1,4 +1,4 @@
-# Aus Stelle, Lebenslauf-Daten und Anschreiben-Vorlage entsteht ein
+# Aus Stelle, Lebenslauf-Daten und Anschreiben-Bögen entsteht ein
 # Entwurf. Ein Prüfer liest ihn gegen die Lebenslauf-Daten. Danach hält
 # der Lauf, bis der Mensch freigibt, ablehnt oder mit einem Hinweis
 # eine Änderung verlangt; dann überarbeitet der Entwerfer den Entwurf.
@@ -18,7 +18,7 @@ operations = [
 ]
 context = [
   "stelle", "lebenslauf", "vorlage", "entwurf", "befunde",
-  "letzter_entwurf", "hinweis",
+  "letzter_entwurf", "hinweis", "freigabe_anschreiben",
 ]
 
 [roles.entwerfer]
@@ -35,6 +35,7 @@ do = "lesen"
 input = []
 output.stelle = ["stelle"]
 output.lebenslauf_daten = ["lebenslauf_daten"]
+# Die Anschreiben-Bögen: Text je Name.
 output.vorlage = ["vorlage"]
 # Das eingestellte Schema samt Verweisen, sonst null; nur die Ablage
 # prüft damit.
@@ -98,9 +99,16 @@ lebenslauf = { from = "entwurf", optional = true }
 [state.answer_schema]
 required = ["vorschlag", "anschreiben", "lebenslauf"]
 
+# Gewählter Bogen (Name ohne Endung) oder null für kein Anschreiben;
+# ob Bogen und Plätze stimmen, prüft die Ablage.
 [state.answer_schema.properties.anschreiben]
-type = "string"
-minLength = 1
+type = "object"
+required = ["bogen", "plaetze"]
+additionalProperties = false
+
+[state.answer_schema.properties.anschreiben.properties]
+bogen = { type = ["string", "null"] }
+plaetze = { type = "object", additionalProperties = { type = "string" } }
 
 [state.answer_schema.properties.vorschlag]
 type = "object"
@@ -189,7 +197,13 @@ operation = [{ do = "merken", repeatable = true }]
 id = "freigabe"
 kind = "wait"
 actor = "Mensch"
-operation = [{ do = "ask", template = "freigabe" }]
+
+[[state.operation]]
+do = "ask"
+template = "freigabe"
+context = [{ use = "freigabe_anschreiben" }]
+[state.operation.input]
+anschreiben = "entwurf"
 
 # aendern verlangt einen Hinweis; ki-dev weist die Antwort sonst ab,
 # und der Lauf bleibt am Halt.

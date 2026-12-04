@@ -9,6 +9,7 @@ Regeln:
 - anschreiben: Prüfe, ob jede Aussage über die Person durch die
   Lebenslauf-Daten belegt ist. Platzhalter und Angaben aus der Stelle
   brauchen keinen Beleg im Lebenslauf.
+  Steht dort kein Anschreiben, entfällt diese Prüfung.
 - freie Texte: Sie füllen in den Lebenslauf-Daten die Werte, die ganz in
   spitzen Klammern stehen. Prüfe, ob jede Aussage über die Person durch
   die Lebenslauf-Daten und jede Angabe zur Stelle durch die Stelle belegt

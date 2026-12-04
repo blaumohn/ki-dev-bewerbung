@@ -149,26 +149,33 @@ def link_meldung(pfad):
 
 
 def eingaben_pruefen(stelle, daten):
-    """Quellen je Zielname; ein Fehler nennt die Datei."""
-    datei, ordner = daten / "lebenslauf.yaml", daten / "lebenslauf"
+    """Quellen je Zielname; ein Fehler nennt die Datei.
+
+    Lebenslauf und Anschreiben-Bögen sind je eine Datei oder ein Ordner.
+    """
+    _datei_pruefen(stelle)
+    lebenslauf = _datei_oder_ordner(daten, "lebenslauf", "yaml", "YAML")
+    boegen = _datei_oder_ordner(daten, "anschreiben", "md", "Markdown")
+    return {
+        "stelle.md": stelle,
+        lebenslauf.name: lebenslauf,
+        boegen.name: boegen,
+    }
+
+
+def _datei_oder_ordner(daten, name, endung, art):
+    datei, ordner = daten / f"{name}.{endung}", daten / name
     vorhanden = [p for p in (datei, ordner) if os.path.lexists(p)]
     if not vorhanden:
         raise StartFehler(f"{datei} fehlt, ebenso {ordner}")
     if len(vorhanden) == 2:
         raise StartFehler(f"Es gibt {datei} und {ordner}; nur eines geht")
-    (lebenslauf,) = vorhanden
-    if lebenslauf == ordner:
-        _ordner_pruefen(ordner)
+    (gefunden,) = vorhanden
+    if gefunden == ordner:
+        _ordner_pruefen(ordner, endung, art)
     else:
         _datei_pruefen(datei)
-    vorlage = daten / "vorlage.md"
-    for pfad in (stelle, vorlage):
-        _datei_pruefen(pfad)
-    return {
-        "stelle.md": stelle,
-        lebenslauf.name: lebenslauf,
-        "vorlage.md": vorlage,
-    }
+    return gefunden
 
 
 def _datei_pruefen(pfad):
@@ -180,7 +187,7 @@ def _datei_pruefen(pfad):
         raise StartFehler(f"{pfad} ist nicht lesbar")
 
 
-def _ordner_pruefen(ordner):
+def _ordner_pruefen(ordner, endung, art):
     if ordner.is_symlink():
         raise StartFehler(f"{ordner} ist ein symbolischer Link")
     if not ordner.is_dir():
@@ -188,8 +195,10 @@ def _ordner_pruefen(ordner):
     for pfad in sorted(ordner.rglob("*")):
         if pfad.is_symlink() or not pfad.is_dir():
             _datei_pruefen(pfad)
-    if not any(p.is_file() for p in ordner.glob("*.yaml")):
-        raise StartFehler(f"{ordner} enthält keine YAML-Datei (*.yaml)")
+    if not any(p.is_file() for p in ordner.glob(f"*.{endung}")):
+        raise StartFehler(
+            f"{ordner} enthält keine {art}-Datei (*.{endung})"
+        )
 
 
 def eingaben_kopieren(quellen, ziel):

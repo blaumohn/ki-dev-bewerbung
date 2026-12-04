@@ -1,13 +1,13 @@
 # ki-dev-bewerbung
 
 Ablauf-Paket für [ki-dev](https://github.com/blaumohn/ki-dev): Aus einer Stelle, den eigenen
-Lebenslauf-Daten und einer Anschreiben-Vorlage entstehen ein Vorschlag,
+Lebenslauf-Daten und Anschreiben-Bögen entstehen ein Vorschlag,
 ein Anschreiben und eine angepasste Lebenslauf-Fassung.
 Ein zweiter Agent prüft den Entwurf nur lesend gegen die Daten, dann
 gibt der Mensch frei.
 
 **Stand: Entwurf.** Der Ablauf schreibt einen Entwurf, prüft Belege und
-Platzhalter und legt ihn ab. Ein zweiter Agent prüft ihn gegen die
+freie Plätze und legt ihn ab. Ein zweiter Agent prüft ihn gegen die
 Lebenslauf-Daten, dann hält der Lauf zur Freigabe. Die Arbeit steht in
 den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
 
@@ -35,8 +35,8 @@ python -m bewerbung start STELLE --titel "Titel der Bewerbung"
 `STELLE` ist die Datei mit der Ausschreibung. Der Befehl legt die
 Bewerbung an, startet den Ablauf und zeigt alle Pfade und die Befehle
 zum Fortsetzen und zum Ändern. `--max-zeichen` setzt, wie lang Stelle,
-Lebenslauf-Daten und Vorlage zusammen sein dürfen; ohne Angabe gelten
-60000 Zeichen.
+Lebenslauf-Daten und alle Anschreiben-Bögen zusammen sein dürfen; ohne
+Angabe gelten 60000 Zeichen.
 `python -m bewerbung pfad` zeigt die Pfade und jede Bewerbung.
 
 Deine Einstellungen liegen unter `$XDG_CONFIG_HOME/ki-dev-bewerbung/`,
@@ -53,8 +53,11 @@ sonst unter `~/.config/ki-dev-bewerbung/`:
 Mit `[container]` ohne `references` bindet ki-dev nur den Arbeitsordner
 und das Git-Repo dazu ein, nicht deine anderen Bewerbungen.
 
-Im Datenordner liegen von dir `vorlage.md` und entweder `lebenslauf.yaml`
-oder ein Ordner `lebenslauf/` mit YAML-Dateien. Der Befehl legt an:
+Im Datenordner liegen von dir entweder `lebenslauf.yaml` oder ein Ordner
+`lebenslauf/` mit YAML-Dateien und entweder `anschreiben.md` oder ein
+Ordner `anschreiben/` mit Markdown-Bögen, siehe
+[Anschreiben-Bögen](#anschreiben-bögen). Der Befehl kopiert sie in den
+Arbeitsordner und legt an:
 
 - `bewerbungen/0001/`: Arbeitsordner mit `ausgabe/`
 - `basis/0001/`: das Git-Repo dazu
@@ -67,7 +70,9 @@ Das Profil prüft ki-dev beim Start des Ablaufs. Lehnt es das Profil ab,
 nennt ki-dev den Grund, und der Befehl löscht die neue Bewerbung wieder.
 
 Am Halt liegen `ausgabe/vorschlag.yaml`, `ausgabe/anschreiben.md` und
-`ausgabe/lebenslauf.yaml` im Arbeitsordner. Lies alle drei und führe
+`ausgabe/lebenslauf.yaml` im Arbeitsordner; hat die KI keinen Bogen
+gewählt, fehlt `anschreiben.md`, und die Freigabe sagt „kein
+Anschreiben“. Lies alle Dateien und führe
 dann den Befehl hinter `Fortsetzen:` aus, den `start` gezeigt hat. Er
 geht aus jedem Ordner. Statt `freigeben` geht auch `ablehnen`. Beides
 beendet den Lauf, die Dateien bleiben liegen.
@@ -168,7 +173,7 @@ Feldern `name`, `ort`, `email`, `telefon` und freiwillig `linkedin`,
 ohne umgebenden Schlüssel. `ort` darf Text oder eine Sprachkarte sein.
 Muster: `beispiele/kontakt.yaml`. Das Anschreiben nennt Kontaktdaten nur
 als Platzhalter `{{kontakt.FELD}}` mit einem Feld dieser Datei, etwa
-`{{kontakt.ort}}`; die Vorlage gibt sie vor.
+`{{kontakt.ort}}`; der Anschreiben-Bogen gibt sie vor.
 
 ## Lebenslauf-Fassung
 
@@ -240,6 +245,48 @@ motivation: "<Motivation: zwei Sätze>"
 Jeder freie Platz der Fassung muss gefüllt werden. Der Text darf keine
 doppelten geschweiften Klammern enthalten. Der Prüfer liest ihn gegen
 Lebenslauf-Daten und Stelle.
+
+## Anschreiben-Bögen
+
+Das Anschreiben entsteht aus einem **Bogen**: festem Text, den du
+geschrieben und freigegeben hast, mit freien Plätzen für den Teil, der
+von der Bewerbung abhängt. Lege je grobem Bereich einen Bogen in den
+Ordner `anschreiben/`, etwa `anschreiben/web.md` und
+`anschreiben/test.md` (Muster: `beispiele/mehrere/anschreiben/`), oder
+eine Datei `anschreiben.md` als einzigen Bogen (Muster:
+`beispiele/fall/anschreiben.md`). Beides zugleich ist ein Fehler. Der
+Name eines Bogens ist sein Dateiname ohne Endung, im Ordner aus
+Buchstaben, Ziffern, Binde- und Unterstrich; `anschreiben.md` heißt
+`anschreiben`. Im Ordner zählen alle Dateien `*.md`, mindestens eine.
+
+Ein freier Platz heißt `{{frei.NAME}}`, `NAME` aus Kleinbuchstaben,
+Ziffern und Unterstrich:
+
+```markdown
+# Bewerbung: {{frei.stelle}}
+
+Guten Tag,
+
+{{frei.bezug}}
+```
+
+Kontakt-Platzhalter wie `{{kontakt.name}}` bleiben im fertigen
+Anschreiben stehen; sie ersetzt erst das Kontakt-Skript. Ein Platz mit
+ungültigem Namen, etwa `{{frei.Bezug}}`, hält den Lauf beim Einlesen
+mit dem Dateinamen.
+
+Die KI sieht alle Bögen. Sie wählt einen und füllt nur seine Plätze:
+`"anschreiben": {"bogen": "web", "plaetze": {"stelle": "…",
+"bezug": "…"}}`. Das Programm setzt den Bogen mit diesen Texten zu
+`ausgabe/anschreiben.md` zusammen; der feste Text bleibt unverändert.
+Vorher prüft es: Der Bogen ist da, jeder Platz des Bogens ist gefüllt
+und nicht leer, kein Platz ist fremd, und kein Text enthält doppelte
+geschweifte Klammern. Jeder Verstoß geht als Befund an die KI, und es
+entsteht keine Datei. Mit `"bogen": null` wählt die KI **kein
+Anschreiben**: Dann entsteht keine `anschreiben.md`, eine frühere
+entfällt, und die Freigabe sagt „kein Anschreiben“. Daten schreibt die
+KI im Anschreiben als Monat und Jahr, etwa „April 2021“. Der Prüfer
+liest das fertige Anschreiben.
 
 ## Kontaktdaten einsetzen
 
@@ -314,11 +361,14 @@ zählt wie ein fehlender.
 
 **Demo-Lauf.** Ohne Kontaktdatei setzt das Skript eingebaute Demo-Daten
 ein und sagt es. Das geht mit jedem Benutzer, auch ohne Ablauf, hier mit
-den Beispieldaten des Repos:
+dem Beispiel-Lebenslauf des Repos. Den Bogen `beispiele/fall/anschreiben.md`
+nimmt der Demo-Lauf nicht: Seine freien Plätze füllt erst der Ablauf.
 
 ```sh
+demo=$(mktemp -d)/fall && mkdir "$demo"
+cp beispiele/fall/lebenslauf.yaml "$demo"
 XDG_CONFIG_HOME=$(mktemp -d) python3 kontakt/einsetzen.py \
-  beispiele/fall --ziel "$(mktemp -d)"
+  "$demo" --ziel "$(mktemp -d)"
 ```
 
 ## Abgrenzung

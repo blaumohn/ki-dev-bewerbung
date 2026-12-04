@@ -218,31 +218,64 @@ def test_ohne_config_gilt_der_beispielordner(anwender):
         assert _zeile(ergebnis.stdout, "Datenordner") == str(FALL)
 
 
+# ki_dev ist in diesem Python nicht importierbar; das Repo liegt vorn.
 OHNE_KI_DEV = (
     "import runpy, sys; sys.modules['ki_dev'] = None; "
+    f"sys.path.insert(0, {str(WURZEL)!r}); "
     "runpy.run_module('bewerbung_ops', run_name='__main__')"
 )
 
 
-def test_pfad_laeuft_ohne_ki_dev(anwender):
-    pfad = subprocess.run(
-        [sys.executable, "-c", OHNE_KI_DEV, "pfad"], cwd=WURZEL,
-        env=anwender.env, capture_output=True, text=True, check=False,
-    )
+def test_startbefehl_importiert_nichts_aus_ki_dev():
+    for name in ("__main__.py", "start.py", "daten.py"):
+        quelltext = (WURZEL / "bewerbung_ops" / name).read_text("utf-8")
+        assert "ki_dev" not in quelltext, name
+
+
+def test_pfad_und_start_laufen_ohne_ki_dev(anwender):
+    def rufe(*argumente):
+        return subprocess.run(
+            [sys.executable, "-I", "-c", OHNE_KI_DEV, *map(str, argumente)],
+            cwd=anwender.wurzel, env=anwender.env, capture_output=True,
+            text=True, check=False, timeout=180,
+        )
+
+    pfad = rufe("pfad")
     assert pfad.returncode == 0, pfad.stderr
     assert _zeile(pfad.stdout, "Datenordner") == str(anwender.daten)
-    vorher = anwender.stand(anwender.wurzel)
 
-    ohne = subprocess.run(
-        [sys.executable, "-c", OHNE_KI_DEV, "start", anwender.stelle],
-        cwd=WURZEL, env=anwender.env, capture_output=True, text=True,
-        check=False,
-    )
+    ergebnis = rufe("start", anwender.stelle)
 
-    assert ohne.returncode == 1
-    assert "ki_dev fehlt" in ohne.stderr
-    assert "Traceback" not in ohne.stderr
-    assert anwender.stand(anwender.wurzel) == vorher
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    status = json.loads(ergebnis.stdout[ergebnis.stdout.index("\n{"):])
+    assert status["state"] == "freigabe"
+    assert (anwender.daten / "laeufe" / "0001").is_dir()
+
+
+@pytest.mark.parametrize(
+    ("zusatz", "genannt"),
+    [
+        ('[container]\nlauncher = "/fehlt"\n', "container.launcher: /fehlt"),
+        ('executable = 1\n', "pruefer.executable"),
+    ],
+    ids=["launcher", "feld"],
+)
+def test_profil_das_ki_dev_ablehnt_wird_aufgeraeumt(
+    anwender, zusatz, genannt
+):
+    assert shutil.which("ki-dev", path=anwender.env["PATH"])
+    anwender.schreibe("profil.toml", PROFIL + zusatz)
+    vorher = anwender.stand()
+
+    ergebnis = anwender.starte()
+
+    assert ergebnis.returncode == 1
+    assert genannt in ergebnis.stderr
+    assert "Ablauf starten" in ergebnis.stderr
+    assert "Traceback" not in ergebnis.stderr
+    for ordner in ("bewerbungen", "basis", "profile", "laeufe"):
+        assert not (anwender.daten / ordner).exists(), ordner
+    assert anwender.stand() == vorher
 
 
 def test_nummer_ist_auch_unter_laeufe_und_profile_frei(tmp_path):
@@ -299,13 +332,10 @@ def _config(text):
         (lambda a: (a.config / "profil.toml").unlink(), "profil.toml"),
         (_profil("kein toml"), "profil.toml"),
         (_profil(PRUEFER), "entwerfer"),
-        (_profil(PROFIL + 'executable = 1\n'), "pruefer.executable"),
         (_profil('workdir = "/x"\n' + PROFIL), "workdir"),
         (_profil('access_profile = "write"\n' + PROFIL), "access_profile"),
         (_profil(PROFIL + "[finalization]\n"), "finalization"),
         (_profil(PROFIL + "[params]\n"), "params"),
-        (_profil(PROFIL + '[container]\nlauncher = "/fehlt"\n'),
-         "container.launcher"),
         (_config("kein toml"), "config.toml"),
         (_config('daten = "relativ"\n'), "daten"),
         (_config('daten = "/fehlt/ganz"\n'), "/fehlt/ganz"),

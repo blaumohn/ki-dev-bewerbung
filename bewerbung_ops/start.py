@@ -6,8 +6,6 @@ import re
 import shlex
 import shutil
 import subprocess
-import sys
-import tempfile
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -88,7 +86,8 @@ def starten(orte, stelle, titel, max_zeichen):
     basis = orte.basis / nummer
     arbeit = orte.bewerbungen / nummer
     profil = orte.profile / f"{nummer}.toml"
-    with _aufraeumen() as angelegt:
+    angelegt = []
+    with _aufraeumen(angelegt):
         with _schritt("Basis-Repo anlegen (ki-dev workdir init)"):
             _ordner_anlegen(basis, angelegt)
             bead = _basis_anlegen(programme, basis, titel, max_zeichen)
@@ -126,6 +125,14 @@ def starten(orte, stelle, titel, max_zeichen):
         sep="\n", flush=True,
     )
     code = subprocess.run(start, env=programme.env, check=False).returncode
+    if code != 0 and not (orte.laeufe / nummer).exists():
+        # ki-dev lehnt ab, bevor ein Lauf entsteht, etwa am Profil; seine
+        # Meldung steht schon darüber. Ein Lauf dagegen bleibt mit allem.
+        with _aufraeumen(angelegt), _schritt("Ablauf starten (ki-dev start)"):
+            raise StartFehler(
+                f"Exitcode {code}, kein Lauf angelegt; Meldung von ki-dev "
+                "siehe oben"
+            )
     # Ein Signal meldet subprocess als negative Zahl.
     return code if code >= 0 else 128 - code
 
@@ -177,30 +184,7 @@ def _profil_lesen(pfad):
     for rolle in ablauf["roles"]:
         if rolle not in inhalt:
             raise StartFehler(f"{pfad}: Rolle {rolle} fehlt")
-    with tempfile.TemporaryDirectory() as ordner:
-        probe = Path(ordner) / "profil.toml"
-        probe.write_text(
-            _profil(text, Path(ordner), Path(ordner), "0000"), "utf-8"
-        )
-        container_process, load_profile = _ki_dev()
-        try:
-            container_process(load_profile(probe).container)
-        except ValueError as fehler:
-            raise StartFehler(f"{pfad}: {fehler}") from fehler
     return text
-
-
-def _ki_dev():
-    """Teile von ki_dev, die das Profil prüfen; erst hier geladen."""
-    try:
-        from ki_dev.runner.container import container_process
-        from ki_dev.runner.profile import load_profile
-    except ImportError as fehler:
-        raise StartFehler(
-            f"ki_dev fehlt für {sys.executable} ({fehler}); starte den "
-            "Befehl mit dem Python, in dem ki-dev installiert ist"
-        ) from fehler
-    return container_process, load_profile
 
 
 def _profil(text, arbeit, basis, nummer):
@@ -243,11 +227,10 @@ def _ordner_anlegen(ordner, angelegt):
 
 
 @contextmanager
-def _aufraeumen():
-    """Bei einem Fehler löschen, was dieser Aufruf angelegt hat."""
-    angelegt = []
+def _aufraeumen(angelegt):
+    """Bei einem Fehler löschen, was dieser Aufruf in ``angelegt`` ablegt."""
     try:
-        yield angelegt
+        yield
     except BaseException as fehler:
         reste = [p for p in reversed(angelegt) if not _geloescht(p)]
         if reste and isinstance(fehler, StartFehler):

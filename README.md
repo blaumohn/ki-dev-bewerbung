@@ -25,8 +25,8 @@ den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
 
 ## Start
 
-Der Ablauf braucht ki-dev, `bd` und `git` im PATH. Starte den Befehl mit
-dem Python, in dem ki-dev installiert ist, im Ordner dieses Repos:
+Der Befehl braucht Python ab 3.11 mit PyYAML sowie ki-dev, `bd` und
+`git` im PATH. Starte ihn im Ordner dieses Repos:
 
 ```sh
 python -m bewerbung_ops start STELLE --titel "Titel der Bewerbung"
@@ -60,6 +60,8 @@ oder ein Ordner `lebenslauf/` mit YAML-Dateien. Den Ordner
 
 Ist eine Eingabe, `config.toml`, `profil.toml` oder der Datenordner ein
 symbolischer Link, bricht der Befehl ab; trage dann den echten Pfad ein.
+Das Profil prüft ki-dev beim Start des Ablaufs. Lehnt es das Profil ab,
+nennt ki-dev den Grund, und der Befehl löscht die neue Bewerbung wieder.
 
 Am Halt liegen `ausgabe/vorschlag.yaml`, `ausgabe/anschreiben.md` und
 `ausgabe/lebenslauf.yaml` im Arbeitsordner. Lies alle drei und führe

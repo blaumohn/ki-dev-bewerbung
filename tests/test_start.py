@@ -1,0 +1,385 @@
+"""Der Startbefehl als eigener Prozess; nur die Rollen sind mocks."""
+
+import hashlib
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from ki_dev.runner.profile import load_profile
+
+from bewerbung_ops import start
+from bewerbung_ops.daten import (
+    Orte,
+    StartFehler,
+    eingaben_kopieren,
+    eingaben_pruefen,
+)
+
+WURZEL = Path(__file__).resolve().parent.parent
+FALL = WURZEL / "beispiele" / "fall"
+VORLAGE = (FALL / "vorlage.md").read_text("utf-8")
+ANTWORT = {
+    "event": "done",
+    "vorschlag": {
+        "aussagen": [
+            {"text": "Text.", "beleg": "profil.jahre_python", "wert": 5}
+        ]
+    },
+    "anschreiben": re.sub(r"<[^<>]+>", "Text.", VORLAGE),
+    "lebenslauf": {
+        "auswahl": {},
+        "frei": {"lebenslauf:profil.motivation": "Freier Text."},
+    },
+}
+OHNE_BEFUND = {"event": "done", "befunde": []}
+
+
+def _rolle(name, *antworten):
+    texte = json.dumps(
+        [json.dumps(a) for a in antworten], ensure_ascii=False
+    )
+    return f'[{name}]\nexecutor = "mock"\nanswers = {texte}\n'
+
+
+PRUEFER = _rolle("pruefer", OHNE_BEFUND)
+PROFIL = _rolle("entwerfer", ANTWORT) + PRUEFER
+
+
+class Anwender:
+    """HOME, Config und Datenordner unter ``wurzel``."""
+
+    def __init__(self, wurzel):
+        self.wurzel = wurzel
+        self.daten = wurzel / "daten"
+        self.config = wurzel / "config" / "ki-dev-bewerbung"
+        self.daten.mkdir()
+        self.config.mkdir(parents=True)
+        for name in ("lebenslauf.yaml", "vorlage.md"):
+            shutil.copyfile(FALL / name, self.daten / name)
+        self.stelle = wurzel / "anzeige.txt"
+        shutil.copyfile(FALL / "stelle.md", self.stelle)
+        self.schreibe("config.toml", f'daten = "{self.daten}"\n')
+        self.schreibe("profil.toml", PROFIL)
+        self.env = {
+            n: w for n, w in os.environ.items()
+            if not n.startswith(("BEADS_", "BD_", "GIT_", "XDG_"))
+        }
+        self.env["HOME"] = str(wurzel)
+        for name in ("CONFIG", "DATA", "STATE", "CACHE"):
+            ordner = wurzel / name.lower()
+            self.env[f"XDG_{name}_HOME"] = str(ordner)
+        for rolle in ("AUTHOR", "COMMITTER"):
+            self.env[f"GIT_{rolle}_NAME"] = "Test"
+            self.env[f"GIT_{rolle}_EMAIL"] = "test@example.org"
+
+    def schreibe(self, name, text):
+        (self.config / name).write_text(text, "utf-8")
+
+    def rufe(self, *argumente, **env):
+        return subprocess.run(
+            [sys.executable, "-m", "bewerbung_ops", *map(str, argumente)],
+            cwd=WURZEL, env={**self.env, **env}, capture_output=True,
+            text=True, check=False, timeout=180,
+        )
+
+    def starte(self, *argumente, **env):
+        return self.rufe("start", self.stelle, *argumente, **env)
+
+    def stand(self, *ordner):
+        """Alle Dateien und Ordner mit Inhalt."""
+        dateien = sorted(
+            p for o in ordner or [self.daten] for p in [o, *o.rglob("*")]
+        )
+        return {
+            p: hashlib.sha256(p.read_bytes()).hexdigest()
+            if p.is_file() and not p.is_symlink() else None
+            for p in dateien
+        }
+
+    def ersatz(self, name, bedingung):
+        """PATH mit Ersatz für ``name``, der nur bei Bedingung scheitert."""
+        ordner = self.wurzel / "ersatz"
+        ordner.mkdir()
+        skript = ordner / name
+        skript.write_text(
+            f'#!/bin/sh\nif {bedingung}; then echo kaputt >&2; exit 1; fi\n'
+            f'exec {shlex.quote(shutil.which(name))} "$@"\n'
+        )
+        skript.chmod(0o755)
+        return f"{ordner}{os.pathsep}{self.env['PATH']}"
+
+
+def _zeile(text, name):
+    return re.search(rf"^{name}: (.*)$", text, re.MULTILINE)[1]
+
+
+@pytest.fixture
+def anwender(tmp_path):
+    return Anwender(tmp_path)
+
+
+@pytest.fixture(scope="module")
+def zwei_bewerbungen(tmp_path_factory):
+    """Zwei Aufrufe; Stand von 0001 nach dem ersten."""
+    anwender = Anwender(tmp_path_factory.mktemp("start"))
+    erster = anwender.starte("--titel", "Erste")
+    ordner = [
+        anwender.daten / "bewerbungen" / "0001",
+        anwender.daten / "basis" / "0001",
+    ]
+    vorher = anwender.stand(*ordner)
+    # Ohne Antwort des Entwerfers endet der zweite Lauf früh.
+    anwender.schreibe("profil.toml", _rolle("entwerfer") + PRUEFER)
+    anwender.starte()
+    return anwender, erster, vorher, anwender.stand(*ordner)
+
+
+def test_lauf_haelt_zur_freigabe_mit_ausgabe(zwei_bewerbungen):
+    anwender, erster, _, _ = zwei_bewerbungen
+    assert erster.returncode == 0, erster.stderr
+    status = json.loads(erster.stdout[erster.stdout.index("\n{"):])
+    assert (status["status"], status["state"]) == (
+        "awaiting_input", "freigabe",
+    )
+    arbeit = anwender.daten / "bewerbungen" / "0001"
+    assert {p.name for p in (arbeit / "ausgabe").iterdir()} == {
+        "vorschlag.yaml", "anschreiben.md", "lebenslauf.yaml",
+    }
+    assert (arbeit / "stelle.md").read_bytes() == (
+        anwender.stelle.read_bytes()
+    )
+
+
+def test_arbeitsordner_ist_arbeitsbaum_der_basis(zwei_bewerbungen):
+    anwender, *_ = zwei_bewerbungen
+    arbeit = anwender.daten / "bewerbungen" / "0001"
+    basis = anwender.daten / "basis" / "0001"
+    gemeinsam = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=arbeit, env=anwender.env, capture_output=True, text=True,
+        check=True,
+    ).stdout.strip()
+    assert Path(gemeinsam) == (basis / ".git").resolve()
+    assert (arbeit / ".git").is_file()
+    assert not any(p.is_dir() for p in arbeit.rglob(".git"))
+
+
+def test_zweiter_aufruf_legt_0002_an(zwei_bewerbungen):
+    anwender, _, vorher, nachher = zwei_bewerbungen
+    assert vorher == nachher
+    for ordner in ("bewerbungen", "basis"):
+        assert (anwender.daten / ordner / "0002").is_dir()
+    assert (anwender.daten / "profile" / "0002.toml").is_file()
+
+
+def test_pfade_in_start_und_pfad(zwei_bewerbungen):
+    anwender, erster, _, _ = zwei_bewerbungen
+    pfad = anwender.rufe("pfad")
+    assert pfad.returncode == 0
+    for name, ort in [
+        ("Config", anwender.config / "config.toml"),
+        ("Profil", anwender.config / "profil.toml"),
+        ("Datenordner", anwender.daten),
+        ("Läufe", anwender.daten / "laeufe"),
+    ]:
+        assert _zeile(pfad.stdout, name) == str(ort)
+        assert _zeile(erster.stdout, name) == str(ort)
+    arbeit = anwender.daten / "bewerbungen"
+    assert _zeile(erster.stdout, "Arbeitsordner") == str(arbeit / "0001")
+    for nummer in ("0001", "0002"):
+        assert _zeile(pfad.stdout, f"Bewerbung {nummer}") == str(
+            arbeit / nummer
+        )
+
+
+def test_fortsetzen_geht_aus_anderem_ordner(zwei_bewerbungen):
+    anwender, erster, _, _ = zwei_bewerbungen
+    ergebnis = subprocess.run(
+        shlex.split(_zeile(erster.stdout, "Fortsetzen")),
+        cwd=anwender.wurzel, env=anwender.env, capture_output=True,
+        text=True, check=False, timeout=120,
+    )
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    assert json.loads(ergebnis.stdout)["state"] == "finished"
+
+
+def test_ohne_config_gilt_der_beispielordner(anwender):
+    (anwender.config / "config.toml").unlink()
+    (anwender.config / "profil.toml").unlink()
+    # Der Start scheitert am fehlenden Profil und legt so nichts an.
+    for ergebnis in (anwender.rufe("pfad"), anwender.starte()):
+        assert "Ohne config.toml gilt der Beispielordner" in ergebnis.stdout
+        assert _zeile(ergebnis.stdout, "Datenordner") == str(FALL)
+
+
+OHNE_KI_DEV = (
+    "import runpy, sys; sys.modules['ki_dev'] = None; "
+    "runpy.run_module('bewerbung_ops', run_name='__main__')"
+)
+
+
+def test_pfad_laeuft_ohne_ki_dev(anwender):
+    pfad = subprocess.run(
+        [sys.executable, "-c", OHNE_KI_DEV, "pfad"], cwd=WURZEL,
+        env=anwender.env, capture_output=True, text=True, check=False,
+    )
+    assert pfad.returncode == 0, pfad.stderr
+    assert _zeile(pfad.stdout, "Datenordner") == str(anwender.daten)
+    vorher = anwender.stand(anwender.wurzel)
+
+    ohne = subprocess.run(
+        [sys.executable, "-c", OHNE_KI_DEV, "start", anwender.stelle],
+        cwd=WURZEL, env=anwender.env, capture_output=True, text=True,
+        check=False,
+    )
+
+    assert ohne.returncode == 1
+    assert "ki_dev fehlt" in ohne.stderr
+    assert "Traceback" not in ohne.stderr
+    assert anwender.stand(anwender.wurzel) == vorher
+
+
+def test_nummer_ist_auch_unter_laeufe_und_profile_frei(tmp_path):
+    orte = Orte(tmp_path / "config.toml", tmp_path, config_fehlt=False)
+    (tmp_path / "bewerbungen" / "0001").mkdir(parents=True)
+    (tmp_path / "laeufe" / "0002").mkdir(parents=True)
+    (tmp_path / "profile").mkdir()
+    (tmp_path / "profile" / "0003.toml").write_text("", "utf-8")
+
+    assert orte.naechste_nummer() == "0004"
+
+
+def test_muster_profil_ist_gueltig(tmp_path):
+    muster = (WURZEL / "beispiele" / "profil.toml").read_text("utf-8")
+    ziel = tmp_path / "profil.toml"
+    ziel.write_text(start._profil(muster, tmp_path, tmp_path, "0001"))
+    assert load_profile(ziel).container == {}
+
+
+def _ohne(name):
+    return lambda a: (a.daten / name).unlink()
+
+
+def _link(ort):
+    def tun(anwender):
+        pfad = ort(anwender)
+        ziel = anwender.wurzel / "echt"
+        pfad.rename(ziel)
+        pfad.symlink_to(ziel)
+    return tun
+
+
+def _profil(text):
+    return lambda a: a.schreibe("profil.toml", text)
+
+
+def _config(text):
+    return lambda a: a.schreibe("config.toml", text)
+
+
+@pytest.mark.parametrize(
+    ("aendern", "genannt"),
+    [
+        (lambda a: a.stelle.unlink(), "anzeige.txt"),
+        (_ohne("lebenslauf.yaml"), "lebenslauf.yaml"),
+        (_ohne("vorlage.md"), "vorlage.md"),
+        (lambda a: (a.daten / "lebenslauf").mkdir(), "lebenslauf.yaml"),
+        (_link(lambda a: a.stelle), "anzeige.txt"),
+        (_link(lambda a: a.daten / "lebenslauf.yaml"), "lebenslauf.yaml"),
+        (_link(lambda a: a.daten / "vorlage.md"), "vorlage.md"),
+        (_link(lambda a: a.config / "config.toml"), "config.toml"),
+        (_link(lambda a: a.config / "profil.toml"), "profil.toml"),
+        (_link(lambda a: a.daten), "daten"),
+        (lambda a: (a.config / "profil.toml").unlink(), "profil.toml"),
+        (_profil("kein toml"), "profil.toml"),
+        (_profil(PRUEFER), "entwerfer"),
+        (_profil(PROFIL + 'executable = 1\n'), "pruefer.executable"),
+        (_profil('workdir = "/x"\n' + PROFIL), "workdir"),
+        (_profil('access_profile = "write"\n' + PROFIL), "access_profile"),
+        (_profil(PROFIL + "[finalization]\n"), "finalization"),
+        (_profil(PROFIL + "[params]\n"), "params"),
+        (_profil(PROFIL + '[container]\nlauncher = "/fehlt"\n'),
+         "container.launcher"),
+        (_config("kein toml"), "config.toml"),
+        (_config('daten = "relativ"\n'), "daten"),
+        (_config('daten = "/fehlt/ganz"\n'), "/fehlt/ganz"),
+        (_config('dateien = "/x"\n'), "dateien"),
+    ],
+)
+def test_fehler_vor_dem_anlegen(anwender, aendern, genannt):
+    aendern(anwender)
+    vorher = anwender.stand(anwender.wurzel)
+
+    ergebnis = anwender.starte()
+
+    assert ergebnis.returncode == 1
+    assert genannt in ergebnis.stderr
+    assert "Traceback" not in ergebnis.stderr
+    assert anwender.stand(anwender.wurzel) == vorher
+
+
+def _profile_ist_datei(anwender):
+    (anwender.daten / "profile").write_text("belegt", "utf-8")
+    return {}
+
+
+@pytest.mark.parametrize(
+    ("stoeren", "schritt"),
+    [
+        (lambda a: {"PATH": a.ersatz("bd", '[ "$1" = init ]')},
+         "Basis-Repo anlegen"),
+        (lambda a: {"PATH": a.ersatz("bd", '[ "$1" = update ]')},
+         "Vorgang beschreiben"),
+        (lambda a: {"PATH": a.ersatz(
+            "git", 'echo "$*" | grep -q "worktree add"')},
+         "Arbeitsbaum anlegen"),
+        (_profile_ist_datei, "Profil schreiben"),
+    ],
+    ids=["init", "update", "arbeitsbaum", "profil"],
+)
+@pytest.mark.parametrize("fremd", [True, False], ids=["neben-0001", "leer"])
+def test_gescheiterter_schritt_wird_aufgeraeumt(
+    anwender, stoeren, schritt, fremd
+):
+    if fremd:
+        andere = anwender.daten / "bewerbungen" / "0001"
+        andere.mkdir(parents=True)
+        (andere / "notiz.md").write_text("bleibt", "utf-8")
+    env = stoeren(anwender)
+    vorher = anwender.stand()
+
+    ergebnis = anwender.starte(**env)
+
+    assert ergebnis.returncode == 1
+    assert schritt in ergebnis.stderr
+    assert "Traceback" not in ergebnis.stderr
+    assert anwender.stand() == vorher
+
+
+def test_ordner_lebenslauf_wird_unveraendert_kopiert(tmp_path):
+    daten, ziel = tmp_path / "daten", tmp_path / "ziel"
+    (daten / "lebenslauf").mkdir(parents=True)
+    ziel.mkdir()
+    (daten / "vorlage.md").write_text("V", "utf-8")
+    stelle = tmp_path / "s.txt"
+    stelle.write_text("S", "utf-8")
+    with pytest.raises(StartFehler, match="keine YAML"):
+        eingaben_pruefen(stelle, daten)
+    fassung = daten / "lebenslauf" / "web.yaml"
+    fassung.write_bytes(b"a:  1 # Kommentar\n")
+
+    eingaben_kopieren(eingaben_pruefen(stelle, daten), ziel)
+
+    assert (ziel / "lebenslauf" / "web.yaml").read_bytes() == (
+        fassung.read_bytes()
+    )
+    assert (ziel / "stelle.md").read_text("utf-8") == "S"
+    (daten / "lebenslauf" / "alt.yaml").symlink_to(fassung)
+    with pytest.raises(StartFehler, match="alt.yaml"):
+        eingaben_pruefen(stelle, daten)

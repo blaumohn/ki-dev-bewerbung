@@ -478,7 +478,7 @@ def test_readme_beschreibt_das_einsetzen():
         "less ",
         "ki-dev-bewerbung/kontakt.yaml",
         "chmod 600",
-        "einsetzen.py /tmp/fall/ausgabe",
+        "einsetzen.py DATENORDNER/bewerbungen/0001/ausgabe",
         "--ziel ORDNER",
         "--ueberschreiben",
         "Demo-Lauf",

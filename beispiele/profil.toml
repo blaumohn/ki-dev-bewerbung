@@ -1,0 +1,15 @@
+# Muster für $XDG_CONFIG_HOME/ki-dev-bewerbung/profil.toml.
+# Das Modell wählst du selbst.
+
+# Die Rollen laufen im Container und sehen nur ihren Arbeitsordner.
+[container]
+
+[entwerfer]
+executor = "claude"
+model = "MODELL"
+effort = "medium"
+
+[pruefer]
+executor = "claude"
+model = "MODELL"
+effort = "medium"

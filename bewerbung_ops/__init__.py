@@ -4,8 +4,6 @@ import json
 from datetime import date
 
 import yaml
-from ki_dev.ops.context.blocks import FIELDS
-from ki_dev.runner.turns import Plug
 
 from .auswahl import (
     auswahl_befunde,
@@ -118,13 +116,22 @@ def _befunde(turn):
     return ["", "## Befunde zum letzten Entwurf", "", *zeilen]
 
 
-PLUG = Plug(
-    FIELDS,
-    {
-        "stelle": _stelle,
-        "lebenslauf": _lebenslauf,
-        "vorlage": _vorlage,
-        "entwurf": _entwurf,
-        "befunde": _befunde,
-    },
-)
+BLOCKS = {
+    "stelle": _stelle,
+    "lebenslauf": _lebenslauf,
+    "vorlage": _vorlage,
+    "entwurf": _entwurf,
+    "befunde": _befunde,
+}
+
+
+def __getattr__(name):
+    """``PLUG`` erst bei Bedarf: Der Befehl pfad läuft ohne ki_dev."""
+    if name != "PLUG":
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    from ki_dev.ops.context.blocks import FIELDS
+    from ki_dev.runner.turns import Plug
+
+    global PLUG
+    PLUG = Plug(FIELDS, BLOCKS)
+    return PLUG

@@ -25,56 +25,47 @@ den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
 
 ## Start
 
-Der Ablauf braucht ki-dev und `bd`. Diese Befehle laufen im Ordner
-dieses Repos:
+Der Ablauf braucht ki-dev, `bd` und `git` im PATH. Starte den Befehl mit
+dem Python, in dem ki-dev installiert ist, im Ordner dieses Repos:
 
 ```sh
-ki-dev workdir init /tmp/fall --bead-title "Bewerbung" \
-  --handoff-max-chars 20000 \
-  --copy beispiele/fall/stelle.md \
-  --copy beispiele/fall/lebenslauf.yaml \
-  --copy beispiele/fall/vorlage.md
-(cd /tmp/fall && bd update VORGANG --description "Erfundene Bewerbung")
-ki-dev -f bewerbung start VORGANG --profile profil.toml
+python -m bewerbung_ops start STELLE --titel "Titel der Bewerbung"
 ```
 
-`VORGANG` ist die Kennung, die der erste Befehl ausgibt. Die
-Beschreibung ist Pflicht. `--handoff-max-chars` setzt, wie lang Stelle,
-Lebenslauf-Daten und Vorlage zusammen sein dürfen; ohne Angabe gelten
-5000 Zeichen.
+`STELLE` ist die Datei mit der Ausschreibung. Der Befehl legt die
+Bewerbung an, startet den Ablauf und zeigt alle Pfade und den Befehl zum
+Fortsetzen. `--max-zeichen` setzt, wie lang Stelle, Lebenslauf-Daten und
+Vorlage zusammen sein dürfen; ohne Angabe gelten 60000 Zeichen.
+`python -m bewerbung_ops pfad` zeigt die Pfade und jede Bewerbung.
 
-Ein Beispiel für `profil.toml`; das Modell wählst du selbst:
+Deine Einstellungen liegen unter `$XDG_CONFIG_HOME/ki-dev-bewerbung/`,
+sonst unter `~/.config/ki-dev-bewerbung/`:
 
-```toml
-workdir = "/tmp/fall"
-access_profile = "write"
+- `config.toml`, freiwillig: `daten = "/absoluter/pfad"` nennt deinen
+  Datenordner. Ohne sie gilt `beispiele/fall`, und der Befehl sagt es.
+- `profil.toml`, Pflicht: ein ki-dev-Profil nur mit Rollen,
+  `[container]` und `[limits]`. Nimm `beispiele/profil.toml` als Muster.
 
-[finalization]
-target_workdir = "/tmp/fall"
-target_ref = "refs/heads/main"
-commit_message = "Bewerbung"
+Mit `[container]` ohne `references` bindet ki-dev nur den Arbeitsordner
+und das Git-Repo dazu ein, nicht deine anderen Bewerbungen.
 
-[entwerfer]
-executor = "claude"
-model = "MODELL"
-effort = "medium"
+Im Datenordner liegen von dir `vorlage.md` und entweder `lebenslauf.yaml`
+oder ein Ordner `lebenslauf/` mit YAML-Dateien. Den Ordner
+`lebenslauf/` versteht der Ablauf noch nicht. Der Befehl legt an:
 
-[pruefer]
-executor = "claude"
-model = "MODELL"
-effort = "medium"
-```
+- `bewerbungen/0001/`: Arbeitsordner mit `ausgabe/`
+- `basis/0001/`: das Git-Repo dazu
+- `profile/0001.toml`: Profil dieser Bewerbung
+- `laeufe/`: Daten der Läufe
+
+Ist eine Eingabe, `config.toml`, `profil.toml` oder der Datenordner ein
+symbolischer Link, bricht der Befehl ab; trage dann den echten Pfad ein.
 
 Am Halt liegen `ausgabe/vorschlag.yaml`, `ausgabe/anschreiben.md` und
-`ausgabe/lebenslauf.yaml` im Fallordner. Lies alle drei und antworte
-dann:
-
-```sh
-ki-dev -f bewerbung resume LAUF --answer '{"event": "freigeben"}'
-```
-
-`LAUF` steht in der Ausgabe von `start`. Statt `freigeben` geht auch
-`ablehnen`. Beides beendet den Lauf, die Dateien bleiben liegen.
+`ausgabe/lebenslauf.yaml` im Arbeitsordner. Lies alle drei und führe
+dann den Befehl hinter `Fortsetzen:` aus, den `start` gezeigt hat. Er
+geht aus jedem Ordner. Statt `freigeben` geht auch `ablehnen`. Beides
+beendet den Lauf, die Dateien bleiben liegen.
 
 ## Lebenslauf-Fassung
 
@@ -135,22 +126,24 @@ muss Text sein; setze Zahlen in Anführungszeichen. Dürfen Gruppe oder
 andere die Datei lesen oder ist sie ein symbolischer Link, bricht das
 Skript ab.
 
-**3. Einsetzen.** Gib den Ausgabeordner der Bewerbung an:
+**3. Einsetzen.** Gib den Ausgabeordner der Bewerbung an. Er liegt im
+Arbeitsordner, den `python -m bewerbung_ops pfad` je Bewerbung zeigt,
+hier für Bewerbung 0001:
 
 ```sh
-python3 ~/bewerbung-skript/einsetzen.py /tmp/fall/ausgabe
+python3 ~/bewerbung-skript/einsetzen.py DATENORDNER/bewerbungen/0001/ausgabe
 ```
 
 Das Skript ersetzt die Platzhalter in `anschreiben.md` und
 `lebenslauf.yaml`. Die fertigen Dateien liegen unter
-`$XDG_DATA_HOME/ki-dev-bewerbung/fall/`, sonst unter
-`~/.local/share/ki-dev-bewerbung/fall/`; `fall` ist der Name des Ordners
+`$XDG_DATA_HOME/ki-dev-bewerbung/0001/`, sonst unter
+`~/.local/share/ki-dev-bewerbung/0001/`; `0001` ist der Name des Ordners
 über `ausgabe`. Fehlt ein Wert, nennt das Skript den Platzhalter und
 schreibt nichts. Ebenso bricht es bei einem kaputten Platzhalter wie
 `{{kontakt.name}` ab und nennt die Datei.
 
-- `--ziel ORDNER` schreibt nach `ORDNER/fall/` statt in den
-  Standardordner. Nur der Ordner `fall` bekommt die Rechte 700;
+- `--ziel ORDNER` schreibt nach `ORDNER/0001/` statt in den
+  Standardordner. Nur der Ordner `0001` bekommt die Rechte 700;
   bestehende Ordner darüber bleiben, wie sie sind. Das Ziel darf nicht
   im Bewerbungsordner liegen.
 - `--ueberschreiben` ersetzt bestehende Dateien im Ziel.

@@ -1,3 +1,7 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+/beispiele/fall/basis/
+/beispiele/fall/bewerbungen/
+/beispiele/fall/laeufe/
+/beispiele/fall/profile/

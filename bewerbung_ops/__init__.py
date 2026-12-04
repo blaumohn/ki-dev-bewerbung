@@ -12,7 +12,6 @@ from .auswahl import (
     mit_verweisen,
 )
 from .pruefung import (
-    LEBENSLAUF_DATEI,
     befunde,
     eingaben_lesen,
     schreiben,
@@ -20,12 +19,17 @@ from .pruefung import (
 
 
 def lesen(context):
-    """Die drei Eingaben aus dem Arbeitsordner in die Laufdaten lesen."""
+    """Die drei Eingaben aus dem Arbeitsordner in die Laufdaten lesen.
+
+    ``lebenslauf_daten`` sind die Daten je Fassung, nach Namen geordnet.
+    """
     eingaben = eingaben_lesen(context.workdir)
     # Der Name lebenslauf gehört der Antwort des Entwerfers; seine
     # Auswahl würde die Daten sonst in den Laufdaten ersetzen.
-    daten = _als_json(eingaben.pop("lebenslauf"))
-    eindeutig_pruefen(daten)
+    daten = {}
+    for name, dateiname, inhalt in eingaben.pop("lebenslauf"):
+        daten[name] = _als_json(inhalt, dateiname)
+        eindeutig_pruefen(daten[name], name, dateiname)
     return {**eingaben, "lebenslauf_daten": daten}
 
 
@@ -33,7 +37,9 @@ def ablegen(context):
     """Entwurf prüfen; nur ohne Befund unter ``ausgabe/`` schreiben."""
     daten = context.inputs
     quelle = daten["lebenslauf_daten"]
-    auswahl, frei = (daten["lebenslauf"][t] for t in ("auswahl", "frei"))
+    basis, auswahl, frei = (
+        daten["lebenslauf"][t] for t in ("basis", "auswahl", "frei")
+    )
     gefunden = [
         *befunde(
             daten["vorschlag"],
@@ -41,7 +47,7 @@ def ablegen(context):
             quelle,
             daten["vorlage"],
         ),
-        *auswahl_befunde(quelle, auswahl, frei),
+        *auswahl_befunde(quelle, basis, auswahl, frei),
     ]
     if gefunden:
         return {"event": "korrektur", "befunde": gefunden}
@@ -49,7 +55,7 @@ def ablegen(context):
         context.workdir,
         daten["vorschlag"],
         daten["anschreiben"],
-        bauen(quelle, auswahl, frei),
+        bauen(quelle, basis, auswahl, frei),
     )
     return {"event": "done", "befunde": []}
 
@@ -61,7 +67,7 @@ def auswerten(context):
     return {"event": ereignis, "befunde": gefunden}
 
 
-def _als_json(lebenslauf):
+def _als_json(lebenslauf, dateiname):
     """Laufdaten und Antworten sind JSON; YAML kennt dazu Datumswerte.
 
     Ein Datum wird zum Text, damit der Entwerfer es belegen kann.
@@ -70,7 +76,7 @@ def _als_json(lebenslauf):
         text = json.dumps(lebenslauf, default=_datum, allow_nan=False)
     except (TypeError, ValueError) as fehler:
         raise ValueError(
-            f"{LEBENSLAUF_DATEI} enthält einen Wert, der nicht als JSON "
+            f"{dateiname} enthält einen Wert, der nicht als JSON "
             f"darstellbar ist: {fehler}"
         ) from fehler
     return json.loads(text)
@@ -87,8 +93,14 @@ def _stelle(turn):
 
 
 def _lebenslauf(turn):
-    daten = _als_yaml(mit_verweisen(turn.data["lebenslauf_daten"]))
-    return ["", "## Lebenslauf-Daten", "", daten]
+    """Je Fassung ein Abschnitt mit dem Dateinamen."""
+    zeilen = ["", "## Lebenslauf-Daten"]
+    for name, daten in turn.data["lebenslauf_daten"].items():
+        zeilen += [
+            "", f"### Datei {name}.yaml, Vorsatz {name}:", "",
+            _als_yaml(mit_verweisen(daten, name)),
+        ]
+    return zeilen
 
 
 def _vorlage(turn):

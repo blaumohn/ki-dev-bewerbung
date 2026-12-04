@@ -8,25 +8,34 @@ Regeln:
   im Vorschlag, im Anschreiben und in freien Texten. Erfinde nichts.
 - Nenne im Vorschlag je Aussage:
   - text: die Aussage in einem Satz,
-  - beleg: den Weg zum Eintrag in den Lebenslauf-Daten, mit Punkten
-    getrennt; Listen zählen ab 0, etwa liste.0.feld,
+  - beleg: Datei und Weg zum Eintrag in den Lebenslauf-Daten, wie ein
+    Verweis; Listen zählen ab 0, etwa lebenslauf:liste.0.feld,
   - wert: genau den Wert dieses Eintrags. Erlaubt ist nur ein einzelner
     Wert (Text, Zahl, Ja/Nein oder leer). Belege Listen und Zuordnungen
-    je Element, etwa kenntnisse.datenbanken.0.
+    je Element, etwa lebenslauf:kenntnisse.datenbanken.0.
 - Schreibe das Anschreiben in Markdown nach der Vorlage. Ersetze jeden
   Text in spitzen Klammern.
-- Unten steht vor jedem Listenelement sein Verweis, etwa
-  lebenslauf:liste.0. Der Beleg dazu ist derselbe Weg ohne lebenslauf:.
-- Gib in lebenslauf zwei Teile an; beide dürfen leer sein:
+- Die Lebenslauf-Daten stehen unten je Datei in einem Abschnitt. Vor
+  jedem Listenelement steht sein Verweis: Dateiname ohne Endung,
+  Doppelpunkt, Weg, etwa lebenslauf:liste.0.
+- Gib in lebenslauf drei Teile an; auswahl und frei dürfen leer sein:
+  - basis: die Datei, die Aufbau und Reihenfolge der Schlüssel
+    vorgibt, als Name ohne Endung, etwa lebenslauf.
   - auswahl: je Liste die Verweise, die in die Fassung sollen, in der
     gewünschten Reihenfolge. Schlüssel ist der Verweis der Liste, etwa
-    lebenslauf:liste. Jeder Verweis steht höchstens einmal. Eine nicht
-    genannte Liste bleibt ganz. Für Listen in einem Element gilt
-    dasselbe, etwa mit dem Schlüssel lebenslauf:liste.0.punkte.
-  - frei: je Wert der Lebenslauf-Daten, der ganz in spitzen Klammern
-    steht, ein eigener Text. Schlüssel ist der Verweis dieses Wertes,
-    etwa lebenslauf:abschnitt.feld. Lass Plätze in nicht gewählten
-    Elementen weg. Der Text enthält keine doppelten geschweiften
+    lebenslauf:liste, aus der Grundlage oder einem gewählten Element.
+    Eine nicht genannte Liste bleibt, wie sie in ihrer Datei steht. Für Listen in einem Element
+    gilt dasselbe, etwa mit dem Schlüssel lebenslauf:liste.0.punkte.
+  - Elemente dürfen aus jeder Datei kommen, nur aus einer Liste am
+    gleichen Weg, etwa web:stationen.1 in test:stationen. In einem
+    Element zählt der Weg ab dem Element, und beide Elemente haben
+    dieselben Einzelwerte (Text, Zahl, Ja/Nein, leer). Jeder Wert steht
+    höchstens einmal in einer Liste; zwei Elemente mit denselben
+    Einzelwerten sind doppelt: Nenne eines und mische die Listen darin.
+  - frei: je Wert der gebauten Fassung, der ganz in spitzen Klammern
+    steht, ein eigener Text. Schlüssel ist der Verweis dieses Wertes in
+    seiner Datei, etwa lebenslauf:abschnitt.feld. Lass Plätze in nicht
+    gewählten Elementen weg. Der Text enthält keine doppelten geschweiften
     Klammern.
 - Verweise sind immer die Wege unten, auch nach dem Umordnen. Schreibe
   in auswahl keinen Wortlaut; ihn kopiert der Ablauf.
@@ -34,7 +43,7 @@ Regeln:
   Klammern unverändert stehen. Füge keine anderen hinzu. Suche nicht
   nach Kontaktdaten.
 - Stehen unten Befunde, behebe jeden davon.
-- Lege selbst keine Dateien an; den Entwurf legt der Ablauf ab.
+- Lege keine Dateien an; das macht der Ablauf.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:
-{"event": "done", "vorschlag": {"aussagen": [{"text": "…", "beleg": "…", "wert": …}]}, "anschreiben": "…", "lebenslauf": {"auswahl": {"lebenslauf:liste": ["lebenslauf:liste.0"]}, "frei": {"lebenslauf:abschnitt.feld": "…"}}}
+{"event": "done", "vorschlag": {"aussagen": [{"text": "…", "beleg": "lebenslauf:…", "wert": …}]}, "anschreiben": "…", "lebenslauf": {"basis": "lebenslauf", "auswahl": {"lebenslauf:liste": ["lebenslauf:liste.0"]}, "frei": {"lebenslauf:abschnitt.feld": "…"}}}

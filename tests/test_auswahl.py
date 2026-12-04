@@ -44,9 +44,9 @@ def test_auswahl_bestimmt_elemente_und_reihenfolge(daten):
         PUNKTE: [f"{PUNKTE}.2", f"{PUNKTE}.0"],
     }
 
-    fassung = bauen(daten, auswahl, FREI)
+    fassung = bauen({"lebenslauf": daten}, "lebenslauf", auswahl, FREI)
 
-    assert auswahl_befunde(daten, auswahl, FREI) == []
+    assert auswahl_befunde({"lebenslauf": daten}, "lebenslauf", auswahl, FREI) == []
     assert [s["firma"] for s in fassung["stationen"]] == [
         "Datenhof eG", "Nordlicht Software AG",
     ]
@@ -69,7 +69,7 @@ def test_jedes_blatt_gleicht_der_quelle(daten):
         ("stationen", 1): ("stationen", 0),
     }
 
-    fassung = _blaetter(bauen(daten, auswahl, FREI))
+    fassung = _blaetter(bauen({"lebenslauf": daten}, "lebenslauf", auswahl, FREI))
 
     frei = fassung.pop(("profil", "motivation"))
     assert frei == FREI[PLATZ]
@@ -83,7 +83,7 @@ def test_jedes_blatt_gleicht_der_quelle(daten):
 
 
 def test_ohne_auswahl_bleiben_listen_und_schluessel_wie_in_der_quelle(daten):
-    fassung = bauen(daten, {}, FREI)
+    fassung = bauen({"lebenslauf": daten}, "lebenslauf", {}, FREI)
 
     daten["profil"]["motivation"] = FREI[PLATZ]
     assert fassung == daten
@@ -92,18 +92,18 @@ def test_ohne_auswahl_bleiben_listen_und_schluessel_wie_in_der_quelle(daten):
 
 
 def test_leere_auswahl_ergibt_leere_liste(daten):
-    assert bauen(daten, {STATIONEN: []}, FREI)["stationen"] == []
+    assert bauen({"lebenslauf": daten}, "lebenslauf", {STATIONEN: []}, FREI)["stationen"] == []
 
 
 def test_werte_ausser_text_bleiben_unveraendert():
     daten = {"a": [None, True, 0, 1.5, "", [], {}], "b": "<a> und <b>"}
 
-    assert bauen(daten, {}, {}) == daten
-    assert auswahl_befunde(daten, {}, {}) == []
+    assert bauen({"lebenslauf": daten}, "lebenslauf", {}, {}) == daten
+    assert auswahl_befunde({"lebenslauf": daten}, "lebenslauf", {}, {}) == []
 
 
 def test_platzhalter_bleiben_in_ladbarem_yaml_stehen(daten, tmp_path):
-    schreiben(tmp_path, {}, "", bauen(daten, {}, FREI))
+    schreiben(tmp_path, {}, "", bauen({"lebenslauf": daten}, "lebenslauf", {}, FREI))
 
     datei = tmp_path / "ausgabe" / "lebenslauf.yaml"
     geladen = yaml.safe_load(datei.read_text("utf-8"))
@@ -116,8 +116,8 @@ def test_freier_platz_mit_zeilenumbruch_wird_gefuellt():
     daten = {"a": "<Motivation:\nzwei Sätze>\n", "b": ["<Anlass>"]}
     frei = {"lebenslauf:a": "Eins.", "lebenslauf:b.0": "Zwei."}
 
-    assert auswahl_befunde(daten, {}, frei) == []
-    assert bauen(daten, {}, frei) == {"a": "Eins.", "b": ["Zwei."]}
+    assert auswahl_befunde({"lebenslauf": daten}, "lebenslauf", {}, frei) == []
+    assert bauen({"lebenslauf": daten}, "lebenslauf", {}, frei) == {"a": "Eins.", "b": ["Zwei."]}
 
 
 @pytest.mark.parametrize(
@@ -135,7 +135,7 @@ def test_freier_platz_mit_zeilenumbruch_wird_gefuellt():
          "element-fehlt", "andere-schreibweise", "andere-liste", "doppelt"],
 )
 def test_falscher_verweis_hat_einen_befund(daten, auswahl, verweis):
-    [befund] = auswahl_befunde(daten, auswahl, FREI)
+    [befund] = auswahl_befunde({"lebenslauf": daten}, "lebenslauf", auswahl, FREI)
 
     assert f" {verweis} " in befund
 
@@ -158,7 +158,7 @@ def test_falscher_verweis_hat_einen_befund(daten, auswahl, verweis):
          "platzhalter", "klammern", "freier-platz"],
 )
 def test_falscher_freier_text_hat_einen_befund(daten, frei, verweis):
-    [befund] = auswahl_befunde(daten, {}, frei)
+    [befund] = auswahl_befunde({"lebenslauf": daten}, "lebenslauf", {}, frei)
 
     assert f" {verweis} " in befund
 
@@ -167,16 +167,16 @@ def test_freier_platz_zaehlt_nur_in_der_gebauten_fassung():
     daten = {"a": [{"b": "<Text>"}, {"b": "fest"}]}
     auswahl = {"lebenslauf:a": ["lebenslauf:a.1"]}
 
-    assert auswahl_befunde(daten, auswahl, {}) == []
-    [befund] = auswahl_befunde(daten, auswahl, {"lebenslauf:a.0.b": "x"})
+    assert auswahl_befunde({"lebenslauf": daten}, "lebenslauf", auswahl, {}) == []
+    [befund] = auswahl_befunde({"lebenslauf": daten}, "lebenslauf", auswahl, {"lebenslauf:a.0.b": "x"})
     assert "lebenslauf:a.0.b" in befund
-    assert bauen(daten, auswahl, {}) == {"a": [{"b": "fest"}]}
+    assert bauen({"lebenslauf": daten}, "lebenslauf", auswahl, {}) == {"a": [{"b": "fest"}]}
 
 
 def test_anzeige_nennt_jedes_element_mit_verweis():
     daten = {"a": [{"b": ["x", "y"]}, "z"], "c": [], "d": 1}
 
-    assert mit_verweisen(daten) == {
+    assert mit_verweisen(daten, "lebenslauf") == {
         "a": {
             "lebenslauf:a.0": {
                 "b": {"lebenslauf:a.0.b.0": "x", "lebenslauf:a.0.b.1": "y"},
@@ -189,7 +189,9 @@ def test_anzeige_nennt_jedes_element_mit_verweis():
 
 
 def test_mehrdeutiger_verweis_wird_abgelehnt(daten):
-    eindeutig_pruefen(daten)
+    eindeutig_pruefen(daten, "lebenslauf", "lebenslauf.yaml")
 
     with pytest.raises(ValueError, match="lebenslauf:a.b "):
-        eindeutig_pruefen({"a": {"b": []}, "a.b": []})
+        eindeutig_pruefen(
+            {"a": {"b": []}, "a.b": []}, "lebenslauf", "lebenslauf.yaml"
+        )

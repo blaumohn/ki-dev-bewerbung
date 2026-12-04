@@ -1,0 +1,26 @@
+# Dieselbe erfundene Person, Fassung für Testautomatisierung.
+kontakt:
+  name: "{{kontakt.name}}"
+  anschrift: "{{kontakt.anschrift}}"
+  telefon: "{{kontakt.telefon}}"
+  email: "{{kontakt.email}}"
+profil:
+  berufsbezeichnung: Testautomatisierung
+  motivation: "<Motivation: zwei Sätze>"
+stationen:
+  - firma: Nordlicht Software AG
+    rolle: Entwicklung von Webdiensten
+    von: "2021-04"
+    bis: "2026-09"
+    stichpunkte:
+      - Automatische Tests eingeführt
+      - Testabdeckung auf 90 Prozent gebracht
+  - firma: Prüfwerk GmbH
+    rolle: Praktikum Qualitätssicherung
+    von: "2019-03"
+    bis: "2019-08"
+    stichpunkte:
+      - Testfälle für eine Kassen-App geschrieben
+kenntnisse:
+  - Python
+  - pytest

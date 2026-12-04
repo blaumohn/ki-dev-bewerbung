@@ -11,12 +11,14 @@ import yaml
 
 STELLE_DATEI = "stelle.md"
 LEBENSLAUF_DATEI = "lebenslauf.yaml"
+LEBENSLAUF_ORDNER = "lebenslauf"
 VORLAGE_DATEI = "vorlage.md"
 AUSGABE_ORDNER = "ausgabe"
 VORSCHLAG_DATEI = "vorschlag.yaml"
 ANSCHREIBEN_DATEI = "anschreiben.md"
 
 _PLATZHALTER = re.compile(r"\{\{[^{}]*\}\}")
+_FASSUNG = re.compile(r"[\w-]+")
 _FEHLT = object()
 
 
@@ -24,19 +26,33 @@ def eingaben_lesen(ordner):
     """Stelle, Lebenslauf-Daten und Vorlage aus ``ordner`` lesen.
 
     Liefert ein Wörterbuch mit ``stelle``, ``lebenslauf`` und
-    ``vorlage``. Wirft ``ValueError`` mit dem Dateinamen, wenn eine
-    Datei nicht lesbar oder das YAML ungültig ist.
+    ``vorlage``. ``lebenslauf`` sind die Fassungen als Liste von
+    (Name, Dateiname, Daten); der Name ist der Vorsatz der Verweise.
+    Wirft ``ValueError`` mit dem Dateinamen, wenn eine Datei nicht
+    lesbar oder das YAML ungültig ist.
     """
     ordner = Path(ordner)
     return {
         "stelle": _text_lesen(ordner / STELLE_DATEI),
-        "lebenslauf": _yaml_lesen(ordner / LEBENSLAUF_DATEI),
+        "lebenslauf": _fassungen_lesen(ordner),
         "vorlage": _text_lesen(ordner / VORLAGE_DATEI),
     }
 
 
+def _beleg_eintrag(dateien, beleg):
+    """Eintrag zum Beleg ``datei:pfad`` oder ``None``, wenn er fehlt."""
+    datei, doppelpunkt, pfad = beleg.partition(":")
+    if not doppelpunkt or datei not in dateien:
+        return None
+    eintrag = _eintrag(dateien[datei], pfad)
+    return None if eintrag is _FEHLT else (eintrag,)
+
+
 def befunde(vorschlag, anschreiben, lebenslauf, vorlage):
     """Belege und Platzhalter prüfen; eine leere Liste heißt in Ordnung.
+
+    ``lebenslauf`` sind die Daten je Datei; ein Beleg nennt die Datei
+    wie ein Verweis, etwa ``lebenslauf:profil.jahre_python``.
 
     Die Belegprüfung erfasst nur die Aussagen des Vorschlags, nicht den
     freien Text des Anschreibens.
@@ -60,26 +76,67 @@ def schreiben(ordner, vorschlag, anschreiben, lebenslauf):
     (ausgabe / ANSCHREIBEN_DATEI).write_text(anschreiben, encoding="utf-8")
 
 
-def _text_lesen(pfad):
+def _text_lesen(pfad, name=None):
     try:
         return pfad.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as fehler:
-        raise ValueError(f"{pfad.name} nicht lesbar: {fehler}") from fehler
+        raise ValueError(
+            f"{name or pfad.name} nicht lesbar: {fehler}"
+        ) from fehler
 
 
-def _yaml_lesen(pfad):
-    text = _text_lesen(pfad)
+def _fassungen_lesen(ordner):
+    """Entweder ``lebenslauf.yaml`` oder der Ordner ``lebenslauf/``."""
+    datei, unter = ordner / LEBENSLAUF_DATEI, ordner / LEBENSLAUF_ORDNER
+    if not unter.exists() and not unter.is_symlink():
+        return [("lebenslauf", LEBENSLAUF_DATEI, _yaml_lesen(datei))]
+    if datei.exists() or datei.is_symlink():
+        raise ValueError(
+            f"Es gibt {LEBENSLAUF_DATEI} und {LEBENSLAUF_ORDNER}/; "
+            "nur eines geht."
+        )
+    if unter.is_symlink():
+        raise ValueError(
+            f"{LEBENSLAUF_ORDNER}/ ist ein symbolischer Link."
+        )
+    if not unter.is_dir():
+        raise ValueError(f"{LEBENSLAUF_ORDNER} ist kein Ordner.")
+    for pfad in sorted(unter.iterdir()):
+        if pfad.is_symlink():
+            raise ValueError(
+                f"{LEBENSLAUF_ORDNER}/{pfad.name} ist ein symbolischer Link."
+            )
+    pfade = sorted(unter.glob("*.yaml"))
+    if not pfade:
+        raise ValueError(
+            f"{LEBENSLAUF_ORDNER}/ enthält keine YAML-Datei (*.yaml)."
+        )
+    fassungen = []
+    for pfad in pfade:
+        name = f"{LEBENSLAUF_ORDNER}/{pfad.name}"
+        if not _FASSUNG.fullmatch(pfad.stem):
+            raise ValueError(
+                f"{name}: Der Name darf nur Buchstaben, Ziffern, Binde- "
+                "und Unterstrich enthalten."
+            )
+        fassungen.append((pfad.stem, name, _yaml_lesen(pfad, name)))
+    return fassungen
+
+
+def _yaml_lesen(pfad, name=None):
+    name = name or pfad.name
+    text = _text_lesen(pfad, name)
     try:
         daten = yaml.safe_load(text)
     # ValueError: etwa ein unmögliches Datum wie 2020-13-01.
     except (yaml.YAMLError, ValueError) as fehler:
         raise ValueError(
-            f"{pfad.name} ist kein gültiges YAML: {fehler}"
+            f"{name} ist kein gültiges YAML: {fehler}"
         ) from fehler
     if not isinstance(daten, dict):
         # Ungültige Eingabe ist laut Vertrag immer ein ValueError.
         raise ValueError(  # noqa: TRY004
-            f"{pfad.name} enthält keine YAML-Zuordnung"
+            f"{name} enthält keine YAML-Zuordnung"
         )
     return daten
 
@@ -91,13 +148,21 @@ def _beleg_befunde(vorschlag, lebenslauf):
     ergebnis = []
     for aussage in aussagen:
         text, beleg = aussage["text"], aussage["beleg"]
-        eintrag = _eintrag(lebenslauf, beleg)
-        if eintrag is _FEHLT:
+        datei = beleg.partition(":")[0]
+        if ":" not in beleg or datei not in lebenslauf:
+            ergebnis.append(
+                f"Aussage „{text}“: Beleg {beleg} nennt keine Datei der "
+                "Lebenslauf-Daten; ein Beleg sieht aus wie "
+                "datei:weg.zum.eintrag."
+            )
+            continue
+        eintrag = _beleg_eintrag(lebenslauf, beleg)
+        if eintrag is None:
             ergebnis.append(
                 f"Aussage „{text}“: Beleg {beleg} fehlt in den "
                 "Lebenslauf-Daten."
             )
-        elif eintrag != aussage["wert"]:
+        elif (eintrag := eintrag[0]) != aussage["wert"]:
             ergebnis.append(
                 f"Aussage „{text}“: Beleg {beleg} hat den Wert "
                 f"{eintrag!r}, nicht {aussage['wert']!r}."

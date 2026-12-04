@@ -50,8 +50,7 @@ Mit `[container]` ohne `references` bindet ki-dev nur den Arbeitsordner
 und das Git-Repo dazu ein, nicht deine anderen Bewerbungen.
 
 Im Datenordner liegen von dir `vorlage.md` und entweder `lebenslauf.yaml`
-oder ein Ordner `lebenslauf/` mit YAML-Dateien. Den Ordner
-`lebenslauf/` versteht der Ablauf noch nicht. Der Befehl legt an:
+oder ein Ordner `lebenslauf/` mit YAML-Dateien. Der Befehl legt an:
 
 - `bewerbungen/0001/`: Arbeitsordner mit `ausgabe/`
 - `basis/0001/`: das Git-Repo dazu
@@ -71,12 +70,57 @@ beendet den Lauf, die Dateien bleiben liegen.
 
 ## Lebenslauf-Fassung
 
-Den Aufbau von `lebenslauf.yaml` bestimmst du. Die KI wählt und ordnet
-nur die Elemente der Listen, etwa Stationen oder Stichpunkte. Sie nennt
-dafür Verweise wie `lebenslauf:stationen.1` (gezählt ab 0). Das Programm
-kopiert die Werte in `ausgabe/lebenslauf.yaml`; eine Liste, die die KI
-nicht nennt, bleibt ganz. Platzhalter wie `{{kontakt.name}}` bleiben
-stehen. Ein Datum ohne Anführungszeichen wird zu Text.
+Deine Lebenslauf-Daten sind entweder eine Datei `lebenslauf.yaml` oder
+ein Ordner `lebenslauf/` mit mehreren Fassungen, je grobem Bereich eine
+YAML-Datei, etwa `lebenslauf/web.yaml` und `lebenslauf/test.yaml`
+(Muster: `beispiele/mehrere`). Beides zugleich ist ein Fehler. Im Ordner
+zählen alle Dateien `*.yaml`, nach Namen sortiert, mindestens eine. Ihr
+Name ohne Endung besteht nur aus Buchstaben, Ziffern, Binde- und
+Unterstrich. Symbolische Links im Ordner sind ein Fehler. Jeden dieser
+Fehler meldet der Lauf beim Einlesen mit dem Dateinamen, vor dem ersten
+Aufruf der KI.
+
+Den Aufbau jeder Datei bestimmst du. Die KI wählt und ordnet nur die
+Elemente der Listen, etwa Stationen oder Stichpunkte. Sie nennt dafür
+Verweise aus Dateiname ohne Endung und Weg, etwa `web:stationen.1`
+(gezählt ab 0); bei `lebenslauf.yaml` heißt es `lebenslauf:stationen.1`.
+Belege im Vorschlag haben dieselbe Form, etwa
+`lebenslauf:profil.jahre_python`, und dürfen aus jeder Datei kommen.
+Das Programm kopiert die Werte in `ausgabe/lebenslauf.yaml`.
+Platzhalter wie `{{kontakt.name}}` bleiben stehen. Ein Datum ohne
+Anführungszeichen wird zu Text.
+
+**Grundlage.** Je Bewerbung wählt die KI eine Datei als Grundlage
+(`basis`, Name ohne Endung). Von ihr kommen Aufbau und Reihenfolge der
+Schlüssel. Ein gewähltes Element aus einer anderen Datei behält seinen
+eigenen Aufbau. Die KI nennt nur Listen, die in der Fassung stehen: in
+der Grundlage oder in einem gewählten Element. Eine Liste, die sie nicht
+nennt, bleibt, wie sie in
+der Datei steht, aus der das umgebende Element stammt.
+
+**Mischregel.** In eine Liste darf ein Element jeder Datei, aber nur aus
+einer Liste am gleichen Weg:
+
+- Außerhalb von Listenelementen zählt der Weg ohne Dateinamen:
+  `test:stationen.1` darf in `web:stationen`.
+- In einem Element zählt der Weg ab dem Element, und beide Elemente
+  haben dieselben Einzelwerte (Text, Zahl, Ja/Nein, leer; freie Plätze
+  zählen nicht). Das gilt auf jeder Ebene. Ein Element ohne Einzelwerte
+  gleicht nur sich selbst: Es ist nie doppelt, und seine Listen mischen
+  sich mit keinem anderen Element. Steht dieselbe Station mit
+  gleicher Firma, Rolle und Zeit in beiden Dateien, mischen sich ihre
+  Stichpunkte; die Stichpunkte einer anderen Firma nicht.
+- Derselbe Wert steht höchstens einmal in einer Liste, auch aus zwei
+  Dateien. Zwei Elemente mit denselben Einzelwerten sind ebenso doppelt;
+  die KI nennt dann eines und mischt die Listen darin.
+
+Verstöße, eine unbekannte Grundlage und Belege mit unbekannter Datei
+gehen als Befund mit dem Verweis zurück an die KI.
+
+**Längengrenze.** Die KI sieht alle Fassungen, je Datei ein Abschnitt.
+Die Übergabe wächst also mit der Zahl der Fassungen. Setze die Grenze
+`--handoff-max-chars` von ki-dev, beim Befehl `start` über
+`--max-zeichen`, entsprechend höher.
 
 Jeder Verweis muss genau eine Stelle meinen. Sonst hält der Lauf beim
 Einlesen und nennt den Verweis. Das passiert nur, wenn ein Schlüssel

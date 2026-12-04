@@ -1,0 +1,26 @@
+# Erfundene Person, Fassung für Webentwicklung.
+kontakt:
+  name: "{{kontakt.name}}"
+  anschrift: "{{kontakt.anschrift}}"
+  telefon: "{{kontakt.telefon}}"
+  email: "{{kontakt.email}}"
+profil:
+  berufsbezeichnung: Softwareentwicklung
+  motivation: "<Motivation: zwei Sätze>"
+stationen:
+  - firma: Nordlicht Software AG
+    rolle: Entwicklung von Webdiensten
+    von: "2021-04"
+    bis: "2026-09"
+    stichpunkte:
+      - Webdienste in Python entwickelt
+      - Schnittstellen für Partner entworfen
+  - firma: Datenhof eG
+    rolle: Werkstudium Datenpflege
+    von: "2019-10"
+    bis: "2021-03"
+    stichpunkte:
+      - Berichte mit SQL erstellt
+kenntnisse:
+  - Python
+  - HTML und CSS

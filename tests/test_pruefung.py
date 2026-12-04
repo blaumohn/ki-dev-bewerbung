@@ -33,12 +33,12 @@ def _vorschlag():
         "aussagen": [
             {
                 "text": "Ich arbeite seit fünf Jahren mit Python.",
-                "beleg": "profil.jahre_python",
+                "beleg": "lebenslauf:profil.jahre_python",
                 "wert": 5,
             },
             {
                 "text": "Zuletzt war ich bei der Nordlicht Software AG.",
-                "beleg": "stationen.0.firma",
+                "beleg": "lebenslauf:stationen.0.firma",
                 "wert": "Nordlicht Software AG",
             },
         ]
@@ -55,14 +55,16 @@ def _befunde(eingaben, vorschlag=None, anschreiben=None):
     return befunde(
         vorschlag or _vorschlag(),
         _anschreiben() if anschreiben is None else anschreiben,
-        eingaben["lebenslauf"],
+        {name: daten for name, _, daten in eingaben["lebenslauf"]},
         eingaben["vorlage"],
     )
 
 
 def test_eingaben_lesen_liefert_die_drei_eingaben(eingaben):
     assert eingaben["stelle"] == (FALL / "stelle.md").read_text("utf-8")
-    assert eingaben["lebenslauf"]["profil"]["jahre_python"] == 5
+    [(name, datei, daten)] = eingaben["lebenslauf"]
+    assert (name, datei) == ("lebenslauf", "lebenslauf.yaml")
+    assert daten["profil"]["jahre_python"] == 5
     assert eingaben["vorlage"] == (FALL / "vorlage.md").read_text("utf-8")
 
 
@@ -91,8 +93,9 @@ def test_richtiger_entwurf_hat_keine_befunde(eingaben):
 
 @pytest.mark.parametrize(
     "beleg",
-    ["profil.jahre_java", "stationen.9.firma", "stationen.-1.firma",
-     "profil.jahre_python.mehr", ""],
+    ["lebenslauf:profil.jahre_java", "lebenslauf:stationen.9.firma",
+     "lebenslauf:stationen.-1.firma", "lebenslauf:profil.jahre_python.mehr",
+     "lebenslauf:"],
 )
 def test_fehlender_beleg_nennt_die_aussage(eingaben, beleg):
     vorschlag = _vorschlag()
@@ -102,6 +105,18 @@ def test_fehlender_beleg_nennt_die_aussage(eingaben, beleg):
 
     assert vorschlag["aussagen"][0]["text"] in befund
     assert "fehlt" in befund
+
+
+@pytest.mark.parametrize(
+    "beleg", ["profil.jahre_python", "web:profil.jahre_python", ""]
+)
+def test_beleg_mit_unbekannter_datei_ist_ein_befund(eingaben, beleg):
+    vorschlag = _vorschlag()
+    vorschlag["aussagen"][0]["beleg"] = beleg
+
+    [befund] = _befunde(eingaben, vorschlag=vorschlag)
+
+    assert f"Beleg {beleg} nennt keine Datei" in befund
 
 
 @pytest.mark.parametrize("wert", [7, "5", None])

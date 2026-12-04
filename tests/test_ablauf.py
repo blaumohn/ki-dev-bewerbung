@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -119,8 +120,8 @@ def _profil(ordner, rollen):
     return "\n".join([*zeilen, ""])
 
 
-@pytest.fixture
-def fall(tmp_path):
+def _fall_anlegen(tmp_path, *zusatz):
+    """Arbeitsordner mit den Beispieldaten; ``zusatz`` geht an init."""
     ordner, laeufe = tmp_path / "fall", tmp_path / "laeufe"
     env = {
         name: wert for name, wert in os.environ.items()
@@ -138,7 +139,7 @@ def fall(tmp_path):
     kopien = [teil for d in dateien for teil in ("--copy", str(d))]
     angelegt = _befehl(
         ["ki-dev", "workdir", "init", str(ordner),
-         "--bead-title", "Bewerbung", *kopien],
+         "--bead-title", "Bewerbung", *kopien, *zusatz],
         env, tmp_path,
     )
     bead = re.search(r"Vorgang: (\S+)", angelegt.stdout)[1]
@@ -149,8 +150,25 @@ def fall(tmp_path):
     return Fall(ordner, laeufe, bead, env)
 
 
-def _antwort(text="Entwurf.", wert=5, beleg="profil.jahre_python",
-             anschreiben=None, auswahl=None, frei=None):
+@pytest.fixture
+def fall(tmp_path):
+    # Mit nur lebenslauf.yaml gilt die Vorgabe der Übergabegrenze.
+    return _fall_anlegen(tmp_path)
+
+
+@pytest.fixture
+def mehrere(tmp_path):
+    """Fallordner mit dem Ordner lebenslauf/ statt lebenslauf.yaml."""
+    # Zwei Fassungen brauchen mehr als die Vorgabe der Übergabegrenze.
+    fall = _fall_anlegen(tmp_path, "--handoff-max-chars", "20000")
+    (fall.ordner / "lebenslauf.yaml").unlink()
+    shutil.copytree(MEHRERE / "lebenslauf", fall.ordner / "lebenslauf")
+    shutil.copyfile(MEHRERE / "stelle.md", fall.ordner / "stelle.md")
+    return fall
+
+
+def _antwort(text="Entwurf.", wert=5, beleg="lebenslauf:profil.jahre_python",
+             anschreiben=None, auswahl=None, frei=None, basis="lebenslauf"):
     if anschreiben is None:
         anschreiben = re.sub(r"<[^<>]+>", text, VORLAGE)
     aussage = {"text": text, "beleg": beleg, "wert": wert}
@@ -159,6 +177,7 @@ def _antwort(text="Entwurf.", wert=5, beleg="profil.jahre_python",
         "vorschlag": {"aussagen": [aussage]},
         "anschreiben": anschreiben,
         "lebenslauf": {
+            "basis": basis,
             "auswahl": auswahl or {},
             "frei": {PLATZ: "Freier Text."} if frei is None else frei,
         },
@@ -191,7 +210,7 @@ def _ohne_verweise(wert):
     if not isinstance(wert, dict):
         return wert
     werte = [_ohne_verweise(v) for v in wert.values()]
-    if any(str(k).startswith("lebenslauf:") for k in wert):
+    if any(re.match(r"[\w-]+:", str(k)) for k in wert):
         return werte
     return dict(zip(wert, werte, strict=True))
 
@@ -259,7 +278,8 @@ def test_antwort_beendet_den_lauf(fall, ereignis):
 @pytest.mark.parametrize(
     ("schlecht", "befund"),
     [
-        (_antwort(beleg="profil.jahre_java"), "profil.jahre_java fehlt"),
+        (_antwort(beleg="lebenslauf:profil.jahre_java"),
+         "lebenslauf:profil.jahre_java fehlt"),
         (_antwort(wert=7), "nicht 7"),
         (_ohne_telefon(), "fehlt der Platzhalter {{kontakt.telefon}}"),
         (_mit_fax(), "fremden Platzhalter {{kontakt.fax}}"),
@@ -300,7 +320,7 @@ def test_bei_korrektur_schreibt_die_ablage_nichts(fall, schlecht):
 def _liste_als_wert():
     # Der Wert gleicht dem Eintrag; nur die Listenform ist unzulässig.
     return _antwort(
-        beleg="kenntnisse.datenbanken", wert=["PostgreSQL", "SQLite"]
+        beleg="lebenslauf:kenntnisse.datenbanken", wert=["PostgreSQL", "SQLite"]
     )
 
 
@@ -317,7 +337,9 @@ def test_liste_als_wert_wird_nicht_abgelegt(fall):
 
 
 def test_listenelement_ist_als_wert_belegbar(fall):
-    element = _antwort(beleg="kenntnisse.datenbanken.0", wert="PostgreSQL")
+    element = _antwort(
+        beleg="lebenslauf:kenntnisse.datenbanken.0", wert="PostgreSQL"
+    )
 
     status = fall.starte(_liste_als_wert(), element)
 
@@ -372,7 +394,7 @@ def test_datum_im_lebenslauf_ist_als_text_belegbar(fall):
     daten.write_text("abschluss: 2020-03-01\n", "utf-8")
 
     status = fall.starte(
-        _antwort(beleg="abschluss", wert="2020-03-01", frei={})
+        _antwort(beleg="lebenslauf:abschluss", wert="2020-03-01", frei={})
     )
 
     assert status["state"] == "freigabe"
@@ -491,6 +513,8 @@ def test_befund_zur_auswahl_schreibt_nichts_und_geht_zum_entwerfer(
     "lebenslauf",
     [
         None, {}, {"auswahl": {}}, {"frei": {}},
+        {"auswahl": {}, "frei": {}},
+        {"basis": "", "auswahl": {}, "frei": {}},
         {"auswahl": {STATIONEN: f"{STATIONEN}.0"}, "frei": {}},
         {"auswahl": {STATIONEN: [0]}, "frei": {}},
         {"auswahl": {}, "frei": {PLATZ: 1}},
@@ -651,3 +675,139 @@ def test_rollentext_des_pruefers_verlangt_befunde_und_nur_done(fall):
         assert satz in auftrag
     assert set(re.findall(r'"event": "(\w+)"', auftrag)) == {"done"}
     assert not re.search(r"\b(ok|korrektur)\b", auftrag)
+
+
+MEHRERE = BEISPIELE / "mehrere"
+FASSUNGEN = {
+    p.stem: yaml.safe_load(p.read_text("utf-8"))
+    for p in sorted((MEHRERE / "lebenslauf").glob("*.yaml"))
+}
+
+
+def _gemischt():
+    return _antwort(
+        beleg="test:stationen.1.firma", wert="Prüfwerk GmbH", basis="web",
+        auswahl={
+            "web:stationen": ["web:stationen.0", "test:stationen.1"],
+            "web:stationen.0.stichpunkte": [
+                "test:stationen.0.stichpunkte.0",
+                "web:stationen.0.stichpunkte.0",
+            ],
+        },
+        frei={"web:profil.motivation": "Freier Text."},
+    )
+
+
+def test_lauf_mit_mehreren_fassungen_mischt_beide_dateien(mehrere):
+    fall = mehrere
+
+    status = fall.starte(_gemischt())
+
+    assert (status["status"], status["state"]) == (
+        "awaiting_input", "freigabe",
+    )
+    web, test = FASSUNGEN["web"], FASSUNGEN["test"]
+    station = web["stationen"][0]
+    assert _fassung(fall) == {
+        **web,
+        "profil": {**web["profil"], "motivation": "Freier Text."},
+        "stationen": [
+            {**station, "stichpunkte": [
+                test["stationen"][0]["stichpunkte"][0],
+                station["stichpunkte"][0],
+            ]},
+            test["stationen"][1],
+        ],
+    }
+    assert list(_fassung(fall)) == list(web)
+
+
+def test_uebergabe_nennt_jede_datei_und_jeden_verweis(mehrere):
+    fall = mehrere
+
+    fall.starte(_gemischt())
+
+    (uebergabe,) = fall.uebergaben()
+    daten = uebergabe.partition("## Lebenslauf-Daten")[2]
+    daten = daten.partition("## Vorlage")[0]
+    abschnitte = re.split(r"^### (.*)$", daten, flags=re.MULTILINE)
+    assert abschnitte[1::2] == [
+        "Datei test.yaml, Vorsatz test:", "Datei web.yaml, Vorsatz web:",
+    ]
+    for name, text in zip(("test", "web"), abschnitte[2::2], strict=True):
+        assert _ohne_verweise(yaml.safe_load(text)) == FASSUNGEN[name]
+        verweise = re.findall(r"^ *(\w+:[^:\s]+):", text, re.MULTILINE)
+        assert verweise == _element_verweise(FASSUNGEN[name], f"{name}:")
+    # Der Prüfer sieht dieselben Daten.
+    (pruefung,) = fall.uebergaben(PRUEFER_TEXT)
+    assert daten in pruefung
+
+
+def _link(fall):
+    ziel = fall.ordner / "lebenslauf" / "web.yaml"
+    (fall.ordner / "lebenslauf" / "alt.yaml").symlink_to(ziel)
+
+
+@pytest.mark.parametrize(
+    ("aendern", "name"),
+    [
+        (lambda f: shutil.copyfile(
+            BEISPIELE / "fall" / "lebenslauf.yaml",
+            f.ordner / "lebenslauf.yaml",
+        ), "lebenslauf.yaml"),
+        (lambda f: [p.unlink() for p in (f.ordner / "lebenslauf").iterdir()],
+         "lebenslauf/"),
+        (lambda f: (f.ordner / "lebenslauf" / "web.yaml").rename(
+            f.ordner / "lebenslauf" / "web.v2.yaml"
+        ), "web.v2.yaml"),
+        (_link, "alt.yaml"),
+        (lambda f: (f.ordner / "lebenslauf" / "test.yaml").write_text(
+            "a: [offen", "utf-8"
+        ), "lebenslauf/test.yaml"),
+        (lambda f: (f.ordner / "lebenslauf" / "test.yaml").write_text(
+            "a: .nan", "utf-8"
+        ), "lebenslauf/test.yaml"),
+        (lambda f: (f.ordner / "lebenslauf" / "test.yaml").write_text(
+            "{a: {b: [x]}, a.b: [y]}", "utf-8"
+        ), "lebenslauf/test.yaml"),
+    ],
+    ids=["datei-und-ordner", "leer", "name", "link", "yaml", "json",
+         "mehrdeutig"],
+)
+def test_falscher_ordner_haelt_vor_dem_ersten_aufruf(mehrere, aendern, name):
+    fall = mehrere
+    aendern(fall)
+
+    status = fall.starte(_gemischt())
+
+    assert (status["status"], status["state"]) == ("stopped", "einlesen")
+    assert name in json.dumps(status, ensure_ascii=False)
+    assert fall.uebergaben() == []
+
+
+@pytest.mark.parametrize(
+    ("aenderung", "verweis"),
+    [
+        ({"basis": "alt"}, "alt"),
+        ({"auswahl": {"web:stationen.0.stichpunkte": [
+            "test:stationen.1.stichpunkte.0"]}},
+         "test:stationen.1.stichpunkte.0"),
+        ({"auswahl": {"web:kenntnisse": ["web:kenntnisse.0",
+                                         "test:kenntnisse.0"]}},
+         "test:kenntnisse.0"),
+    ],
+    ids=["grundlage", "andere-station", "doppelt"],
+)
+def test_befund_zur_mischung_geht_zum_entwerfer(mehrere, aenderung, verweis):
+    fall = mehrere
+    schlecht = _gemischt()
+    schlecht["lebenslauf"] = {**schlecht["lebenslauf"], **aenderung}
+
+    status = fall.starte(schlecht, schlecht)
+
+    assert status["state"] == "entwurf"
+    assert not fall.ausgabe.exists()
+    assert fall.uebergaben(PRUEFER_TEXT) == []
+    erste, zweite, *_ = fall.uebergaben()
+    befunde = zweite.removeprefix(erste.rstrip())
+    assert f" {verweis} " in befunde

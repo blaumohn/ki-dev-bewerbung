@@ -28,11 +28,12 @@ ANTWORT = {
     "event": "done",
     "vorschlag": {
         "aussagen": [
-            {"text": "Text.", "beleg": "profil.jahre_python", "wert": 5}
+            {"text": "Text.", "beleg": "lebenslauf:profil.jahre_python", "wert": 5}
         ]
     },
     "anschreiben": re.sub(r"<[^<>]+>", "Text.", VORLAGE),
     "lebenslauf": {
+        "basis": "lebenslauf",
         "auswahl": {},
         "frei": {"lebenslauf:profil.motivation": "Freier Text."},
     },

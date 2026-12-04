@@ -98,8 +98,13 @@ wert = { type = ["string", "number", "boolean", "null"] }
 
 [state.answer_schema.properties.lebenslauf]
 type = "object"
-required = ["auswahl", "frei"]
+required = ["basis", "auswahl", "frei"]
 additionalProperties = false
+
+# Name der Grundlage: Dateiname ohne Endung, etwa lebenslauf.
+[state.answer_schema.properties.lebenslauf.properties.basis]
+type = "string"
+minLength = 1
 
 # Schlüssel sind Verweise; ob sie stimmen, prüft die Ablage.
 [state.answer_schema.properties.lebenslauf.properties.auswahl]

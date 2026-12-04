@@ -1045,3 +1045,49 @@ def test_restdatei_der_hinweise_ist_ausgeschlossen():
     )
     assert ergebnis.returncode == 0, ergebnis.stderr
     assert len(ergebnis.stdout.splitlines()) == 2
+
+
+def _schema_einstellen(fall, schema):
+    """Wie der Startbefehl: Schema unter eingabe/, Name in schema.txt."""
+    ordner = fall.ordner / "eingabe" / "schema"
+    ordner.mkdir(parents=True)
+    (ordner / "lebenslauf.json").write_text(json.dumps(schema), "utf-8")
+    (ordner.parent / "schema.txt").write_text("lebenslauf.json\n", "utf-8")
+
+
+MINDESTENS_EINE_STATION = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {"stationen": {"type": "array", "minItems": 1}},
+}
+
+
+def test_gebaute_fassung_gegen_schema_verletzt_ist_befund(fall):
+    _schema_einstellen(fall, MINDESTENS_EINE_STATION)
+    ohne_stationen = _antwort(auswahl={STATIONEN: []})
+
+    # Ohne zweite Antwort hält der mock-Executor im Zustand entwurf.
+    status = fall.starte(ohne_stationen)
+
+    assert status["state"] == "entwurf"
+    assert not fall.ausgabe.exists()
+    assert fall.uebergaben(PRUEFER_TEXT) == []
+    erste, zweite = fall.uebergaben()
+    rest = zweite.removeprefix(erste.rstrip()).strip()
+    kopf, _, befunde = rest.partition("\n\n- ")
+    assert kopf == "## Befunde zum letzten Entwurf"
+    assert "ausgabe/lebenslauf.yaml" in befunde
+    assert " stationen: Regel minItems: " in befunde
+    assert "\n- " not in befunde
+
+
+def test_gebaute_fassung_nach_schema_ohne_befund(fall):
+    _schema_einstellen(fall, MINDESTENS_EINE_STATION)
+    eine_station = _antwort(auswahl={STATIONEN: [f"{STATIONEN}.1"]})
+
+    status = fall.starte(eine_station)
+
+    assert (status["status"], status["state"]) == (
+        "awaiting_input", "freigabe",
+    )
+    assert len(_fassung(fall)["stationen"]) == 1
+    assert len(fall.uebergaben()) == 1

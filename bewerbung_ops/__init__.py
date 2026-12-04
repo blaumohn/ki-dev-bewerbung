@@ -18,14 +18,18 @@ from .pruefung import (
     hinweise_merken,
     schreiben,
 )
+from .schema import beschreiben, schema_laden, verstoesse
 
 
 def lesen(context):
     """Die drei Eingaben aus dem Arbeitsordner in die Laufdaten lesen.
 
     ``lebenslauf_daten`` sind die Daten je Fassung, nach Namen geordnet.
+    Ist ein Schema eingestellt, hält ein Verstoß einer Fassung den Lauf
+    vor dem ersten Aufruf der KI an.
     """
     eingaben = eingaben_lesen(context.workdir)
+    pruefer = schema_laden(context.workdir)
     # Hinweise gehören zu einem Lauf; ein neuer Lauf beginnt ohne.
     hinweise_loeschen(context.workdir)
     # Der Name lebenslauf gehört der Antwort des Entwerfers; seine
@@ -34,32 +38,38 @@ def lesen(context):
     for name, dateiname, inhalt in eingaben.pop("lebenslauf"):
         daten[name] = _als_json(inhalt, dateiname)
         eindeutig_pruefen(daten[name], name, dateiname)
+        if pruefer is not None:
+            _fassung_pruefen(pruefer, daten[name], dateiname)
     return {**eingaben, "lebenslauf_daten": daten}
 
 
 def ablegen(context):
-    """Entwurf prüfen; nur ohne Befund unter ``ausgabe/`` schreiben."""
+    """Entwurf prüfen; nur ohne Befund unter ``ausgabe/`` schreiben.
+
+    Ist ein Schema eingestellt, ist jeder Verstoß der gebauten Fassung
+    ein Befund.
+    """
     daten = context.inputs
     quelle = daten["lebenslauf_daten"]
     basis, auswahl, frei = (
         daten["lebenslauf"][t] for t in ("basis", "auswahl", "frei")
     )
-    gefunden = [
-        *befunde(
-            daten["vorschlag"],
-            daten["anschreiben"],
-            quelle,
-            daten["vorlage"],
-        ),
-        *auswahl_befunde(quelle, basis, auswahl, frei),
-    ]
+    gefunden = befunde(
+        daten["vorschlag"],
+        daten["anschreiben"],
+        quelle,
+        daten["vorlage"],
+    )
+    zur_auswahl = auswahl_befunde(quelle, basis, auswahl, frei)
+    gebaut = None
+    if not zur_auswahl:
+        gebaut = bauen(quelle, basis, auswahl, frei)
+        gefunden += _ausgabe_befunde(context.workdir, gebaut)
+    gefunden += zur_auswahl
     if gefunden:
         return {"event": "korrektur", "befunde": gefunden}
     schreiben(
-        context.workdir,
-        daten["vorschlag"],
-        daten["anschreiben"],
-        bauen(quelle, basis, auswahl, frei),
+        context.workdir, daten["vorschlag"], daten["anschreiben"], gebaut
     )
     return {"event": "done", "befunde": []}
 
@@ -78,6 +88,26 @@ def auswerten(context):
     gefunden = context.inputs["befunde"]
     ereignis = "korrektur" if gefunden else "ok"
     return {"event": ereignis, "befunde": gefunden}
+
+
+def _fassung_pruefen(pruefer, daten, dateiname):
+    gefunden = verstoesse(pruefer, daten)
+    if gefunden:
+        zeilen = [beschreiben(*verstoss) for verstoss in gefunden]
+        raise ValueError(
+            f"{dateiname} verletzt das Schema: " + "; ".join(zeilen)
+        )
+
+
+def _ausgabe_befunde(ordner, gebaut):
+    pruefer = schema_laden(ordner)
+    if pruefer is None:
+        return []
+    return [
+        "Die gebaute Fassung (ausgabe/lebenslauf.yaml) verletzt das "
+        f"Schema {beschreiben(*verstoss)}."
+        for verstoss in verstoesse(pruefer, gebaut)
+    ]
 
 
 def _als_json(lebenslauf, dateiname):

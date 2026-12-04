@@ -44,6 +44,8 @@ sonst unter `~/.config/ki-dev-bewerbung/`:
 
 - `config.toml`, freiwillig: `daten = "/absoluter/pfad"` nennt deinen
   Datenordner. Ohne sie gilt `beispiele/fall`, und der Befehl sagt es.
+  Ebenso freiwillig nennt `schema = "/absoluter/pfad.json"` ein
+  JSON-Schema für die Lebenslauf-Daten, siehe [Schema](#schema).
 - `profil.toml`, Pflicht: ein ki-dev-Profil nur mit Rollen,
   `[container]` und `[limits]`. Nimm `beispiele/profil.toml` als Muster.
 
@@ -100,6 +102,36 @@ Vorgabe von ki-dev (6). Ist die Grenze erreicht, hält der Lauf. Erhöhe
 sie dann in `profile/0001.toml` und setze mit
 `--profile DATENORDNER/profile/0001.toml` fort. Für neue Bewerbungen
 erhöhst du sie in deinem `profil.toml`.
+
+## Schema
+
+Mit `schema = "/absoluter/pfad.json"` in `config.toml` halten deine
+Lebenslauf-Fassungen und die Ausgabe ein JSON-Schema ein; ohne das Feld
+prüft nichts. `python -m bewerbung pfad` zeigt das Schema oder
+`kein Schema`.
+
+Der Startbefehl kopiert das Schema und alle Dateien, auf die es über
+relative `$ref` verweist, auch mittelbar, nach `eingabe/schema/` im
+Arbeitsordner; Namen und Lage zueinander bleiben. `eingabe/schema.txt`
+nennt die Datei des Schemas. Ein `$ref` darf nur auf Dateien im Ordner
+des Schemas oder darunter zeigen, nicht ins Netz. Fehlt eine Datei oder
+ist sie kein JSON, bricht der Befehl ab, bevor er etwas anlegt.
+
+Der Ablauf wählt den Prüfer nach `$schema` des Schemas (etwa Draft 07
+oder 2020-12) und löst Verweise nur aus `eingabe/schema/` auf. Er prüft
+jede Fassung beim Einlesen; ein Verstoß hält den Lauf vor dem ersten
+Aufruf der KI an, die Meldung nennt Datei, Weg und Regel, etwa
+`lebenslauf.yaml verletzt das Schema: bei sprachen.0: Regel required:
+'stufe' is a required property`. Die gebaute `ausgabe/lebenslauf.yaml`
+prüft er vor der Ablage; ein Verstoß geht als Befund an den Entwerfer
+wie ein Befund zur Auswahl.
+
+`beispiele/schemas/` enthält `lebenslauf.schema.json`,
+`common.schema.json` und `kontaktdaten.schema.json` unverändert aus der
+Karriere-Vorlage: Repo lebenslauf-web-vorlage, Ordner
+`vorlagen/karriere/build/schemas`, Stand 51e34f0. Mit
+`schema = "…/beispiele/schemas/lebenslauf.schema.json"` gilt das Schema
+der Karriere-Seite.
 
 ## Lebenslauf-Fassung
 

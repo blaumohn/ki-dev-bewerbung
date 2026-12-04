@@ -393,6 +393,8 @@ def _config(text):
         (_config('daten = "relativ"\n'), "daten"),
         (_config('daten = "/fehlt/ganz"\n'), "/fehlt/ganz"),
         (_config('dateien = "/x"\n'), "dateien"),
+        (_config('schema = "relativ.json"\n'), "schema"),
+        (_config('schema = "/fehlt/s.json"\n'), "/fehlt/s.json"),
     ],
 )
 def test_fehler_vor_dem_anlegen(anwender, aendern, genannt):
@@ -466,3 +468,81 @@ def test_ordner_lebenslauf_wird_unveraendert_kopiert(tmp_path):
     (daten / "lebenslauf" / "alt.yaml").symlink_to(fassung)
     with pytest.raises(StartFehler, match="alt.yaml"):
         eingaben_pruefen(stelle, daten)
+
+
+BEISPIELSCHEMA = WURZEL / "beispiele" / "schemas" / "lebenslauf.schema.json"
+# Alle Pflichtangaben des Beispielschemas; der Sprache fehlt die Stufe.
+OHNE_STUFE = """\
+titel: Entwicklerin
+motivation: Gute Software.
+kenntnisse: []
+berufserfahrung: []
+sprachen:
+  - sprache: Deutsch{stufe}
+ausbildung: []
+interessen: []
+"""
+
+
+def _mit_schema(anwender, schema=BEISPIELSCHEMA):
+    anwender.schreibe(
+        "config.toml", f'daten = "{anwender.daten}"\nschema = "{schema}"\n'
+    )
+
+
+def test_pfad_zeigt_schema(anwender):
+    assert _zeile(anwender.rufe("pfad").stdout, "Schema") == "kein Schema"
+    _mit_schema(anwender)
+
+    assert _zeile(anwender.rufe("pfad").stdout, "Schema") == str(
+        BEISPIELSCHEMA
+    )
+
+
+@pytest.mark.parametrize("stufe", [False, True], ids=["ohne", "mit"])
+def test_fassung_gegen_schema_haelt_vor_dem_ersten_aufruf(anwender, stufe):
+    _mit_schema(anwender)
+    fassung = OHNE_STUFE.format(
+        stufe="\n    stufe: Muttersprache" if stufe else ""
+    )
+    (anwender.daten / "lebenslauf.yaml").write_text(fassung, "utf-8")
+
+    ergebnis = anwender.starte()
+
+    status = json.loads(ergebnis.stdout[ergebnis.stdout.index("\n{"):])
+    arbeit = anwender.daten / "bewerbungen" / "0001"
+    assert sorted(
+        str(p.relative_to(arbeit)) for p in (arbeit / "eingabe").rglob("*")
+    ) == [
+        "eingabe/schema", "eingabe/schema.txt",
+        "eingabe/schema/common.schema.json",
+        "eingabe/schema/lebenslauf.schema.json",
+    ]
+    uebergaben = anwender.daten / "laeufe" / "0001" / "handoffs" / "turns"
+    if stufe:
+        # Weiter als einlesen: Die Antwort passt nicht zu dieser Fassung.
+        assert status["state"] == "entwurf"
+        assert uebergaben.exists()
+        return
+    assert (status["status"], status["state"]) == ("stopped", "einlesen")
+    meldung = json.dumps(status, ensure_ascii=False)
+    assert "lebenslauf.yaml verletzt das Schema" in meldung
+    assert "bei sprachen.0: Regel required: 'stufe'" in meldung
+    assert not uebergaben.exists()
+
+
+def test_fehlende_verwiesene_datei_wird_gemeldet_und_aufgeraeumt(anwender):
+    schemas = anwender.wurzel / "schemas"
+    shutil.copytree(BEISPIELSCHEMA.parent, schemas)
+    (schemas / "common.schema.json").unlink()
+    _mit_schema(anwender, schemas / "lebenslauf.schema.json")
+    vorher = anwender.stand(anwender.wurzel)
+
+    ergebnis = anwender.starte()
+
+    assert ergebnis.returncode == 1
+    assert "common.schema.json fehlt" in ergebnis.stderr
+    assert "Traceback" not in ergebnis.stderr
+    for ordner in ("bewerbungen", "basis", "profile", "laeufe"):
+        assert not (anwender.daten / ordner).exists(), ordner
+    assert anwender.stand(anwender.wurzel) == vorher

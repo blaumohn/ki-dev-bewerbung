@@ -1,10 +1,13 @@
 """Config, Datenordner und Eingaben des Anwenders; ohne ki-dev."""
 
+import json
 import os
+import posixpath
 import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import tomllib
 
@@ -24,6 +27,7 @@ class Orte:
     config: Path
     daten: Path
     config_fehlt: bool
+    schema: Path | None = None
 
     @property
     def profil(self):
@@ -78,6 +82,7 @@ class Orte:
             *zeilen,
             f"Profil: {self.profil}{zusatz}",
             f"Datenordner: {self.daten}",
+            f"Schema: {self.schema or 'kein Schema'}",
         ]
 
 
@@ -110,20 +115,30 @@ def orte_lesen():
     if config.is_symlink():
         raise StartFehler(link_meldung(config))
     _, inhalt = toml_lesen(config)
-    fremd = sorted(set(inhalt) - {"daten"})
+    fremd = sorted(set(inhalt) - {"daten", "schema"})
     if fremd:
         raise StartFehler(f"{config}: unbekanntes Feld {fremd[0]}")
+    schema = None
+    if "schema" in inhalt:
+        schema = _absolut(config, inhalt, "schema")
+        if not schema.is_file():
+            raise StartFehler(f"{config}: schema: keine Datei: {schema}")
     if "daten" not in inhalt:
-        return Orte(config, BEISPIELORDNER, config_fehlt=False)
-    wert = inhalt["daten"]
-    if not isinstance(wert, str) or not os.path.isabs(wert):
-        raise StartFehler(f"{config}: daten braucht einen absoluten Pfad")
-    daten = Path(wert)
-    if daten.is_symlink():
-        raise StartFehler(f"{config}: daten: {link_meldung(daten)}")
+        return Orte(config, BEISPIELORDNER, False, schema)
+    daten = _absolut(config, inhalt, "daten")
     if not daten.is_dir():
-        raise StartFehler(f"{config}: daten: kein Ordner: {wert}")
-    return Orte(config, daten, config_fehlt=False)
+        raise StartFehler(f"{config}: daten: kein Ordner: {daten}")
+    return Orte(config, daten, False, schema)
+
+
+def _absolut(config, inhalt, feld):
+    wert = inhalt[feld]
+    if not isinstance(wert, str) or not os.path.isabs(wert):
+        raise StartFehler(f"{config}: {feld} braucht einen absoluten Pfad")
+    pfad = Path(wert)
+    if pfad.is_symlink():
+        raise StartFehler(f"{config}: {feld}: {link_meldung(pfad)}")
+    return pfad
 
 
 def link_meldung(pfad):
@@ -182,3 +197,75 @@ def eingaben_kopieren(quellen, ziel):
             shutil.copytree(quelle, ziel / name, symlinks=True)
         else:
             shutil.copyfile(quelle, ziel / name)
+
+
+def schema_pruefen(schema):
+    """Relative Namen des Schemas und aller verwiesenen Dateien.
+
+    Folgt jedem ``$ref`` mit Dateiteil, auch in verwiesenen Dateien;
+    ein Name ist relativ zum Ordner des Schemas. Prüft nur, dass jede
+    Datei da und JSON ist; ein Fehler nennt die Datei.
+    """
+    ordner = schema.parent
+    namen, offen = [], [schema.name]
+    while offen:
+        name = offen.pop(0)
+        if name in namen:
+            continue
+        namen.append(name)
+        pfad = ordner / name
+        _datei_pruefen(pfad)
+        try:
+            inhalt = json.loads(pfad.read_text("utf-8"))
+        except (OSError, UnicodeDecodeError) as fehler:
+            raise StartFehler(f"{pfad} ist nicht lesbar: {fehler}") from fehler
+        except ValueError as fehler:
+            raise StartFehler(
+                f"{pfad} ist kein gültiges JSON: {fehler}"
+            ) from fehler
+        for verweis in _verweise(inhalt):
+            offen.append(_verwiesen(name, verweis, pfad))
+    return namen
+
+
+def _verweise(inhalt):
+    if isinstance(inhalt, dict):
+        for schluessel, wert in inhalt.items():
+            if schluessel == "$ref" and isinstance(wert, str):
+                yield wert
+            else:
+                yield from _verweise(wert)
+    elif isinstance(inhalt, list):
+        for wert in inhalt:
+            yield from _verweise(wert)
+
+
+def _verwiesen(name, verweis, pfad):
+    """Name der Datei hinter ``verweis`` aus der Datei ``name``."""
+    teile = urlsplit(verweis)
+    if teile.scheme or teile.netloc or teile.path.startswith("/"):
+        raise StartFehler(
+            f"{pfad}: $ref {verweis} ist nicht relativ; nur Dateien neben "
+            "dem Schema gehen"
+        )
+    if not teile.path:
+        return name
+    ziel = posixpath.normpath(
+        posixpath.join(posixpath.dirname(name), unquote(teile.path))
+    )
+    if ziel == ".." or ziel.startswith("../"):
+        raise StartFehler(
+            f"{pfad}: $ref {verweis} führt aus dem Ordner des Schemas hinaus"
+        )
+    return ziel
+
+
+def schema_kopieren(schema, namen, ziel):
+    """Dateien nach ``ziel/eingabe/schema/``, die Datei des Schemas in
+    ``ziel/eingabe/schema.txt``."""
+    eingabe = ziel / "eingabe"
+    for name in namen:
+        datei = eingabe / "schema" / name
+        datei.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(schema.parent / name, datei)
+    (eingabe / "schema.txt").write_text(f"{schema.name}\n", "utf-8")

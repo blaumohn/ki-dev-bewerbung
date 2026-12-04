@@ -16,6 +16,8 @@ from .daten import (
     eingaben_kopieren,
     eingaben_pruefen,
     link_meldung,
+    schema_kopieren,
+    schema_pruefen,
     toml_lesen,
 )
 
@@ -82,6 +84,9 @@ def starten(orte, stelle, titel, max_zeichen):
     programme = Programme.finden()
     profiltext = _profil_lesen(orte.profil)
     quellen = eingaben_pruefen(Path(os.path.abspath(stelle)), orte.daten)
+    schemadateien = []
+    if orte.schema is not None:
+        schemadateien = schema_pruefen(orte.schema)
     if titel is not None and not titel.strip():
         raise StartFehler("--titel ist leer")
     nummer = orte.naechste_nummer()
@@ -105,6 +110,9 @@ def starten(orte, stelle, titel, max_zeichen):
             _arbeitsbaum_anlegen(programme, basis, arbeit, nummer)
         with _schritt("Eingaben kopieren"):
             eingaben_kopieren(quellen, arbeit)
+        if orte.schema is not None:
+            with _schritt("Schema kopieren"):
+                schema_kopieren(orte.schema, schemadateien, arbeit)
         with _schritt("Profil schreiben"):
             _ordner_merken(profil.parent, angelegt)
             with profil.open("x", encoding="utf-8") as datei:

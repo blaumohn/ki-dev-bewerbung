@@ -29,7 +29,7 @@ Der Befehl braucht Python ab 3.11 mit PyYAML sowie ki-dev, `bd` und
 `git` im PATH. Starte ihn im Ordner dieses Repos:
 
 ```sh
-python -m bewerbung_ops start STELLE --titel "Titel der Bewerbung"
+python -m bewerbung start STELLE --titel "Titel der Bewerbung"
 ```
 
 `STELLE` ist die Datei mit der Ausschreibung. Der Befehl legt die
@@ -37,7 +37,7 @@ Bewerbung an, startet den Ablauf und zeigt alle Pfade und die Befehle
 zum Fortsetzen und zum Ändern. `--max-zeichen` setzt, wie lang Stelle,
 Lebenslauf-Daten und Vorlage zusammen sein dürfen; ohne Angabe gelten
 60000 Zeichen.
-`python -m bewerbung_ops pfad` zeigt die Pfade und jede Bewerbung.
+`python -m bewerbung pfad` zeigt die Pfade und jede Bewerbung.
 
 Deine Einstellungen liegen unter `$XDG_CONFIG_HOME/ki-dev-bewerbung/`,
 sonst unter `~/.config/ki-dev-bewerbung/`:
@@ -206,7 +206,7 @@ andere die Datei lesen oder ist sie ein symbolischer Link, bricht das
 Skript ab.
 
 **3. Einsetzen.** Gib den Ausgabeordner der Bewerbung an. Er liegt im
-Arbeitsordner, den `python -m bewerbung_ops pfad` je Bewerbung zeigt,
+Arbeitsordner, den `python -m bewerbung pfad` je Bewerbung zeigt,
 hier für Bewerbung 0001:
 
 ```sh

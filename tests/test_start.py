@@ -1,5 +1,6 @@
 """Der Startbefehl als eigener Prozess; nur die Rollen sind mocks."""
 
+import ast
 import hashlib
 import json
 import os
@@ -13,8 +14,8 @@ from pathlib import Path
 import pytest
 from ki_dev.runner.profile import load_profile
 
-from bewerbung_ops import start
-from bewerbung_ops.daten import (
+from bewerbung import start
+from bewerbung.daten import (
     Orte,
     StartFehler,
     eingaben_kopieren,
@@ -84,7 +85,7 @@ class Anwender:
 
     def rufe(self, *argumente, **env):
         return subprocess.run(
-            [sys.executable, "-m", "bewerbung_ops", *map(str, argumente)],
+            [sys.executable, "-m", "bewerbung", *map(str, argumente)],
             cwd=WURZEL, env={**self.env, **env}, capture_output=True,
             text=True, check=False, timeout=180,
         )
@@ -237,14 +238,51 @@ def test_ohne_config_gilt_der_beispielordner(anwender):
 OHNE_KI_DEV = (
     "import runpy, sys; sys.modules['ki_dev'] = None; "
     f"sys.path.insert(0, {str(WURZEL)!r}); "
-    "runpy.run_module('bewerbung_ops', run_name='__main__')"
+    "runpy.run_module('bewerbung', run_name='__main__')"
 )
 
 
-def test_startbefehl_importiert_nichts_aus_ki_dev():
+def _importe(datei):
+    """Oberste Namen aller absoluten Importe einer Datei."""
+    namen = set()
+    for knoten in ast.walk(ast.parse(datei.read_text("utf-8"))):
+        if isinstance(knoten, ast.Import):
+            namen |= {a.name.split(".")[0] for a in knoten.names}
+        elif isinstance(knoten, ast.ImportFrom) and not knoten.level:
+            namen.add(knoten.module.split(".")[0])
+    return namen
+
+
+def test_abhaengigkeit_nur_von_bewerbung_zu_bewerbung_ops():
+    ablauf = sorted((WURZEL / "bewerbung_ops").glob("*.py"))
+    befehl = sorted((WURZEL / "bewerbung").glob("*.py"))
+    assert ablauf and befehl
+    for datei in ablauf:
+        assert "bewerbung" not in _importe(datei), datei.name
+    for datei in befehl:
+        assert "ki_dev" not in _importe(datei), datei.name
+        assert "ki_dev" not in datei.read_text("utf-8"), datei.name
+
+
+def test_hilfe_nennt_python_m_bewerbung(anwender):
+    ergebnis = anwender.rufe("--help")
+
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    assert ergebnis.stdout.startswith("usage: python -m bewerbung [-h]")
+
+
+def test_bewerbung_ops_ist_kein_befehl(anwender):
+    ergebnis = subprocess.run(
+        [sys.executable, "-m", "bewerbung_ops", "pfad"],
+        cwd=WURZEL, env=anwender.env, capture_output=True, text=True,
+        check=False, timeout=60,
+    )
+
+    assert ergebnis.returncode != 0
+    assert "cannot be directly executed" in ergebnis.stderr
+    assert "Datenordner" not in ergebnis.stdout
     for name in ("__main__.py", "start.py", "daten.py"):
-        quelltext = (WURZEL / "bewerbung_ops" / name).read_text("utf-8")
-        assert "ki_dev" not in quelltext, name
+        assert not (WURZEL / "bewerbung_ops" / name).exists(), name
 
 
 def test_pfad_und_start_laufen_ohne_ki_dev(anwender):

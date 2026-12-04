@@ -185,7 +185,7 @@ BLOCKS = {
 
 
 def __getattr__(name):
-    """``PLUG`` erst bei Bedarf: Der Befehl pfad läuft ohne ki_dev."""
+    """``PLUG`` erst bei Bedarf: Die Ablauffunktionen laufen ohne ki_dev."""
     if name != "PLUG":
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     from ki_dev.ops.context.blocks import FIELDS

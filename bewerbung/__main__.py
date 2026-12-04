@@ -1,4 +1,4 @@
-"""Befehle: ``python -m bewerbung_ops start`` und ``pfad``."""
+"""Befehle: ``python -m bewerbung start`` und ``pfad``."""
 
 import argparse
 import sys
@@ -27,7 +27,7 @@ def main(argumente=None):
 
 
 def _parser():
-    parser = argparse.ArgumentParser(prog="python -m bewerbung_ops")
+    parser = argparse.ArgumentParser(prog="python -m bewerbung")
     befehle = parser.add_subparsers(dest="befehl", required=True)
     start = befehle.add_parser(
         "start", help="Bewerbung anlegen und Ablauf starten"

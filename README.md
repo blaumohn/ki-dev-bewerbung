@@ -102,6 +102,68 @@ Jeder freie Platz der Fassung muss gefüllt werden. Der Text darf keine
 doppelten geschweiften Klammern enthalten. Der Prüfer liest ihn gegen
 Lebenslauf-Daten und Stelle.
 
+## Kontaktdaten einsetzen
+
+Deine Kontaktdaten gehören einem eigenen Benutzer, dem
+Geheimnis-Benutzer. Die Agenten dürfen sein Heimverzeichnis nicht lesen.
+Er braucht Python ab 3.11, PyYAML und Leserechte auf den Ausgabeordner.
+Führe alle Befehle hier als dieser Benutzer aus.
+
+**1. Kopie anlegen und lesen.** Agenten dürfen in diesem Repo schreiben.
+Führe deshalb eine eigene Kopie aus, die du vorher gelesen hast:
+
+```sh
+mkdir -p -m 700 ~/bewerbung-skript
+cp kontakt/einsetzen.py ~/bewerbung-skript/
+less ~/bewerbung-skript/einsetzen.py
+```
+
+Nach einer neuen Fassung wiederholst du diesen Schritt.
+
+**2. Kontaktdatei anlegen.** Sie liegt unter
+`$XDG_CONFIG_HOME/ki-dev-bewerbung/kontakt.yaml`, sonst unter
+`~/.config/ki-dev-bewerbung/kontakt.yaml`:
+
+```sh
+mkdir -p -m 700 ~/.config/ki-dev-bewerbung
+touch ~/.config/ki-dev-bewerbung/kontakt.yaml
+chmod 600 ~/.config/ki-dev-bewerbung/kontakt.yaml
+```
+
+Trage deine Werte im Aufbau von `beispiele/kontakt.yaml` ein. Jeder Wert
+muss Text sein; setze Zahlen in Anführungszeichen. Dürfen Gruppe oder
+andere die Datei lesen oder ist sie ein symbolischer Link, bricht das
+Skript ab.
+
+**3. Einsetzen.** Gib den Ausgabeordner der Bewerbung an:
+
+```sh
+python3 ~/bewerbung-skript/einsetzen.py /tmp/fall/ausgabe
+```
+
+Das Skript ersetzt die Platzhalter in `anschreiben.md` und
+`lebenslauf.yaml`. Die fertigen Dateien liegen unter
+`$XDG_DATA_HOME/ki-dev-bewerbung/fall/`, sonst unter
+`~/.local/share/ki-dev-bewerbung/fall/`; `fall` ist der Name des Ordners
+über `ausgabe`. Fehlt ein Wert, nennt das Skript den Platzhalter und
+schreibt nichts. Ebenso bricht es bei einem kaputten Platzhalter wie
+`{{kontakt.name}` ab und nennt die Datei.
+
+- `--ziel ORDNER` schreibt nach `ORDNER/fall/` statt in den
+  Standardordner. Nur der Ordner `fall` bekommt die Rechte 700;
+  bestehende Ordner darüber bleiben, wie sie sind. Das Ziel darf nicht
+  im Bewerbungsordner liegen.
+- `--ueberschreiben` ersetzt bestehende Dateien im Ziel.
+
+**Demo-Lauf.** Ohne Kontaktdatei setzt das Skript eingebaute Demo-Daten
+ein und sagt es. Das geht mit jedem Benutzer, auch ohne Ablauf, hier mit
+den Beispieldaten des Repos:
+
+```sh
+XDG_CONFIG_HOME=$(mktemp -d) python3 kontakt/einsetzen.py \
+  beispiele/fall --ziel "$(mktemp -d)"
+```
+
 ## Abgrenzung
 
 - Inhalte der eigenen Bewerbung liegen in einem eigenen Repo

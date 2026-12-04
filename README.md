@@ -43,7 +43,8 @@ Deine Einstellungen liegen unter `$XDG_CONFIG_HOME/ki-dev-bewerbung/`,
 sonst unter `~/.config/ki-dev-bewerbung/`:
 
 - `config.toml`, freiwillig: `daten = "/absoluter/pfad"` nennt deinen
-  Datenordner. Ohne sie gilt `beispiele/fall`, und der Befehl sagt es.
+  Datenordner. Ohne sie gilt `beispiele/fall` mit dem Schema
+  `beispiele/schemas/lebenslauf.schema.json`, und der Befehl sagt es.
   Ebenso freiwillig nennt `schema = "/absoluter/pfad.json"` ein
   JSON-Schema für die Lebenslauf-Daten, siehe [Schema](#schema).
 - `profil.toml`, Pflicht: ein ki-dev-Profil nur mit Rollen,
@@ -107,7 +108,8 @@ erhöhst du sie in deinem `profil.toml`.
 
 Mit `schema = "/absoluter/pfad.json"` in `config.toml` halten deine
 Lebenslauf-Fassungen und die Ausgabe ein JSON-Schema ein; ohne das Feld
-prüft nichts. `python -m bewerbung pfad` zeigt das Schema oder
+prüft nichts. Ganz ohne `config.toml` prüft der Beispielordner gegen
+`beispiele/schemas/lebenslauf.schema.json`. `python -m bewerbung pfad` zeigt das Schema oder
 `kein Schema`.
 
 Der Startbefehl kopiert das Schema und alle Dateien, auf die es über
@@ -144,6 +146,30 @@ Karriere-Vorlage: Repo lebenslauf-web-vorlage, Ordner
 `schema = "…/beispiele/schemas/lebenslauf.schema.json"` gilt das Schema
 der Karriere-Seite.
 
+## Aufbau von Lebenslauf und Kontaktdatei
+
+Die Beispiele haben den Aufbau der Karriere-Vorlage; die Schemas dazu
+liegen in `beispiele/schemas/`. Mit echten Daten in diesem Aufbau geht
+der Ablauf ohne Umbau.
+
+**Lebenslauf** (`lebenslauf.schema.json`): Pflicht sind `titel`,
+`motivation`, `kenntnisse` (Gruppen mit `tags`, freiwillig
+`gruppe_label` und `wert`), `berufserfahrung` (je Eintrag `unternehmen`
+mit `stellen`, jede Stelle mit `titel`, `zeitraum`, `ort` und `punkte`
+aus `text`; oder eine `station` mit `zeitraum`), `sprachen` (`sprache`,
+`stufe`), `ausbildung` (`uni` und `grad` oder `beschreibung`) und
+`interessen`. Texte dürfen auch Sprachkarten wie
+`{default: …, en: …}` sein. Der Lebenslauf enthält **keine
+Kontaktdaten** und keinen Schlüssel `kontakt`. Muster:
+`beispiele/fall/lebenslauf.yaml` und `beispiele/mehrere/lebenslauf/`.
+
+**Kontaktdatei** (`kontaktdaten.schema.json`): eine eigene Datei mit den
+Feldern `name`, `ort`, `email`, `telefon` und freiwillig `linkedin`,
+ohne umgebenden Schlüssel. `ort` darf Text oder eine Sprachkarte sein.
+Muster: `beispiele/kontakt.yaml`. Das Anschreiben nennt Kontaktdaten nur
+als Platzhalter `{{kontakt.FELD}}` mit einem Feld dieser Datei, etwa
+`{{kontakt.ort}}`; die Vorlage gibt sie vor.
+
 ## Lebenslauf-Fassung
 
 Deine Lebenslauf-Daten sind entweder eine Datei `lebenslauf.yaml` oder
@@ -158,12 +184,13 @@ Aufruf der KI.
 
 Den Aufbau jeder Datei bestimmst du. Die KI wählt und ordnet nur die
 Elemente der Listen, etwa Stationen oder Stichpunkte. Sie nennt dafür
-Verweise aus Dateiname ohne Endung und Weg, etwa `web:stationen.1`
-(gezählt ab 0); bei `lebenslauf.yaml` heißt es `lebenslauf:stationen.1`.
+Verweise aus Dateiname ohne Endung und Weg, etwa
+`web:berufserfahrung.1` (gezählt ab 0); bei `lebenslauf.yaml` heißt es
+`lebenslauf:berufserfahrung.1`.
 Belege im Vorschlag haben dieselbe Form, etwa
-`lebenslauf:profil.jahre_python`, und dürfen aus jeder Datei kommen.
+`lebenslauf:kenntnisse.0.wert`, und dürfen aus jeder Datei kommen.
 Das Programm kopiert die Werte in `ausgabe/lebenslauf.yaml`.
-Platzhalter wie `{{kontakt.name}}` bleiben stehen. Ein Datum ohne
+Platzhalter wie `{{kontakt.name}}` in Texten bleiben stehen. Ein Datum ohne
 Anführungszeichen wird zu Text.
 
 **Grundlage.** Je Bewerbung wählt die KI eine Datei als Grundlage
@@ -178,7 +205,7 @@ der Datei steht, aus der das umgebende Element stammt.
 einer Liste am gleichen Weg:
 
 - Außerhalb von Listenelementen zählt der Weg ohne Dateinamen:
-  `test:stationen.1` darf in `web:stationen`.
+  `test:berufserfahrung.1` darf in `web:berufserfahrung`.
 - In einem Element zählt der Weg ab dem Element, und beide Elemente
   haben dieselben Einzelwerte (Text, Zahl, Ja/Nein, leer; freie Plätze
   zählen nicht). Das gilt auf jeder Ebene. Ein Element ohne Einzelwerte
@@ -207,8 +234,7 @@ Ein **freier Platz** ist ein Wert, der ganz in spitzen Klammern steht.
 Nur dort schreibt die KI eigenen Text:
 
 ```yaml
-profil:
-  motivation: "<Motivation: zwei Sätze>"
+motivation: "<Motivation: zwei Sätze>"
 ```
 
 Jeder freie Platz der Fassung muss gefüllt werden. Der Text darf keine
@@ -243,8 +269,12 @@ touch ~/.config/ki-dev-bewerbung/kontakt.yaml
 chmod 600 ~/.config/ki-dev-bewerbung/kontakt.yaml
 ```
 
-Trage deine Werte im Aufbau von `beispiele/kontakt.yaml` ein. Jeder Wert
-muss Text sein; setze Zahlen in Anführungszeichen. Dürfen Gruppe oder
+Trage deine Werte im Aufbau von `beispiele/kontakt.yaml` ein, siehe
+[Aufbau](#aufbau-von-lebenslauf-und-kontaktdatei). Jeder Wert muss Text
+sein, nur `ort` darf auch eine Sprachkarte sein; setze Zahlen in
+Anführungszeichen. Von einer Sprachkarte setzt das Skript `default` ein,
+sonst ihren einzigen Wert; mehrere Werte ohne `default` geben keinen
+Wert. Dürfen Gruppe oder
 andere die Datei lesen oder ist sie ein symbolischer Link, bricht das
 Skript ab.
 
@@ -257,7 +287,9 @@ python3 ~/bewerbung-skript/einsetzen.py DATENORDNER/bewerbungen/0001/ausgabe
 ```
 
 Das Skript ersetzt die Platzhalter in `anschreiben.md` und
-`lebenslauf.yaml`. Die fertigen Dateien liegen unter
+`lebenslauf.yaml` und legt die Kontaktwerte zusätzlich als
+`kontaktdaten.yaml` daneben; die Karriere-Vorlage liest Kontakt aus
+dieser eigenen Datei. Die fertigen Dateien liegen unter
 `$XDG_DATA_HOME/ki-dev-bewerbung/0001/`, sonst unter
 `~/.local/share/ki-dev-bewerbung/0001/`; `0001` ist der Name des Ordners
 über `ausgabe`. Fehlt ein Wert, nennt das Skript den Platzhalter und
@@ -269,6 +301,12 @@ schreibt nichts. Ebenso bricht es bei einem kaputten Platzhalter wie
   bestehende Ordner darüber bleiben, wie sie sind. Das Ziel darf nicht
   im Bewerbungsordner liegen.
 - `--ueberschreiben` ersetzt bestehende Dateien im Ziel.
+- `--schema PFAD`, freiwillig, prüft die Kontaktdatei gegen ein
+  JSON-Schema, etwa `beispiele/schemas/kontaktdaten.schema.json`. Das
+  braucht `jsonschema` (`python3 -m pip install jsonschema`); fehlt es,
+  bricht das Skript mit diesem Hinweis ab. Ein Verstoß nennt Weg und
+  Regel, keinen Wert, und das Skript schreibt nichts. Ohne die Option
+  genügt PyYAML.
 
 Ist der Ordner `0001` im Ziel ein symbolischer Link, bricht das Skript
 ab und schreibt nichts. Ein leerer Kontaktwert, auch nur aus Leerzeichen,

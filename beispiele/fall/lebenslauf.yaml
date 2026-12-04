@@ -1,33 +1,29 @@
-# Erfundene Person und erfundene Stationen.
-kontakt:
-  name: "{{kontakt.name}}"
-  anschrift: "{{kontakt.anschrift}}"
-  telefon: "{{kontakt.telefon}}"
-  email: "{{kontakt.email}}"
-profil:
-  berufsbezeichnung: Softwareentwicklung
-  jahre_python: 5
-  motivation: "<Motivation: zwei Sätze>"
-stationen:
-  - firma: Nordlicht Software AG
-    rolle: Entwicklung von Webdiensten
-    von: "2021-04"
-    bis: "2026-09"
-    stichpunkte:
-      - Webdienste in Python entwickelt
-      - Automatische Tests eingeführt
-      - Datenbankabfragen beschleunigt
-  - firma: Datenhof eG
-    rolle: Werkstudium Datenpflege
-    von: "2019-10"
-    bis: "2021-03"
-    stichpunkte:
-      - Kundendaten bereinigt
-      - Berichte mit SQL erstellt
+# Erfundene Person; Aufbau nach beispiele/schemas, ohne Kontakt.
+titel: Softwareentwicklung
+motivation: "<Motivation: zwei Sätze>"
 kenntnisse:
-  datenbanken:
-    - PostgreSQL
-    - SQLite
-  sprachen:
-    deutsch: Muttersprache
-    englisch: verhandlungssicher
+  - gruppe_label: Datenbanken
+    wert: 5
+    tags: [PostgreSQL, SQLite]
+berufserfahrung:
+  - unternehmen: Nordlicht Software AG
+    stellen:
+      - titel: Entwicklung von Webdiensten
+        zeitraum: "2021–2026"
+        ort: Musterstadt
+        punkte:
+          - text: Webdienste in Python entwickelt
+          - text: Automatische Tests eingeführt
+          - text: Datenbankabfragen beschleunigt
+  - unternehmen: Datenhof eG
+    stellen:
+      - titel: Werkstudium Datenpflege
+        zeitraum: "2019–2021"
+        ort: Musterstadt
+        punkte:
+          - text: Berichte mit SQL erstellt
+sprachen:
+  - {sprache: Deutsch, stufe: Muttersprache}
+ausbildung:
+  - {uni: Erfundene Hochschule, grad: Bachelor Informatik}
+interessen: [Radfahren]

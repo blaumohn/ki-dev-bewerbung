@@ -30,14 +30,14 @@ ANTWORT = {
     "event": "done",
     "vorschlag": {
         "aussagen": [
-            {"text": "Text.", "beleg": "lebenslauf:profil.jahre_python", "wert": 5}
+            {"text": "Text.", "beleg": "lebenslauf:kenntnisse.0.wert", "wert": 5}
         ]
     },
     "anschreiben": re.sub(r"<[^<>]+>", "Text.", VORLAGE),
     "lebenslauf": {
         "basis": "lebenslauf",
         "auswahl": {},
-        "frei": {"lebenslauf:profil.motivation": "Freier Text."},
+        "frei": {"lebenslauf:motivation": "Freier Text."},
     },
 }
 OHNE_BEFUND = {"event": "done", "befunde": []}
@@ -233,6 +233,7 @@ def test_ohne_config_gilt_der_beispielordner(anwender):
     for ergebnis in (anwender.rufe("pfad"), anwender.starte()):
         assert "Ohne config.toml gilt der Beispielordner" in ergebnis.stdout
         assert _zeile(ergebnis.stdout, "Datenordner") == str(FALL)
+        assert _zeile(ergebnis.stdout, "Schema") == str(BEISPIELSCHEMA)
 
 
 # ki_dev ist in diesem Python nicht importierbar; das Repo liegt vorn.

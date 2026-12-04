@@ -12,10 +12,10 @@ from bewerbung_ops.auswahl import (
 from bewerbung_ops.pruefung import schreiben
 
 FALL = Path(__file__).resolve().parent.parent / "beispiele" / "fall"
-PLATZ = "lebenslauf:profil.motivation"
+PLATZ = "lebenslauf:motivation"
 FREI = {PLATZ: "Touren planen reizt mich."}
-STATIONEN = "lebenslauf:stationen"
-PUNKTE = "lebenslauf:stationen.0.stichpunkte"
+STATIONEN = "lebenslauf:berufserfahrung"
+PUNKTE = "lebenslauf:berufserfahrung.0.stellen.0.punkte"
 
 
 @pytest.fixture
@@ -47,14 +47,15 @@ def test_auswahl_bestimmt_elemente_und_reihenfolge(daten):
     fassung = bauen({"lebenslauf": daten}, "lebenslauf", auswahl, FREI)
 
     assert auswahl_befunde({"lebenslauf": daten}, "lebenslauf", auswahl, FREI) == []
-    assert [s["firma"] for s in fassung["stationen"]] == [
+    assert [s["unternehmen"] for s in fassung["berufserfahrung"]] == [
         "Datenhof eG", "Nordlicht Software AG",
     ]
     # Station 0 steht nun hinten; ihr Verweis bleibt der Weg der Quelle.
-    assert fassung["stationen"][1]["stichpunkte"] == [
+    stelle = fassung["berufserfahrung"][1]["stellen"][0]
+    assert [p["text"] for p in stelle["punkte"]] == [
         "Datenbankabfragen beschleunigt", "Webdienste in Python entwickelt",
     ]
-    assert fassung["stationen"][0] == daten["stationen"][1]
+    assert fassung["berufserfahrung"][0] == daten["berufserfahrung"][1]
 
 
 def test_jedes_blatt_gleicht_der_quelle(daten):
@@ -65,19 +66,19 @@ def test_jedes_blatt_gleicht_der_quelle(daten):
     quelle = _blaetter(daten)
     # Wege der Ausgabe auf Wege der Quelle zurückführen.
     herkunft = {
-        ("stationen", 0): ("stationen", 1),
-        ("stationen", 1): ("stationen", 0),
+        ("berufserfahrung", 0): ("berufserfahrung", 1),
+        ("berufserfahrung", 1): ("berufserfahrung", 0),
     }
 
     fassung = _blaetter(bauen({"lebenslauf": daten}, "lebenslauf", auswahl, FREI))
 
-    frei = fassung.pop(("profil", "motivation"))
+    frei = fassung.pop(("motivation",))
     assert frei == FREI[PLATZ]
     assert len(fassung) == len(quelle) - 3
     for weg, blatt in fassung.items():
         weg_quelle = herkunft.get(weg[:2], weg[:2]) + weg[2:]
-        if weg_quelle[:3] == ("stationen", 0, "stichpunkte"):
-            weg_quelle = (*weg_quelle[:3], 2)
+        if weg_quelle[:5] == ("berufserfahrung", 0, "stellen", 0, "punkte"):
+            weg_quelle = (*weg_quelle[:5], 2, *weg_quelle[6:])
         assert blatt == quelle[weg_quelle]
         assert type(blatt) is type(quelle[weg_quelle])
 
@@ -85,14 +86,14 @@ def test_jedes_blatt_gleicht_der_quelle(daten):
 def test_ohne_auswahl_bleiben_listen_und_schluessel_wie_in_der_quelle(daten):
     fassung = bauen({"lebenslauf": daten}, "lebenslauf", {}, FREI)
 
-    daten["profil"]["motivation"] = FREI[PLATZ]
+    daten["motivation"] = FREI[PLATZ]
     assert fassung == daten
     assert list(fassung) == list(daten)
-    assert list(fassung["stationen"][0]) == list(daten["stationen"][0])
+    assert list(fassung["berufserfahrung"][0]) == list(daten["berufserfahrung"][0])
 
 
 def test_leere_auswahl_ergibt_leere_liste(daten):
-    assert bauen({"lebenslauf": daten}, "lebenslauf", {STATIONEN: []}, FREI)["stationen"] == []
+    assert bauen({"lebenslauf": daten}, "lebenslauf", {STATIONEN: []}, FREI)["berufserfahrung"] == []
 
 
 def test_werte_ausser_text_bleiben_unveraendert():
@@ -103,12 +104,12 @@ def test_werte_ausser_text_bleiben_unveraendert():
 
 
 def test_platzhalter_bleiben_in_ladbarem_yaml_stehen(daten, tmp_path):
+    daten["titel"] = "{{kontakt.name}}"
     schreiben(tmp_path, {}, "", bauen({"lebenslauf": daten}, "lebenslauf", {}, FREI))
 
     datei = tmp_path / "ausgabe" / "lebenslauf.yaml"
     geladen = yaml.safe_load(datei.read_text("utf-8"))
-    assert geladen["kontakt"] == daten["kontakt"]
-    assert geladen["kontakt"]["name"] == "{{kontakt.name}}"
+    assert geladen["titel"] == "{{kontakt.name}}"
 
 
 def test_freier_platz_mit_zeilenumbruch_wird_gefuellt():
@@ -144,10 +145,10 @@ def test_falscher_verweis_hat_einen_befund(daten, auswahl, verweis):
     ("frei", "verweis"),
     [
         ({}, PLATZ),
-        ({**FREI, "lebenslauf:profil.hobby": "x"},
-         "lebenslauf:profil.hobby"),
-        ({**FREI, "lebenslauf:profil.jahre_python": "x"},
-         "lebenslauf:profil.jahre_python"),
+        ({**FREI, "lebenslauf:hobby": "x"},
+         "lebenslauf:hobby"),
+        ({**FREI, "lebenslauf:kenntnisse.0.wert": "x"},
+         "lebenslauf:kenntnisse.0.wert"),
         ({PLATZ: ""}, PLATZ),
         ({PLATZ: " \n"}, PLATZ),
         ({PLATZ: "Ich bin {{kontakt.name}}."}, PLATZ),

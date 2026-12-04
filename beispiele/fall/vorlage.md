@@ -1,7 +1,7 @@
 {{kontakt.name}}
-{{kontakt.anschrift}}
-{{kontakt.telefon}}
+{{kontakt.ort}}
 {{kontakt.email}}
+{{kontakt.telefon}}
 
 # Bewerbung: <Stellenbezeichnung>
 

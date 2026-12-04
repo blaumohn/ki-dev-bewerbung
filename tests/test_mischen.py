@@ -8,15 +8,16 @@ import yaml
 from bewerbung_ops.auswahl import auswahl_befunde, bauen
 
 MEHRERE = Path(__file__).resolve().parent.parent / "beispiele" / "mehrere"
-FREI = {"web:profil.motivation": "Tests machen Webdienste verlässlich."}
+FREI = {"web:motivation": "Tests machen Webdienste verlässlich."}
 GEMISCHT = {
-    "web:stationen": ["web:stationen.0", "test:stationen.1",
-                      "web:stationen.1"],
-    "web:stationen.0.stichpunkte": [
-        "test:stationen.0.stichpunkte.0", "web:stationen.0.stichpunkte.0",
+    "web:berufserfahrung": ["web:berufserfahrung.0", "test:berufserfahrung.1",
+                      "web:berufserfahrung.1"],
+    "web:berufserfahrung.0.stellen.0.punkte": [
+        "test:berufserfahrung.0.stellen.0.punkte.0", "web:berufserfahrung.0.stellen.0.punkte.0",
     ],
-    "test:stationen.1.stichpunkte": ["test:stationen.1.stichpunkte.0"],
-    "web:kenntnisse": ["web:kenntnisse.0", "test:kenntnisse.1"],
+    "test:berufserfahrung.1.stellen.0.punkte": ["test:berufserfahrung.1.stellen.0.punkte.0"],
+    "web:kenntnisse.0.tags": ["web:kenntnisse.0.tags.0",
+                              "test:kenntnisse.0.tags.1"],
 }
 
 
@@ -56,42 +57,38 @@ def test_fassung_mischt_elemente_aus_beiden_dateien(dateien):
     fassung = bauen(dateien, "web", GEMISCHT, FREI)
 
     web, test = dateien["web"], dateien["test"]
-    assert [s["firma"] for s in fassung["stationen"]] == [
+    assert [s["unternehmen"] for s in fassung["berufserfahrung"]] == [
         "Nordlicht Software AG", "Prüfwerk GmbH", "Datenhof eG",
     ]
-    assert fassung["stationen"][0]["stichpunkte"] == [
+    stelle = fassung["berufserfahrung"][0]["stellen"][0]
+    assert [p["text"] for p in stelle["punkte"]] == [
         "Automatische Tests eingeführt", "Webdienste in Python entwickelt",
     ]
-    assert fassung["stationen"][1] == {
-        **test["stationen"][1],
-        "stichpunkte": test["stationen"][1]["stichpunkte"][:1],
-    }
-    assert fassung["kenntnisse"] == ["Python", "pytest"]
-    assert fassung["profil"]["berufsbezeichnung"] == "Softwareentwicklung"
+    assert fassung["berufserfahrung"][1] == test["berufserfahrung"][1]
+    assert fassung["kenntnisse"][0]["tags"] == ["Python", "pytest"]
+    assert fassung["titel"] == "Softwareentwicklung"
     # Aufbau und Schlüsselreihenfolge der Grundlage.
     assert list(fassung) == list(web)
-    assert list(fassung["profil"]) == list(web["profil"])
 
 
 def test_jedes_blatt_gleicht_der_quelle_am_verweis(dateien):
     # Herkunft jedes Listenelements der Fassung.
     herkunft = {
-        ("stationen", 0): "web:stationen.0",
-        ("stationen", 0, "stichpunkte", 0):
-            "test:stationen.0.stichpunkte.0",
-        ("stationen", 0, "stichpunkte", 1): "web:stationen.0.stichpunkte.0",
-        ("stationen", 1): "test:stationen.1",
-        ("stationen", 1, "stichpunkte", 0):
-            "test:stationen.1.stichpunkte.0",
-        ("stationen", 2): "web:stationen.1",
-        ("kenntnisse", 0): "web:kenntnisse.0",
-        ("kenntnisse", 1): "test:kenntnisse.1",
+        ("berufserfahrung", 0): "web:berufserfahrung.0",
+        ("berufserfahrung", 0, "stellen", 0, "punkte", 0):
+            "test:berufserfahrung.0.stellen.0.punkte.0",
+        ("berufserfahrung", 0, "stellen", 0, "punkte", 1):
+            "web:berufserfahrung.0.stellen.0.punkte.0",
+        ("berufserfahrung", 1): "test:berufserfahrung.1",
+        ("berufserfahrung", 2): "web:berufserfahrung.1",
+        ("kenntnisse", 0, "tags", 0): "web:kenntnisse.0.tags.0",
+        ("kenntnisse", 0, "tags", 1): "test:kenntnisse.0.tags.1",
     }
 
     blaetter = _blaetter(bauen(dateien, "web", GEMISCHT, FREI))
 
-    assert blaetter.pop(("profil", "motivation")) == FREI[
-        "web:profil.motivation"
+    assert blaetter.pop(("motivation",)) == FREI[
+        "web:motivation"
     ]
     assert blaetter
     for weg, blatt in blaetter.items():
@@ -120,34 +117,36 @@ def test_gewaehltes_element_behaelt_seinen_aufbau():
 
 
 def test_nicht_genannte_liste_bleibt_wie_in_ihrer_datei(dateien):
-    auswahl = {"web:stationen": ["test:stationen.1"]}
+    auswahl = {"web:berufserfahrung": ["test:berufserfahrung.1"]}
 
     fassung = bauen(dateien, "web", auswahl, FREI)
 
-    assert fassung["stationen"] == [dateien["test"]["stationen"][1]]
+    assert fassung["berufserfahrung"] == [
+        dateien["test"]["berufserfahrung"][1]
+    ]
     assert fassung["kenntnisse"] == dateien["web"]["kenntnisse"]
 
 
 @pytest.mark.parametrize(
     ("auswahl", "verweis", "text"),
     [
-        ({"web:stationen.0.stichpunkte": ["test:stationen.1.stichpunkte.0"]},
-         "test:stationen.1.stichpunkte.0", "anderen Element"),
-        ({"web:kenntnisse": ["test:stationen.0.stichpunkte.0"]},
-         "test:stationen.0.stichpunkte.0", "nicht am Weg"),
-        ({"web:kenntnisse": ["test:stationen.0"]},
-         "test:stationen.0", "nicht am Weg"),
+        ({"web:berufserfahrung.0.stellen.0.punkte": ["test:berufserfahrung.1.stellen.0.punkte.0"]},
+         "test:berufserfahrung.1.stellen.0.punkte.0", "anderen Element"),
+        ({"web:kenntnisse": ["test:berufserfahrung.0.stellen.0.punkte.0"]},
+         "test:berufserfahrung.0.stellen.0.punkte.0", "nicht am Weg"),
+        ({"web:kenntnisse": ["test:berufserfahrung.0"]},
+         "test:berufserfahrung.0", "nicht am Weg"),
         ({"web:kenntnisse": ["web:kenntnisse.0", "test:kenntnisse.0"]},
          "test:kenntnisse.0", "doppelt"),
-        ({"web:stationen": ["web:stationen.0", "test:stationen.0"]},
-         "test:stationen.0", "doppelt"),
+        ({"web:berufserfahrung": ["web:berufserfahrung.0", "test:berufserfahrung.0"]},
+         "test:berufserfahrung.0", "doppelt"),
         ({"web:kenntnisse": ["alt:kenntnisse.0"]},
          "alt:kenntnisse.0", "kein Element"),
         ({"test:kenntnisse": ["test:kenntnisse.0"]},
          "test:kenntnisse", "keine Liste der gebauten Fassung"),
-        ({"web:stationen": ["web:stationen.0"],
-          "web:stationen.1.stichpunkte": ["web:stationen.1.stichpunkte.0"]},
-         "web:stationen.1.stichpunkte", "keine Liste der gebauten Fassung"),
+        ({"web:berufserfahrung": ["web:berufserfahrung.0"],
+          "web:berufserfahrung.1.stellen.0.punkte": ["web:berufserfahrung.1.stellen.0.punkte.0"]},
+         "web:berufserfahrung.1.stellen.0.punkte", "keine Liste der gebauten Fassung"),
     ],
     ids=["andere-station", "fremder-weg", "fremder-weg-element",
          "doppelter-wert", "doppelte-station", "unbekannte-datei",
@@ -167,13 +166,13 @@ def test_unbekannte_grundlage_ist_ein_befund(dateien):
 
 
 def test_freie_plaetze_nur_der_gebauten_fassung(dateien):
-    frei = {"test:profil.motivation": "Text."}
+    frei = {"test:motivation": "Text."}
 
     befunde = auswahl_befunde(dateien, "web", {}, frei)
 
     assert len(befunde) == 2
-    assert " web:profil.motivation " in befunde[0]
-    assert " test:profil.motivation " in befunde[1]
+    assert " web:motivation " in befunde[0]
+    assert " test:motivation " in befunde[1]
 
 
 def test_freier_platz_im_gewaehlten_element_traegt_seinen_vorsatz():
@@ -207,7 +206,7 @@ def test_readme_erklaert_ordner_grundlage_mischregel_und_grenze():
 
     for text in ("`lebenslauf/`", "**Grundlage.**", "`basis`",
                  "**Mischregel.**", "**Längengrenze.**",
-                 "--handoff-max-chars", "`web:stationen.1`"):
+                 "--handoff-max-chars", "`web:berufserfahrung.1`"):
         assert text in readme
     assert "versteht der Ablauf noch nicht" not in readme
 

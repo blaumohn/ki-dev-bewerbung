@@ -14,10 +14,12 @@ import yaml
 WURZEL = Path(__file__).resolve().parent.parent
 SKRIPT = WURZEL / "kontakt" / "einsetzen.py"
 BEISPIELE = WURZEL / "beispiele"
-KONTAKT = yaml.safe_load((BEISPIELE / "kontakt.yaml").read_text("utf-8"))[
-    "kontakt"
-]
-DATEIEN = ["anschreiben.md", "lebenslauf.yaml"]
+SCHEMA = BEISPIELE / "schemas" / "kontaktdaten.schema.json"
+KONTAKT = yaml.safe_load((BEISPIELE / "kontakt.yaml").read_text("utf-8"))
+# Kopfzeilen der Vorlage: name, ort, email, telefon.
+KOPF = [KONTAKT[f] for f in ("name", "ort", "email", "telefon")]
+EINGAENGE = ["anschreiben.md", "lebenslauf.yaml"]
+DATEIEN = ["anschreiben.md", "kontaktdaten.yaml", "lebenslauf.yaml"]
 BESONDERE_WERTE = [
     "O'B",
     "a # b",
@@ -60,7 +62,7 @@ class Fall:
     def kontakt_schreiben(self, inhalt, rechte=0o600):
         self.kontaktdatei.parent.mkdir(parents=True, exist_ok=True)
         if not isinstance(inhalt, str):
-            inhalt = yaml.safe_dump({"kontakt": inhalt}, allow_unicode=True)
+            inhalt = yaml.safe_dump(inhalt, allow_unicode=True, sort_keys=False)
         self.kontaktdatei.write_text(inhalt, "utf-8")
         self.kontaktdatei.chmod(rechte)
 
@@ -88,6 +90,11 @@ class Fall:
     def lebenslauf(self):
         return yaml.safe_load(
             (self.ziel / "lebenslauf.yaml").read_text("utf-8")
+        )
+
+    def kontaktdaten(self):
+        return yaml.safe_load(
+            (self.ziel / "kontaktdaten.yaml").read_text("utf-8")
         )
 
     def abbruch(self, *meldung, argumente=()):
@@ -145,20 +152,22 @@ def test_lauf_schreibt_beide_dateien_ohne_platzhalter(fall):
     for name in DATEIEN:
         assert "{{" not in (fall.ziel / name).read_text("utf-8")
     anschreiben = (fall.ziel / "anschreiben.md").read_text("utf-8")
-    assert anschreiben.splitlines()[:4] == list(KONTAKT.values())
+    assert anschreiben.splitlines()[:4] == KOPF
     quelle = yaml.safe_load((fall.ausgabe / "lebenslauf.yaml").read_text())
-    assert fall.lebenslauf() == {**quelle, "kontakt": KONTAKT}
-    assert list(fall.lebenslauf()) == list(quelle)
+    assert fall.lebenslauf() == quelle
+    assert "kontakt" not in fall.lebenslauf()
+    assert fall.kontaktdaten() == KONTAKT
+    assert list(fall.kontaktdaten()) == list(KONTAKT)
     assert "ACHTUNG" not in ergebnis.alles
     _ohne_kontaktwert(ergebnis)
     assert _stand(fall.wurzel / "fall") == vorher
 
 
-@pytest.mark.parametrize("name", DATEIEN)
+@pytest.mark.parametrize("name", EINGAENGE)
 def test_eine_datei_reicht(fall, name):
     (fall.ausgabe / name).unlink()
     assert fall.lauf().returncode == 0
-    assert [p.name for p in fall.ziel.iterdir()] == [
+    assert sorted(p.name for p in fall.ziel.iterdir()) == [
         d for d in DATEIEN if d != name
     ]
 
@@ -190,7 +199,7 @@ def test_ohne_kontaktdatei_gelten_demo_daten(fall):
     ergebnis = fall.lauf()
     assert ergebnis.returncode == 0
     assert "DEMO-DATEN" in ergebnis.stderr
-    demo = fall.lebenslauf()["kontakt"]
+    demo = fall.kontaktdaten()
     assert set(demo) == set(KONTAKT)
     assert "{{" not in (fall.ziel / "anschreiben.md").read_text("utf-8")
     _ohne_kontaktwert(ergebnis, demo.values())
@@ -213,7 +222,7 @@ def test_wert_steht_unveraendert_als_text_da(fall, wert):
     fall.kontakt_schreiben({**KONTAKT, "name": wert})
     ergebnis = fall.lauf()
     assert ergebnis.returncode == 0
-    assert fall.lebenslauf()["kontakt"] == {**KONTAKT, "name": wert}
+    assert fall.kontaktdaten() == {**KONTAKT, "name": wert}
     anschreiben = (fall.ziel / "anschreiben.md").read_text("utf-8")
     assert anschreiben.splitlines()[0] == wert
     _ohne_kontaktwert(ergebnis, [wert])
@@ -254,13 +263,10 @@ def test_rechte_auch_bei_offener_umask(fall):
         assert {_rechte(p) for p in ziel.iterdir()} == {0o600}
 
 
-@pytest.mark.parametrize("name", DATEIEN)
+@pytest.mark.parametrize("name", EINGAENGE)
 def test_platzhalter_ohne_wert_bricht_ab(fall, name):
     pfad = fall.ausgabe / name
-    text = pfad.read_text("utf-8")
-    pfad.write_text(
-        text.replace("{{kontakt.email}}", "{{kontakt.fax}}"), "utf-8"
-    )
+    pfad.write_text("a: 'Fax {{kontakt.fax}}'\n", "utf-8")
     fall.abbruch("{{kontakt.fax}}")
 
 
@@ -298,7 +304,7 @@ def test_klammern_der_yaml_schreibweise_sind_kein_platzhalter(fall):
 def test_kaputter_platzhalter_als_kontaktwert_bleibt_text(fall):
     fall.kontakt_schreiben({**KONTAKT, "name": "a {{ b"})
     assert fall.lauf().returncode == 0
-    assert fall.lebenslauf()["kontakt"]["name"] == "a {{ b"
+    assert fall.kontaktdaten()["name"] == "a {{ b"
 
 
 def test_fehlender_kontaktwert_bricht_ab(fall):
@@ -308,9 +314,9 @@ def test_fehlender_kontaktwert_bricht_ab(fall):
 
 
 def test_fehlende_eingaenge(fall):
-    for name in DATEIEN:
+    for name in EINGAENGE:
         (fall.ausgabe / name).unlink()
-    fall.abbruch(str(fall.ausgabe), *DATEIEN)
+    fall.abbruch(str(fall.ausgabe), *EINGAENGE)
 
 
 def test_fehlender_ausgabeordner(fall):
@@ -330,12 +336,14 @@ def test_unlesbarer_lebenslauf(fall, inhalt):
 @pytest.mark.parametrize(
     "inhalt",
     [
-        f'kontakt:\n  name: "{KONTAKT["name"]}\n',
-        f"kontakt:\n  telefon: *{KONTAKT['email']}\n",
-        f"kontakt:\n  name: !<{KONTAKT['email']}> x\n",
+        f'name: "{KONTAKT["name"]}\n',
+        f"telefon: *{KONTAKT['email']}\n",
+        f"name: !<{KONTAKT['email']}> x\n",
         KONTAKT["name"],
-        f"kontakt: {KONTAKT['name']}\n",
-        "telefon: '1'\n",
+        f"- {KONTAKT['name']}\n",
+        "ort: {}\n",
+        f"ort: {{de: {{x: '{KONTAKT['ort']}'}}}}\n",
+        f"name: {{de: '{KONTAKT['name']}'}}\n",
     ],
 )
 def test_unlesbare_kontaktdatei(fall, inhalt):
@@ -350,7 +358,7 @@ def test_yaml_tag_bricht_mit_pfad_ab(fall, wert):
     lebenslauf.write_text(f"a: {wert}\n", "utf-8")
     fall.abbruch(str(lebenslauf))
     lebenslauf.write_text(heil, "utf-8")
-    fall.kontakt_schreiben(f"kontakt:\n  telefon: {wert}\n")
+    fall.kontakt_schreiben(f"telefon: {wert}\n")
     fall.abbruch(str(fall.kontaktdatei))
     assert "geheim" not in fall.lauf().alles.lower()
 
@@ -364,11 +372,11 @@ def test_offene_rechte_der_kontaktdatei(fall, rechte):
 @pytest.mark.parametrize("wert", [49000123, None, True, ["x"], {"a": "x"}])
 def test_kontaktwert_ist_kein_text(fall, wert):
     fall.kontakt_schreiben({**KONTAKT, "telefon": wert})
-    fall.abbruch("kontakt.telefon")
+    fall.abbruch("Wert von telefon")
     assert "49000123" not in fall.lauf().alles
 
 
-@pytest.mark.parametrize("name", DATEIEN)
+@pytest.mark.parametrize("name", EINGAENGE)
 @pytest.mark.parametrize("vorhanden", [True, False])
 def test_datei_als_symbolischer_link(fall, name, vorhanden):
     pfad = fall.ausgabe / name
@@ -522,3 +530,71 @@ def test_platzhalter_ohne_wert_im_yaml_set_bricht_ab(fall):
         "a: !!set {'{{kontakt.fax}}': null}\n", "utf-8"
     )
     fall.abbruch("{{kontakt.fax}}")
+
+
+@pytest.mark.parametrize(
+    ("ort", "erwartet"),
+    [
+        ({"en": "Sample Town", "default": "Musterstadt"}, "Musterstadt"),
+        ({"en": "Sample Town"}, "Sample Town"),
+    ],
+)
+def test_ort_als_sprachkarte_und_kontaktdaten_im_ziel(fall, ort, erwartet):
+    kontakt = {**KONTAKT, "ort": ort}
+    fall.kontakt_schreiben(kontakt)
+    ergebnis = fall.lauf()
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    anschreiben = (fall.ziel / "anschreiben.md").read_text("utf-8")
+    assert anschreiben.splitlines()[:4] == [
+        KONTAKT["name"], erwartet, KONTAKT["email"], KONTAKT["telefon"]
+    ]
+    assert "{{" not in anschreiben
+    assert fall.kontaktdaten() == kontakt
+    assert _rechte(fall.ziel / "kontaktdaten.yaml") == 0o600
+    _ohne_kontaktwert(ergebnis, [*KONTAKT.values(), *ort.values()])
+
+
+def test_sprachkarte_ohne_default_mit_mehreren_werten(fall):
+    fall.kontakt_schreiben({**KONTAKT, "ort": {"de": "Ort", "en": "Town"}})
+    fall.abbruch("{{kontakt.ort}}", "default")
+
+
+def test_mit_schema_und_gueltiger_kontaktdatei(fall):
+    ergebnis = fall.lauf(fall.ausgabe, "--schema", SCHEMA)
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    assert fall.kontaktdaten() == KONTAKT
+
+
+def test_mit_schema_ohne_email_schreibt_nichts(fall):
+    fall.kontakt_schreiben(
+        {k: v for k, v in KONTAKT.items() if k != "email"}
+    )
+    fall.abbruch(
+        "verletzen das Schema", "required", "email",
+        argumente=[fall.ausgabe, "--schema", SCHEMA],
+    )
+
+
+def test_mit_schema_nennt_die_meldung_keinen_wert(fall):
+    fall.kontakt_schreiben({**KONTAKT, "ort": {"de": KONTAKT["name"]}, "x": "y"})
+    fall.abbruch(
+        "verletzen das Schema", "additionalProperties",
+        argumente=[fall.ausgabe, "--schema", SCHEMA],
+    )
+
+
+def test_ohne_schema_option_reicht_pyyaml(fall):
+    ordner = fall.wurzel / "fremd"
+    ordner.mkdir()
+    kopie = shutil.copy(SKRIPT, ordner)
+    (ordner / "jsonschema.py").write_text("raise ImportError\n", "utf-8")
+    ergebnis = fall.lauf(fall.ausgabe, "--schema", SCHEMA, skript=kopie)
+    assert ergebnis.returncode == 1
+    assert "pip install jsonschema" in ergebnis.stderr
+    assert not fall.ziel.exists()
+    assert fall.lauf(skript=kopie).returncode == 0
+
+
+def test_fehlende_schemadatei(fall):
+    pfad = fall.wurzel / "fehlt.json"
+    fall.abbruch(str(pfad), argumente=[fall.ausgabe, "--schema", pfad])

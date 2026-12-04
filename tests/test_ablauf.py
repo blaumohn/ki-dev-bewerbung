@@ -20,7 +20,7 @@ BEISPIELE = WURZEL / "beispiele"
 EINGABEDATEIEN = ["stelle.md", "lebenslauf.yaml", "vorlage.md"]
 KONTAKT = yaml.safe_load(
     (BEISPIELE / "kontakt.yaml").read_text("utf-8")
-)["kontakt"]
+)
 VORLAGE = (BEISPIELE / "fall" / "vorlage.md").read_text("utf-8")
 PLATZHALTER = re.findall(r"\{\{[^{}]*\}\}", VORLAGE)
 VORLAGEN = WURZEL / "templates" / "bewerbung"
@@ -36,8 +36,9 @@ OHNE_BEFUND = _pruefung()
 LEBENSLAUF = yaml.safe_load(
     (BEISPIELE / "fall" / "lebenslauf.yaml").read_text("utf-8")
 )
-PLATZ = "lebenslauf:profil.motivation"
-STATIONEN = "lebenslauf:stationen"
+PLATZ = "lebenslauf:motivation"
+STATIONEN = "lebenslauf:berufserfahrung"
+PUNKTE = "lebenslauf:berufserfahrung.0.stellen.0.punkte"
 
 
 @dataclass
@@ -154,8 +155,9 @@ def _fall_anlegen(tmp_path, *zusatz):
 
 @pytest.fixture
 def fall(tmp_path):
-    # Mit nur lebenslauf.yaml gilt die Vorgabe der Übergabegrenze.
-    return _fall_anlegen(tmp_path)
+    # Der Aufbau der Karriere-Vorlage mit Verweisen je Ebene braucht
+    # etwas mehr als die Vorgabe der Übergabegrenze (5000).
+    return _fall_anlegen(tmp_path, "--handoff-max-chars", "8000")
 
 
 @pytest.fixture
@@ -169,7 +171,7 @@ def mehrere(tmp_path):
     return fall
 
 
-def _antwort(text="Entwurf.", wert=5, beleg="lebenslauf:profil.jahre_python",
+def _antwort(text="Entwurf.", wert=5, beleg="lebenslauf:kenntnisse.0.wert",
              anschreiben=None, auswahl=None, frei=None, basis="lebenslauf"):
     if anschreiben is None:
         anschreiben = re.sub(r"<[^<>]+>", text, VORLAGE)
@@ -280,8 +282,8 @@ def test_antwort_beendet_den_lauf(fall, ereignis):
 @pytest.mark.parametrize(
     ("schlecht", "befund"),
     [
-        (_antwort(beleg="lebenslauf:profil.jahre_java"),
-         "lebenslauf:profil.jahre_java fehlt"),
+        (_antwort(beleg="lebenslauf:kenntnisse.0.jahre_java"),
+         "lebenslauf:kenntnisse.0.jahre_java fehlt"),
         (_antwort(wert=7), "nicht 7"),
         (_ohne_telefon(), "fehlt der Platzhalter {{kontakt.telefon}}"),
         (_mit_fax(), "fremden Platzhalter {{kontakt.fax}}"),
@@ -322,7 +324,7 @@ def test_bei_korrektur_schreibt_die_ablage_nichts(fall, schlecht):
 def _liste_als_wert():
     # Der Wert gleicht dem Eintrag; nur die Listenform ist unzulässig.
     return _antwort(
-        beleg="lebenslauf:kenntnisse.datenbanken", wert=["PostgreSQL", "SQLite"]
+        beleg="lebenslauf:kenntnisse.0.tags", wert=["PostgreSQL", "SQLite"]
     )
 
 
@@ -340,7 +342,7 @@ def test_liste_als_wert_wird_nicht_abgelegt(fall):
 
 def test_listenelement_ist_als_wert_belegbar(fall):
     element = _antwort(
-        beleg="lebenslauf:kenntnisse.datenbanken.0", wert="PostgreSQL"
+        beleg="lebenslauf:kenntnisse.0.tags.0", wert="PostgreSQL"
     )
 
     status = fall.starte(_liste_als_wert(), element)
@@ -417,7 +419,7 @@ def test_uebergabe_enthaelt_nur_rollentext_und_falldaten(fall):
     assert _ohne_verweise(yaml.safe_load(daten)) == LEBENSLAUF
     verweise = re.findall(r"^ *(lebenslauf:[^:]+):", daten, re.MULTILINE)
     assert verweise == _element_verweise(LEBENSLAUF, "lebenslauf:")
-    assert "lebenslauf:stationen.1.stichpunkte.0" in verweise
+    assert "lebenslauf:berufserfahrung.1.stellen.0.punkte.0" in verweise
     assert vorlage.strip() == VORLAGE.strip()
     befunde = zweite.removeprefix(erste.rstrip()).strip()
     assert re.fullmatch(
@@ -454,7 +456,7 @@ def test_lauf_legt_gewaehlte_lebenslauf_fassung_ab(fall):
     antwort = _antwort(
         auswahl={
             STATIONEN: [f"{STATIONEN}.1", f"{STATIONEN}.0"],
-            f"{STATIONEN}.0.stichpunkte": [f"{STATIONEN}.0.stichpunkte.2"],
+            f"{PUNKTE}": [f"{PUNKTE}.2"],
         },
     )
 
@@ -466,14 +468,17 @@ def test_lauf_legt_gewaehlte_lebenslauf_fassung_ab(fall):
     assert sorted(p.name for p in fall.ausgabe.iterdir()) == [
         "anschreiben.md", "lebenslauf.yaml", "vorschlag.yaml",
     ]
-    erste, zweite = LEBENSLAUF["stationen"]
-    punkt = erste["stichpunkte"][2]
+    erste, zweite = LEBENSLAUF["berufserfahrung"]
+    (stelle,) = erste["stellen"]
+    punkt = stelle["punkte"][2]
     assert _fassung(fall) == {
         **LEBENSLAUF,
-        "profil": {**LEBENSLAUF["profil"], "motivation": "Freier Text."},
-        "stationen": [zweite, {**erste, "stichpunkte": [punkt]}],
+        "motivation": "Freier Text.",
+        "berufserfahrung": [
+            zweite, {**erste, "stellen": [{**stelle, "punkte": [punkt]}]},
+        ],
     }
-    assert _fassung(fall)["kontakt"]["name"] == "{{kontakt.name}}"
+    assert "kontakt" not in _fassung(fall)
 
 
 @pytest.mark.parametrize(
@@ -688,15 +693,15 @@ FASSUNGEN = {
 
 def _gemischt():
     return _antwort(
-        beleg="test:stationen.1.firma", wert="Prüfwerk GmbH", basis="web",
+        beleg="test:berufserfahrung.1.unternehmen", wert="Prüfwerk GmbH", basis="web",
         auswahl={
-            "web:stationen": ["web:stationen.0", "test:stationen.1"],
-            "web:stationen.0.stichpunkte": [
-                "test:stationen.0.stichpunkte.0",
-                "web:stationen.0.stichpunkte.0",
+            "web:berufserfahrung": ["web:berufserfahrung.0", "test:berufserfahrung.1"],
+            "web:berufserfahrung.0.stellen.0.punkte": [
+                "test:berufserfahrung.0.stellen.0.punkte.0",
+                "web:berufserfahrung.0.stellen.0.punkte.0",
             ],
         },
-        frei={"web:profil.motivation": "Freier Text."},
+        frei={"web:motivation": "Freier Text."},
     )
 
 
@@ -709,16 +714,18 @@ def test_lauf_mit_mehreren_fassungen_mischt_beide_dateien(mehrere):
         "awaiting_input", "freigabe",
     )
     web, test = FASSUNGEN["web"], FASSUNGEN["test"]
-    station = web["stationen"][0]
+    station = web["berufserfahrung"][0]
+    (stelle,) = station["stellen"]
+    punkte = [
+        test["berufserfahrung"][0]["stellen"][0]["punkte"][0],
+        stelle["punkte"][0],
+    ]
     assert _fassung(fall) == {
         **web,
-        "profil": {**web["profil"], "motivation": "Freier Text."},
-        "stationen": [
-            {**station, "stichpunkte": [
-                test["stationen"][0]["stichpunkte"][0],
-                station["stichpunkte"][0],
-            ]},
-            test["stationen"][1],
+        "motivation": "Freier Text.",
+        "berufserfahrung": [
+            {**station, "stellen": [{**stelle, "punkte": punkte}]},
+            test["berufserfahrung"][1],
         ],
     }
     assert list(_fassung(fall)) == list(web)
@@ -791,9 +798,9 @@ def test_falscher_ordner_haelt_vor_dem_ersten_aufruf(mehrere, aendern, name):
     ("aenderung", "verweis"),
     [
         ({"basis": "alt"}, "alt"),
-        ({"auswahl": {"web:stationen.0.stichpunkte": [
-            "test:stationen.1.stichpunkte.0"]}},
-         "test:stationen.1.stichpunkte.0"),
+        ({"auswahl": {"web:berufserfahrung.0.stellen.0.punkte": [
+            "test:berufserfahrung.1.stellen.0.punkte.0"]}},
+         "test:berufserfahrung.1.stellen.0.punkte.0"),
         ({"auswahl": {"web:kenntnisse": ["web:kenntnisse.0",
                                          "test:kenntnisse.0"]}},
          "test:kenntnisse.0"),
@@ -1057,7 +1064,7 @@ def _schema_einstellen(fall, schema):
 
 MINDESTENS_EINE_STATION = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {"stationen": {"type": "array", "minItems": 1}},
+    "properties": {"berufserfahrung": {"type": "array", "minItems": 1}},
 }
 
 
@@ -1076,7 +1083,7 @@ def test_gebaute_fassung_gegen_schema_verletzt_ist_befund(fall):
     kopf, _, befunde = rest.partition("\n\n- ")
     assert kopf == "## Befunde zum letzten Entwurf"
     assert "ausgabe/lebenslauf.yaml" in befunde
-    assert " stationen: Regel minItems: " in befunde
+    assert " berufserfahrung: Regel minItems: " in befunde
     assert "\n- " not in befunde
 
 
@@ -1089,7 +1096,7 @@ def test_gebaute_fassung_nach_schema_ohne_befund(fall):
     assert (status["status"], status["state"]) == (
         "awaiting_input", "freigabe",
     )
-    assert len(_fassung(fall)["stationen"]) == 1
+    assert len(_fassung(fall)["berufserfahrung"]) == 1
     assert len(fall.uebergaben()) == 1
 
 
@@ -1112,7 +1119,7 @@ def test_ablage_prueft_gegen_schema_der_laufdaten(fall):
     assert ergebnis["event"] == "korrektur"
     (befund,) = ergebnis["befunde"]
     assert "ausgabe/lebenslauf.yaml" in befund
-    assert " stationen: Regel minItems: " in befund
+    assert " berufserfahrung: Regel minItems: " in befund
     assert not fall.ausgabe.exists()
 
 

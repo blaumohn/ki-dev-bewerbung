@@ -1,11 +1,18 @@
 """Kontaktdaten in die fertige Ausgabe einer Bewerbung einsetzen; ohne KI.
 
-Diese Datei steht für sich: Sie braucht nur Python ab 3.11 und PyYAML.
-Führe eine eigene Kopie aus, die du vorher gelesen hast.
+Diese Datei steht für sich: Sie braucht nur Python ab 3.11 und PyYAML,
+mit --schema zusätzlich jsonschema. Führe eine eigene Kopie aus, die du
+vorher gelesen hast.
+
+Die Kontaktdatei hat den Aufbau von kontaktdaten.schema.json der
+Karriere-Vorlage: name, ort, email, telefon, freiwillig linkedin. ort
+darf Text oder eine Sprachkarte sein; eingesetzt wird default oder der
+einzige Wert.
 """
 
 import argparse
 import errno
+import json
 import os
 import re
 import stat
@@ -24,13 +31,16 @@ except ImportError:
 ANSCHREIBEN_DATEI = "anschreiben.md"
 LEBENSLAUF_DATEI = "lebenslauf.yaml"
 KONTAKT_DATEI = "kontakt.yaml"
+KONTAKTDATEN_DATEI = "kontaktdaten.yaml"
+SPRACHKARTE = "ort"
 EIGENER_ORDNER = "ki-dev-bewerbung"
 
 DEMO_KONTAKT = {
     "name": "Demo Beispielname",
-    "anschrift": "Demostraße 0, 00000 Demostadt",
-    "telefon": "+49 000 0000000",
+    "ort": "Demostadt",
     "email": "demo@example.org",
+    "telefon": "+49 000 0000000",
+    "linkedin": "https://www.linkedin.com/in/demo-beispiel",
 }
 
 _PLATZHALTER = re.compile(r"\{\{[^{}]*\}\}")
@@ -66,6 +76,12 @@ def _argumente():
         help="hier entsteht je Bewerbung ein eigener Unterordner",
     )
     parser.add_argument(
+        "--schema",
+        metavar="PFAD",
+        help="Kontaktdatei gegen dieses JSON-Schema prüfen "
+        "(braucht jsonschema)",
+    )
+    parser.add_argument(
         "--ueberschreiben",
         action="store_true",
         help="bestehende Dateien im Ziel ersetzen",
@@ -78,8 +94,12 @@ def _ausfuehren(argumente):
     ausgabe, bewerbung = _ausgabeordner(argumente.ausgabeordner)
     ziel = _zielordner(argumente.ziel, bewerbung)
     eingang = _eingang_lesen(ausgabe)
-    werte = _platzhalterwerte(_kontakt_lesen())
+    kontakt = _kontakt_lesen()
+    if argumente.schema is not None:
+        _schema_pruefen(argumente.schema, kontakt)
+    werte = _platzhalterwerte(kontakt)
     fertig = _ersetzen(ausgabe, eingang, werte)
+    fertig[KONTAKTDATEN_DATEI] = _kontaktdaten(kontakt)
     _bestand_pruefen(ziel, fertig, argumente.ueberschreiben)
     try:
         _schreiben(ziel, fertig)
@@ -174,18 +194,89 @@ def _kontakt_lesen():
             file=sys.stderr,
         )
         return DEMO_KONTAKT
-    kontakt = _yaml_zuordnung(pfad, text).get("kontakt")
-    if not isinstance(kontakt, dict):
-        raise Abbruch(f"{pfad}: Das Feld kontakt ist keine Zuordnung.")
+    kontakt = _yaml_zuordnung(pfad, text)
     for feld, wert in kontakt.items():
         if not isinstance(feld, str):
-            raise Abbruch(f"{pfad}: Ein Feldname in kontakt ist kein Text.")
+            raise Abbruch(f"{pfad}: Ein Feldname ist kein Text.")
+        if feld == SPRACHKARTE and isinstance(wert, dict):
+            if not wert or not all(
+                isinstance(k, str) and isinstance(v, str)
+                for k, v in wert.items()
+            ):
+                raise Abbruch(
+                    f"{pfad}: Die Sprachkarte von {feld} braucht Text als "
+                    "Sprache und als Wert."
+                )
+            continue
         if not isinstance(wert, str):
             raise Abbruch(
-                f"{pfad}: Der Wert von kontakt.{feld} ist kein Text. "
+                f"{pfad}: Der Wert von {feld} ist kein Text. "
                 "Setze ihn in Anführungszeichen."
             )
     return kontakt
+
+
+def _schema_pruefen(angabe, kontakt):
+    """Kontaktwerte gegen das Schema; die Meldung nennt keinen Wert."""
+    try:
+        import jsonschema
+        import referencing
+    except ImportError:
+        raise Abbruch(
+            "--schema braucht jsonschema. Installiere es mit "
+            "„python3 -m pip install jsonschema“ oder als Paket "
+            "python3-jsonschema."
+        ) from None
+    if not angabe:
+        raise Abbruch("--schema ist leer.")
+    schema = _aufgeloest(Path(angabe))
+    inhalt = _json_lesen(schema)
+    ordner = schema.parent
+
+    def holen(uri):
+        # Nur Dateien im Ordner des Schemas oder darunter, nicht ins Netz.
+        pfad = _aufgeloest(ordner / uri.removeprefix("file://"))
+        if ordner not in pfad.parents:
+            raise Abbruch(f"{schema}: $ref {uri} liegt nicht im Ordner.")
+        return referencing.Resource.from_contents(_json_lesen(pfad))
+
+    registry = referencing.Registry(retrieve=holen)
+    try:
+        klasse = jsonschema.validators.validator_for(inhalt)
+        klasse.check_schema(inhalt)
+        fehler = sorted(
+            klasse(inhalt, registry=registry).iter_errors(kontakt),
+            key=lambda f: list(f.absolute_path),
+        )
+    except Abbruch:
+        raise
+    except Exception:  # noqa: BLE001
+        raise Abbruch(f"{schema} ist kein gültiges Schema.") from None
+    if fehler:
+        raise Abbruch(
+            "Die Kontaktdaten verletzen das Schema: "
+            + "; ".join(_schemafehler(f) for f in fehler)
+        )
+
+
+def _json_lesen(pfad):
+    text = _datei_lesen(pfad)
+    if text is None:
+        raise Abbruch(f"{pfad} fehlt.")
+    try:
+        return json.loads(text)
+    except ValueError:
+        raise Abbruch(f"{pfad} ist kein gültiges JSON.") from None
+
+
+def _schemafehler(fehler):
+    """Weg und Regel, bei required die fehlenden Felder; nie ein Wert."""
+    weg = ".".join(map(str, fehler.absolute_path)) or "(Wurzel)"
+    meldung = f"bei {weg}: Regel {fehler.validator}"
+    if fehler.validator == "required" and isinstance(fehler.instance, dict):
+        fehlend = [f for f in fehler.validator_value if f not in fehler.instance]
+        meldung += f", es fehlt {', '.join(fehlend)}"
+    return meldung
 
 
 def _datei_lesen(pfad, *, geheim=False):
@@ -236,12 +327,35 @@ def _yaml_zuordnung(pfad, text):
 
 
 def _platzhalterwerte(kontakt):
-    """Werte je Platzhalter; ein leerer Wert zählt als fehlend."""
-    return {
-        "{{kontakt." + feld + "}}": wert
-        for feld, wert in kontakt.items()
-        if wert.strip()
-    }
+    """Werte je Platzhalter; ein leerer Wert zählt als fehlend.
+
+    Von einer Sprachkarte gilt default, sonst ihr einziger Wert; mit
+    mehreren Werten ohne default hat der Platzhalter keinen Wert.
+    """
+    werte = {}
+    for feld, wert in kontakt.items():
+        if isinstance(wert, dict):
+            if "default" in wert:
+                wert = wert["default"]
+            elif len(wert) == 1:
+                (wert,) = wert.values()
+            else:
+                continue
+        if wert.strip():
+            werte["{{kontakt." + feld + "}}"] = wert
+    return werte
+
+
+def _kontaktdaten(kontakt):
+    """Die Kontaktwerte als eigene Datei für die Karriere-Vorlage."""
+    try:
+        return yaml.safe_dump(
+            kontakt, allow_unicode=True, sort_keys=False
+        ).encode("utf-8")
+    except UnicodeEncodeError:
+        raise Abbruch(
+            "Ein Kontaktwert lässt sich nicht als UTF-8 schreiben."
+        ) from None
 
 
 def _ersetzen(ausgabe, eingang, werte):
@@ -282,7 +396,8 @@ def _ersetzen(ausgabe, eingang, werte):
         # repr macht Steuerzeichen im Namen sichtbar.
         namen = ", ".join(repr(name) for name in fehlend)
         raise Abbruch(
-            f"Kein Wert für Platzhalter: {namen} (fehlt oder ist leer)"
+            f"Kein Wert für Platzhalter: {namen} (fehlt oder ist leer; "
+            "eine Sprachkarte braucht default oder genau einen Wert)"
         )
     try:
         return {name: text.encode("utf-8") for name, text in fertig.items()}

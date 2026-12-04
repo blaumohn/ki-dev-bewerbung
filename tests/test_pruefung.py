@@ -12,7 +12,7 @@ FALL = BEISPIELE / "fall"
 EINGABEDATEIEN = ["stelle.md", "lebenslauf.yaml", "vorlage.md"]
 PLATZHALTER = [
     "{{kontakt.name}}",
-    "{{kontakt.anschrift}}",
+    "{{kontakt.ort}}",
     "{{kontakt.telefon}}",
     "{{kontakt.email}}",
 ]
@@ -33,12 +33,12 @@ def _vorschlag():
         "aussagen": [
             {
                 "text": "Ich arbeite seit fünf Jahren mit Python.",
-                "beleg": "lebenslauf:profil.jahre_python",
+                "beleg": "lebenslauf:kenntnisse.0.wert",
                 "wert": 5,
             },
             {
                 "text": "Zuletzt war ich bei der Nordlicht Software AG.",
-                "beleg": "lebenslauf:stationen.0.firma",
+                "beleg": "lebenslauf:berufserfahrung.0.unternehmen",
                 "wert": "Nordlicht Software AG",
             },
         ]
@@ -64,7 +64,7 @@ def test_eingaben_lesen_liefert_die_drei_eingaben(eingaben):
     assert eingaben["stelle"] == (FALL / "stelle.md").read_text("utf-8")
     [(name, datei, daten)] = eingaben["lebenslauf"]
     assert (name, datei) == ("lebenslauf", "lebenslauf.yaml")
-    assert daten["profil"]["jahre_python"] == 5
+    assert daten["kenntnisse"][0]["wert"] == 5
     assert eingaben["vorlage"] == (FALL / "vorlage.md").read_text("utf-8")
 
 
@@ -93,8 +93,8 @@ def test_richtiger_entwurf_hat_keine_befunde(eingaben):
 
 @pytest.mark.parametrize(
     "beleg",
-    ["lebenslauf:profil.jahre_java", "lebenslauf:stationen.9.firma",
-     "lebenslauf:stationen.-1.firma", "lebenslauf:profil.jahre_python.mehr",
+    ["lebenslauf:kenntnisse.0.jahre_java", "lebenslauf:berufserfahrung.9.unternehmen",
+     "lebenslauf:berufserfahrung.-1.unternehmen", "lebenslauf:kenntnisse.0.wert.mehr",
      "lebenslauf:"],
 )
 def test_fehlender_beleg_nennt_die_aussage(eingaben, beleg):
@@ -108,7 +108,7 @@ def test_fehlender_beleg_nennt_die_aussage(eingaben, beleg):
 
 
 @pytest.mark.parametrize(
-    "beleg", ["profil.jahre_python", "web:profil.jahre_python", ""]
+    "beleg", ["kenntnisse.0.wert", "web:kenntnisse.0.wert", ""]
 )
 def test_beleg_mit_unbekannter_datei_ist_ein_befund(eingaben, beleg):
     vorschlag = _vorschlag()
@@ -177,9 +177,10 @@ def test_schreiben_ersetzt_einen_frueheren_entwurf(tmp_path):
 
 
 def test_beispielkontakt_passt_zur_vorlage_und_bleibt_draussen(eingaben):
-    daten = yaml.safe_load((BEISPIELE / "kontakt.yaml").read_text("utf-8"))
-    kontakt = daten["kontakt"]
+    kontakt = yaml.safe_load((BEISPIELE / "kontakt.yaml").read_text("utf-8"))
 
-    assert {f"{{{{kontakt.{name}}}}}" for name in kontakt} == set(PLATZHALTER)
+    # Die Vorlage nutzt nur Felder der Kontaktdatei; linkedin ist frei.
+    felder = {f"{{{{kontakt.{name}}}}}" for name in kontakt}
+    assert set(PLATZHALTER) == felder - {"{{kontakt.linkedin}}"}
     for wert in kontakt.values():
         assert all(wert not in str(inhalt) for inhalt in eingaben.values())

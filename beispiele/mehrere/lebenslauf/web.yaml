@@ -1,26 +1,32 @@
-# Erfundene Person, Fassung für Webentwicklung.
-kontakt:
-  name: "{{kontakt.name}}"
-  anschrift: "{{kontakt.anschrift}}"
-  telefon: "{{kontakt.telefon}}"
-  email: "{{kontakt.email}}"
-profil:
-  berufsbezeichnung: Softwareentwicklung
-  motivation: "<Motivation: zwei Sätze>"
-stationen:
-  - firma: Nordlicht Software AG
-    rolle: Entwicklung von Webdiensten
-    von: "2021-04"
-    bis: "2026-09"
-    stichpunkte:
-      - Webdienste in Python entwickelt
-      - Schnittstellen für Partner entworfen
-  - firma: Datenhof eG
-    rolle: Werkstudium Datenpflege
-    von: "2019-10"
-    bis: "2021-03"
-    stichpunkte:
-      - Berichte mit SQL erstellt
+# Erfundene Person, Fassung für Webentwicklung; ohne Kontaktdaten.
+titel: Softwareentwicklung
+motivation: "<Motivation: zwei Sätze>"
 kenntnisse:
-  - Python
-  - HTML und CSS
+  - gruppe_label: Werkzeuge
+    tags:
+      - Python
+      - HTML und CSS
+berufserfahrung:
+  - unternehmen: Nordlicht Software AG
+    stellen:
+      - titel: Entwicklung von Webdiensten
+        zeitraum: "04/2021 – 09/2026"
+        ort: Musterstadt
+        punkte:
+          - text: Webdienste in Python entwickelt
+          - text: Schnittstellen für Partner entworfen
+  - unternehmen: Datenhof eG
+    stellen:
+      - titel: Werkstudium Datenpflege
+        zeitraum: "10/2019 – 03/2021"
+        ort: Musterstadt
+        punkte:
+          - text: Berichte mit SQL erstellt
+sprachen:
+  - sprache: Deutsch
+    stufe: Muttersprache
+ausbildung:
+  - uni: Erfundene Hochschule Musterstadt
+    grad: Bachelor Informatik
+interessen:
+  - Radfahren

@@ -11,6 +11,7 @@ import tomllib
 
 WURZEL = Path(__file__).resolve().parent.parent
 BEISPIELORDNER = WURZEL / "beispiele" / "fall"
+BEISPIELSCHEMA = WURZEL / "beispiele" / "schemas" / "lebenslauf.schema.json"
 NUMMER = re.compile(r"[0-9]{4}")
 
 
@@ -109,7 +110,9 @@ def toml_lesen(pfad):
 def orte_lesen():
     config = config_ordner() / "config.toml"
     if not os.path.lexists(config):
-        return Orte(config, BEISPIELORDNER, config_fehlt=True)
+        return Orte(
+            config, BEISPIELORDNER, config_fehlt=True, schema=BEISPIELSCHEMA
+        )
     if config.is_symlink():
         raise StartFehler(link_meldung(config))
     _, inhalt = toml_lesen(config)

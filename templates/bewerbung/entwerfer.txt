@@ -12,7 +12,7 @@ Regeln:
     Verweis; Listen zählen ab 0, etwa lebenslauf:liste.0.feld,
   - wert: genau den Wert dieses Eintrags. Erlaubt ist nur ein einzelner
     Wert (Text, Zahl, Ja/Nein oder leer). Belege Listen und Zuordnungen
-    je Element, etwa lebenslauf:kenntnisse.datenbanken.0.
+    je Element, etwa lebenslauf:kenntnisse.0.tags.0.
 - Schreibe das Anschreiben in Markdown nach der Vorlage. Ersetze jeden
   Text in spitzen Klammern.
 - Die Lebenslauf-Daten stehen unten je Datei in einem Abschnitt. Vor
@@ -27,7 +27,7 @@ Regeln:
     Eine nicht genannte Liste bleibt, wie sie in ihrer Datei steht. Für Listen in einem Element
     gilt dasselbe, etwa mit dem Schlüssel lebenslauf:liste.0.punkte.
   - Elemente dürfen aus jeder Datei kommen, nur aus einer Liste am
-    gleichen Weg, etwa web:stationen.1 in test:stationen. In einem
+    gleichen Weg, etwa web:berufserfahrung.1 in test:berufserfahrung. In einem
     Element zählt der Weg ab dem Element, und beide Elemente haben
     dieselben Einzelwerte (Text, Zahl, Ja/Nein, leer). Jeder Wert steht
     höchstens einmal in einer Liste; zwei Elemente mit denselben

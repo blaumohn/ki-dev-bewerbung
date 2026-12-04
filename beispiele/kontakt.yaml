@@ -1,6 +1,8 @@
-# Erfundene Kontaktwerte. Das Paket liest diese Datei nicht, nur Tests.
-kontakt:
-  name: Toni Beispiel
-  anschrift: Erfundene Gasse 7, 00000 Musterstadt
-  telefon: "+49 000 1234567"
-  email: toni.beispiel@example.org
+# Erfundene Kontaktwerte im Aufbau von
+# beispiele/schemas/kontaktdaten.schema.json. Das Paket liest diese
+# Datei nicht, nur Tests.
+name: Toni Beispiel
+ort: Erfundenheim
+email: toni.beispiel@example.org
+telefon: "+49 000 1234567"
+linkedin: https://www.linkedin.com/in/toni-beispiel-erfunden

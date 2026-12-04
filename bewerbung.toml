@@ -25,13 +25,16 @@ purpose = "review"
 do = "lesen"
 input = []
 output.stelle = ["stelle"]
-output.lebenslauf = ["lebenslauf"]
+output.lebenslauf_daten = ["lebenslauf_daten"]
 output.vorlage = ["vorlage"]
 success = "eingelesen"
 
 [op.ablage]
 do = "ablegen"
-input = ["vorschlag", "anschreiben", "lebenslauf", "vorlage"]
+input = [
+  "vorschlag", "anschreiben", "lebenslauf",
+  "lebenslauf_daten", "vorlage",
+]
 output.befunde = ["befunde"]
 events = ["done", "korrektur"]
 
@@ -62,12 +65,12 @@ context = [
 ]
 [state.operation.input]
 stelle = "einlesen"
-lebenslauf = "einlesen"
+lebenslauf_daten = "einlesen"
 vorlage = "einlesen"
 befunde = { from = "ablage", optional = true }
 
 [state.answer_schema]
-required = ["vorschlag", "anschreiben"]
+required = ["vorschlag", "anschreiben", "lebenslauf"]
 
 [state.answer_schema.properties.anschreiben]
 type = "string"
@@ -93,6 +96,20 @@ beleg = { type = "string", minLength = 1 }
 # Ein einzelner Eintrag der Lebenslauf-Daten, keine Liste oder Zuordnung.
 wert = { type = ["string", "number", "boolean", "null"] }
 
+[state.answer_schema.properties.lebenslauf]
+type = "object"
+required = ["auswahl", "frei"]
+additionalProperties = false
+
+# Schlüssel sind Verweise; ob sie stimmen, prüft die Ablage.
+[state.answer_schema.properties.lebenslauf.properties.auswahl]
+type = "object"
+additionalProperties = { type = "array", items = { type = "string" } }
+
+[state.answer_schema.properties.lebenslauf.properties.frei]
+type = "object"
+additionalProperties = { type = "string" }
+
 [[state]]
 id = "ablage"
 kind = "work"
@@ -114,10 +131,11 @@ context = [
 ]
 [state.operation.input]
 stelle = "einlesen"
-lebenslauf = "einlesen"
+lebenslauf_daten = "einlesen"
 vorlage = "einlesen"
 vorschlag = "entwurf"
 anschreiben = "entwurf"
+lebenslauf = "entwurf"
 
 [state.answer_schema]
 required = ["befunde"]

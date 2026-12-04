@@ -1,9 +1,10 @@
 # ki-dev-bewerbung
 
 Ablauf-Paket für [ki-dev](https://github.com/blaumohn/ki-dev): Aus einer Stelle, den eigenen
-Lebenslauf-Daten und einer Anschreiben-Vorlage entsteht ein Vorschlag.
-Ein zweiter Agent prüft ihn nur lesend gegen die Daten, dann gibt der
-Mensch frei.
+Lebenslauf-Daten und einer Anschreiben-Vorlage entstehen ein Vorschlag,
+ein Anschreiben und eine angepasste Lebenslauf-Fassung.
+Ein zweiter Agent prüft den Entwurf nur lesend gegen die Daten, dann
+gibt der Mensch frei.
 
 **Stand: Entwurf.** Der Ablauf schreibt einen Entwurf, prüft Belege und
 Platzhalter und legt ihn ab. Ein zweiter Agent prüft ihn gegen die
@@ -64,8 +65,9 @@ model = "MODELL"
 effort = "medium"
 ```
 
-Am Halt liegen `ausgabe/vorschlag.yaml` und `ausgabe/anschreiben.md`
-im Fallordner. Lies beide und antworte dann:
+Am Halt liegen `ausgabe/vorschlag.yaml`, `ausgabe/anschreiben.md` und
+`ausgabe/lebenslauf.yaml` im Fallordner. Lies alle drei und antworte
+dann:
 
 ```sh
 ki-dev -f bewerbung resume LAUF --answer '{"event": "freigeben"}'
@@ -73,6 +75,32 @@ ki-dev -f bewerbung resume LAUF --answer '{"event": "freigeben"}'
 
 `LAUF` steht in der Ausgabe von `start`. Statt `freigeben` geht auch
 `ablehnen`. Beides beendet den Lauf, die Dateien bleiben liegen.
+
+## Lebenslauf-Fassung
+
+Den Aufbau von `lebenslauf.yaml` bestimmst du. Die KI wählt und ordnet
+nur die Elemente der Listen, etwa Stationen oder Stichpunkte. Sie nennt
+dafür Verweise wie `lebenslauf:stationen.1` (gezählt ab 0). Das Programm
+kopiert die Werte in `ausgabe/lebenslauf.yaml`; eine Liste, die die KI
+nicht nennt, bleibt ganz. Platzhalter wie `{{kontakt.name}}` bleiben
+stehen. Ein Datum ohne Anführungszeichen wird zu Text.
+
+Jeder Verweis muss genau eine Stelle meinen. Sonst hält der Lauf beim
+Einlesen und nennt den Verweis. Das passiert nur, wenn ein Schlüssel
+selbst einen Punkt enthält: In `{a: {b: [x]}, a.b: [y]}` meint
+`lebenslauf:a.b` zwei Listen. Benenne dann den Schlüssel mit Punkt um.
+
+Ein **freier Platz** ist ein Wert, der ganz in spitzen Klammern steht.
+Nur dort schreibt die KI eigenen Text:
+
+```yaml
+profil:
+  motivation: "<Motivation: zwei Sätze>"
+```
+
+Jeder freie Platz der Fassung muss gefüllt werden. Der Text darf keine
+doppelten geschweiften Klammern enthalten. Der Prüfer liest ihn gegen
+Lebenslauf-Daten und Stelle.
 
 ## Abgrenzung
 

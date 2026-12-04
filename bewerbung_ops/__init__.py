@@ -7,6 +7,12 @@ import yaml
 from ki_dev.ops.context.blocks import FIELDS
 from ki_dev.runner.turns import Plug
 
+from .auswahl import (
+    auswahl_befunde,
+    bauen,
+    eindeutig_pruefen,
+    mit_verweisen,
+)
 from .pruefung import (
     LEBENSLAUF_DATEI,
     befunde,
@@ -18,22 +24,35 @@ from .pruefung import (
 def lesen(context):
     """Die drei Eingaben aus dem Arbeitsordner in die Laufdaten lesen."""
     eingaben = eingaben_lesen(context.workdir)
-    eingaben["lebenslauf"] = _als_json(eingaben["lebenslauf"])
-    return eingaben
+    # Der Name lebenslauf gehört der Antwort des Entwerfers; seine
+    # Auswahl würde die Daten sonst in den Laufdaten ersetzen.
+    daten = _als_json(eingaben.pop("lebenslauf"))
+    eindeutig_pruefen(daten)
+    return {**eingaben, "lebenslauf_daten": daten}
 
 
 def ablegen(context):
     """Entwurf prüfen; nur ohne Befund unter ``ausgabe/`` schreiben."""
     daten = context.inputs
-    gefunden = befunde(
-        daten["vorschlag"],
-        daten["anschreiben"],
-        daten["lebenslauf"],
-        daten["vorlage"],
-    )
+    quelle = daten["lebenslauf_daten"]
+    auswahl, frei = (daten["lebenslauf"][t] for t in ("auswahl", "frei"))
+    gefunden = [
+        *befunde(
+            daten["vorschlag"],
+            daten["anschreiben"],
+            quelle,
+            daten["vorlage"],
+        ),
+        *auswahl_befunde(quelle, auswahl, frei),
+    ]
     if gefunden:
         return {"event": "korrektur", "befunde": gefunden}
-    schreiben(context.workdir, daten["vorschlag"], daten["anschreiben"])
+    schreiben(
+        context.workdir,
+        daten["vorschlag"],
+        daten["anschreiben"],
+        bauen(quelle, auswahl, frei),
+    )
     return {"event": "done", "befunde": []}
 
 
@@ -70,7 +89,7 @@ def _stelle(turn):
 
 
 def _lebenslauf(turn):
-    daten = _als_yaml(turn.data["lebenslauf"])
+    daten = _als_yaml(mit_verweisen(turn.data["lebenslauf_daten"]))
     return ["", "## Lebenslauf-Daten", "", daten]
 
 
@@ -81,6 +100,8 @@ def _vorlage(turn):
 def _entwurf(turn):
     return [
         "", "## Entwurf: vorschlag", "", _als_yaml(turn.data["vorschlag"]),
+        "", "## Entwurf: freie Texte", "",
+        _als_yaml(turn.data["lebenslauf"]["frei"]),
         "", "## Entwurf: anschreiben", "", turn.data["anschreiben"],
     ]
 

@@ -138,7 +138,7 @@ def test_schreiben_legt_den_entwurf_ab(tmp_path, eingaben):
     vorlage = eingaben["vorlage"]
     entwurf = re.sub(r"<[^<>]+>", "Ausgefüllt.", vorlage)
 
-    schreiben(tmp_path, _vorschlag(), entwurf)
+    schreiben(tmp_path, _vorschlag(), entwurf, {})
 
     ausgabe = tmp_path / "ausgabe"
     vorschlag = (ausgabe / "vorschlag.yaml").read_text("utf-8")
@@ -152,11 +152,13 @@ def test_schreiben_legt_den_entwurf_ab(tmp_path, eingaben):
 
 
 def test_schreiben_ersetzt_einen_frueheren_entwurf(tmp_path):
-    schreiben(tmp_path, _vorschlag(), "alt\n")
-    schreiben(tmp_path, _vorschlag(), "neu\n")
+    schreiben(tmp_path, _vorschlag(), "alt\n", {"a": "alt"})
+    schreiben(tmp_path, _vorschlag(), "neu\n", {"a": "neu"})
 
     anschreiben = tmp_path / "ausgabe" / "anschreiben.md"
     assert anschreiben.read_text("utf-8") == "neu\n"
+    lebenslauf = tmp_path / "ausgabe" / "lebenslauf.yaml"
+    assert lebenslauf.read_text("utf-8") == "a: neu\n"
 
 
 def test_beispielkontakt_passt_zur_vorlage_und_bleibt_draussen(eingaben):

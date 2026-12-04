@@ -1,7 +1,7 @@
 """Eingaben lesen, Entwurf prüfen und ablegen; ohne KI.
 
-Ein Entwurf besteht aus dem Vorschlag und dem Anschreiben. Kontaktdaten
-stehen darin nur als Platzhalter wie ``{{kontakt.telefon}}``.
+Ein Entwurf besteht aus dem Vorschlag, dem Anschreiben und der
+Lebenslauf-Fassung. Kontaktdaten stehen darin nur als Platzhalter wie ``{{kontakt.telefon}}``.
 """
 
 import re
@@ -47,12 +47,16 @@ def befunde(vorschlag, anschreiben, lebenslauf, vorlage):
     ]
 
 
-def schreiben(ordner, vorschlag, anschreiben):
+def schreiben(ordner, vorschlag, anschreiben, lebenslauf):
     """Entwurf unter ``ordner/ausgabe`` ablegen; prüft nicht."""
     ausgabe = Path(ordner) / AUSGABE_ORDNER
     ausgabe.mkdir(parents=True, exist_ok=True)
-    daten = yaml.safe_dump(vorschlag, allow_unicode=True, sort_keys=False)
-    (ausgabe / VORSCHLAG_DATEI).write_text(daten, encoding="utf-8")
+    for name, inhalt in (
+        (VORSCHLAG_DATEI, vorschlag),
+        (LEBENSLAUF_DATEI, lebenslauf),
+    ):
+        daten = yaml.safe_dump(inhalt, allow_unicode=True, sort_keys=False)
+        (ausgabe / name).write_text(daten, encoding="utf-8")
     (ausgabe / ANSCHREIBEN_DATEI).write_text(anschreiben, encoding="utf-8")
 
 

@@ -30,6 +30,11 @@ def _pruefung(*befunde):
 
 
 OHNE_BEFUND = _pruefung()
+LEBENSLAUF = yaml.safe_load(
+    (BEISPIELE / "fall" / "lebenslauf.yaml").read_text("utf-8")
+)
+PLATZ = "lebenslauf:profil.motivation"
+STATIONEN = "lebenslauf:stationen"
 
 
 @dataclass
@@ -145,7 +150,7 @@ def fall(tmp_path):
 
 
 def _antwort(text="Entwurf.", wert=5, beleg="profil.jahre_python",
-             anschreiben=None):
+             anschreiben=None, auswahl=None, frei=None):
     if anschreiben is None:
         anschreiben = re.sub(r"<[^<>]+>", text, VORLAGE)
     aussage = {"text": text, "beleg": beleg, "wert": wert}
@@ -153,6 +158,10 @@ def _antwort(text="Entwurf.", wert=5, beleg="profil.jahre_python",
         "event": "done",
         "vorschlag": {"aussagen": [aussage]},
         "anschreiben": anschreiben,
+        "lebenslauf": {
+            "auswahl": auswahl or {},
+            "frei": {PLATZ: "Freier Text."} if frei is None else frei,
+        },
     }
 
 
@@ -170,6 +179,36 @@ def _abgelegt(fall):
     vorschlag = (fall.ausgabe / "vorschlag.yaml").read_text("utf-8")
     anschreiben = (fall.ausgabe / "anschreiben.md").read_text("utf-8")
     return yaml.safe_load(vorschlag), anschreiben
+
+
+def _fassung(fall):
+    datei = fall.ausgabe / "lebenslauf.yaml"
+    return yaml.safe_load(datei.read_text("utf-8"))
+
+
+def _ohne_verweise(wert):
+    """Anzeige mit Verweisen zurück in Listen; Verweise je Liste."""
+    if not isinstance(wert, dict):
+        return wert
+    werte = [_ohne_verweise(v) for v in wert.values()]
+    if any(str(k).startswith("lebenslauf:") for k in wert):
+        return werte
+    return dict(zip(wert, werte, strict=True))
+
+
+def _element_verweise(wert, weg):
+    if isinstance(wert, dict):
+        teile, ist_liste = wert.items(), False
+    elif isinstance(wert, list):
+        teile, ist_liste = enumerate(wert), True
+    else:
+        return []
+    ergebnis = []
+    for teil, inhalt in teile:
+        verweis = f"{weg}{teil}"
+        ergebnis += [verweis] if ist_liste else []
+        ergebnis += _element_verweise(inhalt, f"{verweis}.")
+    return ergebnis
 
 
 def _ereignisse(fall):
@@ -315,13 +354,29 @@ def test_nicht_darstellbarer_wert_haelt_mit_dateinamen(fall):
     assert "lebenslauf.yaml" in json.dumps(status)
 
 
+def test_mehrdeutiger_verweis_haelt_beim_einlesen(fall):
+    daten = fall.ordner / "lebenslauf.yaml"
+    # Das Beispiel aus dem README.
+    daten.write_text("{a: {b: [x]}, a.b: [y]}", "utf-8")
+
+    status = fall.starte(_antwort())
+
+    assert (status["status"], status["state"]) == ("stopped", "einlesen")
+    assert "lebenslauf.yaml" in json.dumps(status)
+    assert "lebenslauf:a.b " in json.dumps(status)
+    assert fall.uebergaben() == []
+
+
 def test_datum_im_lebenslauf_ist_als_text_belegbar(fall):
     daten = fall.ordner / "lebenslauf.yaml"
     daten.write_text("abschluss: 2020-03-01\n", "utf-8")
 
-    status = fall.starte(_antwort(beleg="abschluss", wert="2020-03-01"))
+    status = fall.starte(
+        _antwort(beleg="abschluss", wert="2020-03-01", frei={})
+    )
 
     assert status["state"] == "freigabe"
+    assert _fassung(fall) == {"abschluss": "2020-03-01"}
 
 
 def test_uebergabe_enthaelt_nur_rollentext_und_falldaten(fall):
@@ -330,14 +385,15 @@ def test_uebergabe_enthaelt_nur_rollentext_und_falldaten(fall):
     erste, zweite = fall.uebergaben()
 
     stelle = (BEISPIELE / "fall" / "stelle.md").read_text("utf-8")
-    lebenslauf = yaml.safe_load(
-        (BEISPIELE / "fall" / "lebenslauf.yaml").read_text("utf-8")
-    )
     rest = erste.removeprefix(ROLLENTEXT.rstrip())
     vor_daten, _, daten_und_vorlage = rest.partition("## Lebenslauf-Daten")
     daten, _, vorlage = daten_und_vorlage.partition("## Vorlage")
     assert vor_daten.strip() == f"## Stelle\n\n{stelle.strip()}"
-    assert yaml.safe_load(daten) == lebenslauf
+    # Zurückgewandelt die Quelle: kein Wert fehlt oder steht doppelt.
+    assert _ohne_verweise(yaml.safe_load(daten)) == LEBENSLAUF
+    verweise = re.findall(r"^ *(lebenslauf:[^:]+):", daten, re.MULTILINE)
+    assert verweise == _element_verweise(LEBENSLAUF, "lebenslauf:")
+    assert "lebenslauf:stationen.1.stichpunkte.0" in verweise
     assert vorlage.strip() == VORLAGE.strip()
     befunde = zweite.removeprefix(erste.rstrip()).strip()
     assert re.fullmatch(
@@ -368,6 +424,101 @@ def test_befunde_des_pruefers_gehen_zum_entwerfer(fall):
     assert befunde[0] not in zweite_pruefung
     assert _abgelegt(fall) == (gut["vorschlag"], gut["anschreiben"])
     assert _gefundene_kontaktwerte(fall.laufordner, fall.ausgabe) == []
+
+
+def test_lauf_legt_gewaehlte_lebenslauf_fassung_ab(fall):
+    antwort = _antwort(
+        auswahl={
+            STATIONEN: [f"{STATIONEN}.1", f"{STATIONEN}.0"],
+            f"{STATIONEN}.0.stichpunkte": [f"{STATIONEN}.0.stichpunkte.2"],
+        },
+    )
+
+    status = fall.starte(antwort)
+
+    assert (status["status"], status["state"]) == (
+        "awaiting_input", "freigabe",
+    )
+    assert sorted(p.name for p in fall.ausgabe.iterdir()) == [
+        "anschreiben.md", "lebenslauf.yaml", "vorschlag.yaml",
+    ]
+    erste, zweite = LEBENSLAUF["stationen"]
+    punkt = erste["stichpunkte"][2]
+    assert _fassung(fall) == {
+        **LEBENSLAUF,
+        "profil": {**LEBENSLAUF["profil"], "motivation": "Freier Text."},
+        "stationen": [zweite, {**erste, "stichpunkte": [punkt]}],
+    }
+    assert _fassung(fall)["kontakt"]["name"] == "{{kontakt.name}}"
+
+
+@pytest.mark.parametrize(
+    ("schlecht", "verweis"),
+    [
+        (_antwort(auswahl={"lebenslauf:hobbys": []}), "lebenslauf:hobbys"),
+        (_antwort(auswahl={STATIONEN: [f"{STATIONEN}.7"]}),
+         f"{STATIONEN}.7"),
+        (_antwort(auswahl={STATIONEN: [f"{STATIONEN}.0"] * 2}),
+         f"{STATIONEN}.0"),
+        (_antwort(frei={}), PLATZ),
+        (_antwort(frei={PLATZ: "x", "lebenslauf:hobby": "x"}),
+         "lebenslauf:hobby"),
+        (_antwort(frei={PLATZ: ""}), PLATZ),
+        (_antwort(frei={PLATZ: "{{kontakt.name}}"}), PLATZ),
+    ],
+    ids=["liste", "fremd", "doppelt", "fehlt", "zuviel", "leer",
+         "klammern"],
+)
+def test_befund_zur_auswahl_schreibt_nichts_und_geht_zum_entwerfer(
+    fall, schlecht, verweis
+):
+    # Ohne dritte Antwort hält der mock-Executor im Zustand entwurf.
+    status = fall.starte(schlecht, schlecht)
+
+    assert status["state"] == "entwurf"
+    assert not fall.ausgabe.exists()
+    assert fall.uebergaben(PRUEFER_TEXT) == []
+    # Auch nach einer Korrektur zeigt die Übergabe die Daten der Quelle.
+    erste, zweite, *_ = fall.uebergaben()
+    rest = zweite.removeprefix(erste.rstrip()).strip()
+    kopf, _, befunde = rest.partition("\n\n- ")
+    assert kopf == "## Befunde zum letzten Entwurf"
+    assert f" {verweis} " in befunde
+    assert "\n- " not in befunde
+
+
+@pytest.mark.parametrize(
+    "lebenslauf",
+    [
+        None, {}, {"auswahl": {}}, {"frei": {}},
+        {"auswahl": {STATIONEN: f"{STATIONEN}.0"}, "frei": {}},
+        {"auswahl": {STATIONEN: [0]}, "frei": {}},
+        {"auswahl": {}, "frei": {PLATZ: 1}},
+    ],
+)
+def test_lebenslauf_der_antwort_hat_feste_form(fall, lebenslauf):
+    antwort = {**_antwort(), "lebenslauf": lebenslauf}
+    if lebenslauf is None:
+        del antwort["lebenslauf"]
+
+    status = fall.starte(antwort)
+
+    assert status["state"] == "entwurf"
+    assert not fall.ausgabe.exists()
+    abgelehnt = [
+        zeile for zeile in _ereignisse(fall)
+        if zeile["event"] == "protocol_error"
+    ]
+    assert "lebenslauf" in abgelehnt[0]["reason"]
+
+
+def test_texte_nennen_die_dritte_datei():
+    readme = (WURZEL / "README.md").read_text("utf-8")
+    freigabe = (VORLAGEN / "freigabe.txt").read_text("utf-8")
+
+    assert "ausgabe/lebenslauf.yaml" in readme
+    assert "**freier Platz**" in readme
+    assert "ausgabe/lebenslauf.yaml" in freigabe
 
 
 def test_freigabe_erst_nach_pruefung_ohne_befund(fall):
@@ -462,7 +613,9 @@ def test_pruefer_uebergabe_enthaelt_nur_rollentext_und_entwurf(fall):
     kopf, _, inhalt = entwurf.partition("## Entwurf: vorschlag")
     vorschlag, _, anschreiben = inhalt.partition("## Entwurf: anschreiben")
     assert kopf == ""
+    vorschlag, _, frei = vorschlag.partition("## Entwurf: freie Texte")
     assert yaml.safe_load(vorschlag) == antwort["vorschlag"]
+    assert yaml.safe_load(frei) == antwort["lebenslauf"]["frei"]
     assert anschreiben.strip() == antwort["anschreiben"].strip()
 
 
@@ -473,8 +626,12 @@ def test_rollentext_des_pruefers_verlangt_befunde_und_nur_done(fall):
     auftrag = " ".join(uebergabe.partition("## Stelle")[0].split())
     for satz in (
         (
-            "besteht aus vorschlag und anschreiben. Prüfe beide nur gegen "
-            "die Lebenslauf-Daten"
+            "besteht aus vorschlag, anschreiben und freien Texten. Prüfe "
+            "vorschlag und anschreiben nur gegen die Lebenslauf-Daten, "
+            "freie Texte gegen Lebenslauf-Daten und Stelle."
+        ),
+        (
+            "Angaben zur Stelle brauchen keinen Beleg im Lebenslauf."
         ),
         (
             "vorschlag: Prüfe bei jeder Aussage, ob text zu beleg und wert "

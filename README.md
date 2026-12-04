@@ -288,6 +288,32 @@ entfällt, und die Freigabe sagt „kein Anschreiben“. Daten schreibt die
 KI im Anschreiben als Monat und Jahr, etwa „April 2021“. Der Prüfer
 liest das fertige Anschreiben.
 
+## Lebenslauf als Markdown
+
+Zum Lesen in einer Markdown-Vorschau schreibt ein schlanker Befehl
+eine Lebenslauf-YAML als Markdown nach stdout, ohne KI und ohne
+Karriere-Vorlage. Er braucht nur Python ab 3.11 mit PyYAML; im Ordner
+dieses Repos:
+
+```sh
+python -m bewerbung markdown DATEI --sprache de
+```
+
+`DATEI` ist eine Lebenslauf-YAML, etwa `ausgabe/lebenslauf.yaml` im
+Arbeitsordner einer Bewerbung. Der Befehl kennt kein Schema: Schlüssel
+der obersten Ebene werden Überschriften, tiefere Zuordnungen
+Unterüberschriften oder Zeilen „Schlüssel: Wert“, Listen Punkte;
+Ja/Nein-Felder fallen weg. Eine Zuordnung nur aus `default` und
+Sprachkürzeln wie `de`, `en` oder `de-at` gilt als mehrsprachiger Wert:
+Es gilt der Wert der Sprache aus `--sprache`, sonst `default`, sonst
+der einzige Wert. Ohne `--sprache` gilt `default`. Eine fehlende oder
+ungültige Datei meldet der Befehl mit Exitcode 1.
+
+Die Freigabe-Meldung nennt den Befehl für die Bewerbung mit vollem
+Pfad: `(cd REPO && python -m bewerbung markdown …/ausgabe/lebenslauf.yaml)`.
+Er wechselt in den Ordner dieses Repos und läuft so von überall, ohne
+Installation.
+
 ## Kontaktdaten einsetzen
 
 Deine Kontaktdaten gehören einem eigenen Benutzer, dem
@@ -375,5 +401,5 @@ XDG_CONFIG_HOME=$(mktemp -d) python3 kontakt/einsetzen.py \
 
 - Inhalte der eigenen Bewerbung liegen in einem eigenen Repo
   (Karriere-Seite, echte Bewerbungen), nicht hier.
-- Den Renderer für den Lebenslauf liefert ein Vorlage-Repo; dieses
-  Paket bringt ihn nicht mit.
+- Den Renderer für die Karriere-Seite liefert ein Vorlage-Repo; dieses
+  Paket bringt nur den schlanken Markdown-Befehl mit.

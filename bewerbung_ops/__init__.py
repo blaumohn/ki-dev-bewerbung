@@ -1,7 +1,9 @@
 """Ablauffunktionen und Kontextblöcke des Pakets bewerbung."""
 
 import json
+import shlex
 from datetime import date
+from pathlib import Path
 
 import yaml
 
@@ -242,6 +244,32 @@ def _freigabe_anschreiben(turn):
     return [f"Das Anschreiben ist aus dem Bogen {name} gebaut."]
 
 
+PAKETWURZEL = Path(__file__).resolve().parent.parent
+
+
+def _freigabe_markdown(_turn):
+    """Befehl, der den Lebenslauf dieser Bewerbung als Markdown zeigt.
+
+    ki-dev rendert die Übergabe im Arbeitsordner aus dem Profil (wie es
+    auch die Ablauffunktionen dort aufruft); der Befehl wechselt in die
+    Paketwurzel und läuft so ohne Installation.
+    """
+    lebenslauf = Path.cwd() / "ausgabe" / "lebenslauf.yaml"
+    befehl = (
+        f"(cd {shlex.quote(str(PAKETWURZEL))} && python -m bewerbung "
+        f"markdown {shlex.quote(str(lebenslauf))})"
+    )
+    return [
+        "",
+        (
+            "Den Lebenslauf als Markdown zeigt (Sprache mit --sprache, "
+            "etwa --sprache en; ohne gilt default):"
+        ),
+        "",
+        befehl,
+    ]
+
+
 BLOCKS = {
     "stelle": _stelle,
     "lebenslauf": _lebenslauf,
@@ -251,6 +279,7 @@ BLOCKS = {
     "letzter_entwurf": _letzter_entwurf,
     "hinweis": _hinweis,
     "freigabe_anschreiben": _freigabe_anschreiben,
+    "freigabe_markdown": _freigabe_markdown,
 }
 
 

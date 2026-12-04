@@ -1,4 +1,4 @@
-"""Befehle: ``python -m bewerbung start`` und ``pfad``."""
+"""Befehle: ``python -m bewerbung start``, ``pfad`` und ``markdown``."""
 
 import argparse
 import sys
@@ -8,6 +8,8 @@ from .daten import StartFehler, orte_lesen
 
 def main(argumente=None):
     optionen = _parser().parse_args(argumente)
+    if optionen.befehl == "markdown":
+        return _markdown(optionen.datei, optionen.sprache)
     try:
         orte = orte_lesen()
         print(*orte.zeilen(), sep="\n", flush=True)
@@ -39,6 +41,17 @@ def _parser():
         help="Grenze der Übergabe in Zeichen (Vorgabe %(default)s)",
     )
     befehle.add_parser("pfad", help="Pfade und Bewerbungen zeigen")
+    markdown = befehle.add_parser(
+        "markdown", help="Lebenslauf-YAML als Markdown nach stdout"
+    )
+    markdown.add_argument(
+        "datei", metavar="DATEI",
+        help="Lebenslauf-YAML, etwa ausgabe/lebenslauf.yaml",
+    )
+    markdown.add_argument(
+        "--sprache",
+        help="Sprachkürzel wie de oder en; ohne gilt default",
+    )
     return parser
 
 
@@ -47,6 +60,21 @@ def _positiv(text):
     if zahl < 1:
         raise ValueError(text)
     return zahl
+
+
+def _markdown(datei, sprache):
+    """Nur Python und PyYAML: weder Config noch ki-dev."""
+    import yaml
+
+    from .markdown import datei_lesen, markdown
+
+    try:
+        text = markdown(datei_lesen(datei), sprache)
+    except (OSError, ValueError, TypeError, yaml.YAMLError) as fehler:
+        print(f"Fehler: {datei}: {fehler}", file=sys.stderr)
+        return 1
+    sys.stdout.write(text)
+    return 0
 
 
 def _pfad(orte):

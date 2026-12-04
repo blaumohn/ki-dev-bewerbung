@@ -18,7 +18,7 @@ operations = [
 ]
 context = [
   "stelle", "lebenslauf", "vorlage", "entwurf", "befunde",
-  "letzter_entwurf", "hinweis", "freigabe_anschreiben",
+  "letzter_entwurf", "hinweis", "freigabe_anschreiben", "freigabe_markdown",
 ]
 
 [roles.entwerfer]
@@ -201,7 +201,9 @@ actor = "Mensch"
 [[state.operation]]
 do = "ask"
 template = "freigabe"
-context = [{ use = "freigabe_anschreiben" }]
+context = [
+  { use = "freigabe_anschreiben" }, { use = "freigabe_markdown" },
+]
 [state.operation.input]
 anschreiben = "entwurf"
 

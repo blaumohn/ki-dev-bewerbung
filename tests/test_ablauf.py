@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -60,23 +61,24 @@ class Fall:
     def laufordner(self):
         return self.laeufe / "lauf"
 
-    def rufe(self, *argumente):
-        """``ki-dev -f bewerbung.toml``; liefert Status und Verbrauch."""
+    def rufe(self, *argumente, ordner=None):
+        """``ki-dev -f bewerbung.toml``, sonst im Fallordner; liefert
+        Status und Verbrauch."""
         ergebnis = _befehl(
             ["ki-dev", "-f", str(ABLAUF), *argumente,
              "--runs-dir", str(self.laeufe)],
-            self.env, self.ordner,
+            self.env, ordner or self.ordner,
         )
         return json.loads(ergebnis.stdout)
 
-    def starte(self, *antworten, pruefer=(OHNE_BEFUND,)):
+    def starte(self, *antworten, pruefer=(OHNE_BEFUND,), ordner=None):
         """Lauf mit den Antworten des Entwerfers und des Prüfers."""
         profil = self.laeufe.parent / "profil.toml"
         rollen = {"entwerfer": antworten, "pruefer": pruefer}
         profil.write_text(_profil(self.ordner, rollen), "utf-8")
         return self.rufe(
             "start", self.bead, "--profile", str(profil),
-            "--run-id", "lauf",
+            "--run-id", "lauf", ordner=ordner,
         )
 
     def antworte(self, ereignis):
@@ -1268,6 +1270,51 @@ def test_freigabe_nennt_den_gewaehlten_bogen(fall):
     rest = meldung.removeprefix(FREIGABE_TEXT.rstrip())
     assert "aus dem Bogen anschreiben" in rest
     assert "kein Anschreiben" not in rest
+
+
+def test_freigabe_nennt_den_markdown_befehl_dieser_bewerbung(gross):
+    fall = gross
+    # ki-dev läuft aus einem fremden Ordner, wie start.py und der Mensch
+    # beim Fortsetzen; der Pfad ist trotzdem der des Fallordners.
+    woanders = fall.ordner.parent / "woanders"
+    woanders.mkdir()
+    fall.starte(
+        _antwort(), _antwort(text="Kürzer."),
+        pruefer=(OHNE_BEFUND,) * 2, ordner=woanders,
+    )
+    status = fall.rufe(
+        "resume", "lauf", "--answer",
+        json.dumps({"event": "aendern", "hinweis": "Kürzer."}),
+        ordner=woanders,
+    )
+    assert status["state"] == "freigabe"
+
+    meldungen = fall.uebergaben(FREIGABE_TEXT)
+    assert len(meldungen) == 2
+    lebenslauf = fall.ausgabe.resolve() / "lebenslauf.yaml"
+    for meldung in meldungen:
+        (befehl,) = [
+            zeile for zeile in meldung.splitlines()
+            if "python -m bewerbung markdown" in zeile
+        ]
+        assert Path(shlex.split(befehl)[-1].removesuffix(")")).resolve() == (
+            lebenslauf
+        )
+        assert "--sprache" in meldung
+    # Der Befehl läuft so, wie er dasteht, aus einem fremden Ordner.
+    ergebnis = subprocess.run(
+        ["sh", "-c", befehl], cwd=woanders, env=fall.env,
+        capture_output=True, text=True, check=False, timeout=60,
+    )
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    for schluessel in yaml.safe_load(lebenslauf.read_text("utf-8")):
+        assert f"# {schluessel}" in ergebnis.stdout.splitlines()
+
+
+def test_readme_beschreibt_den_markdown_befehl():
+    readme = (WURZEL / "README.md").read_text("utf-8")
+    assert "python -m bewerbung markdown" in readme
+    assert "--sprache" in readme
 
 
 def test_null_nach_hinweis_entfernt_das_alte_anschreiben(gross):

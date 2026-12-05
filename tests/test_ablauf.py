@@ -1356,3 +1356,160 @@ def test_texte_beschreiben_boegen():
         assert teil in abschnitt, teil
     assert "`anschreiben/`" in readme.split("## Anschreiben-Bögen\n")[0]
     assert "vorlage.md" not in readme
+
+
+# Vermerk am Ende des Anschreibens
+
+VERMERK = (
+    "  \nGebaut mit einem Ablauf ({{link.ablauf}}) und einem KI-Gerüst\n"
+    "({{link.geruest}}); Beispiel: https://example.org/vermerk-7q3.\n\n"
+)
+VERMERK_KENNUNG = "vermerk-7q3"
+
+
+def _vermerk_einstellen(fall, text=VERMERK):
+    """Wie der Startbefehl: der Vermerk unter eingabe/vermerk.md."""
+    (fall.ordner / "eingabe").mkdir(exist_ok=True)
+    (fall.ordner / "eingabe" / "vermerk.md").write_text(text, "utf-8")
+
+
+def test_lauf_mit_vermerk_haelt_mit_vermerk_am_ende(fall):
+    _vermerk_einstellen(fall)
+    antwort = _antwort()
+
+    status = fall.starte(antwort)
+
+    assert (status["status"], status["state"]) == (
+        "awaiting_input", "freigabe",
+    )
+    gebaut = _text(antwort)
+    assert _abgelegt(fall)[1] == (
+        f"{gebaut.rstrip(chr(10))}\n\n{VERMERK.strip()}\n"
+    )
+    assert _abgelegt(fall)[1].endswith(
+        "({{link.geruest}}); Beispiel: https://example.org/vermerk-7q3.\n"
+    )
+
+
+def test_ohne_vermerk_ist_das_anschreiben_bytegleich(fall):
+    antwort = _antwort()
+
+    fall.starte(antwort)
+
+    datei = fall.ausgabe / "anschreiben.md"
+    assert datei.read_bytes() == _text(antwort).encode("utf-8")
+
+
+def test_ohne_bogen_trotz_vermerk_kein_anschreiben(fall):
+    _vermerk_einstellen(fall)
+
+    status = fall.starte(_ohne_bogen())
+
+    assert status["state"] == "freigabe"
+    assert not (fall.ausgabe / "anschreiben.md").exists()
+
+
+def test_vermerk_steht_in_keiner_uebergabe_an_die_rollen(fall):
+    _vermerk_einstellen(fall)
+
+    fall.starte(_antwort())
+
+    entwerfer = fall.uebergaben()
+    pruefer = fall.uebergaben(PRUEFER_TEXT)
+    assert entwerfer and pruefer
+    for uebergabe in (*entwerfer, *pruefer):
+        assert VERMERK_KENNUNG not in uebergabe
+        assert "{{link." not in uebergabe
+    assert VERMERK_KENNUNG in _abgelegt(fall)[1]
+
+
+def test_vermerk_nur_bei_einlesen_und_ablage():
+    ablauf = tomllib.loads(ABLAUF.read_text("utf-8"))
+    assert ablauf["op"]["einlesen"]["output"]["vermerk"] == ["vermerk"]
+    assert "vermerk" in ablauf["op"]["ablage"]["input"]
+    for zustand in ablauf["state"]:
+        if zustand["id"] not in ("entwurf", "pruefung"):
+            continue
+        (operation,) = zustand["operation"]
+        assert "vermerk" not in operation["input"]
+        assert "vermerk" not in json.dumps(operation["context"])
+        assert "vermerk" not in json.dumps(zustand["answer_schema"])
+    assert "vermerk" not in json.dumps(ablauf["vocabulary"])
+
+
+@pytest.mark.parametrize(
+    ("text", "genannt"),
+    [
+        ("Siehe {{frei.x}}.", "{{frei.x}}"),
+        ("{{kontakt.name}}", "{{kontakt.name}}"),
+        ("Siehe {{link.ablauf}", "ohne Gegenstück"),
+        (" \n", "leer"),
+    ],
+)
+def test_ungueltiger_vermerk_haelt_vor_dem_ersten_aufruf(fall, text, genannt):
+    _vermerk_einstellen(fall, text)
+
+    status = fall.starte(_antwort())
+
+    assert (status["status"], status["state"]) == ("stopped", "einlesen")
+    meldung = json.dumps(status, ensure_ascii=False)
+    assert "eingabe/vermerk.md" in meldung
+    assert genannt in meldung
+    assert fall.uebergaben() == []
+    assert not fall.ausgabe.exists()
+
+
+@pytest.mark.parametrize("danach", ["geaendert", "geloescht"])
+def test_ablage_haengt_den_eingelesenen_vermerk_an(fall, danach):
+    from types import SimpleNamespace
+
+    from bewerbung_ops import ablegen, lesen
+
+    _vermerk_einstellen(fall)
+    eingelesen = lesen(SimpleNamespace(workdir=fall.ordner, inputs={}))
+    # Nach dem Einlesen kann der Entwerfer eingabe/ ändern.
+    datei = fall.ordner / "eingabe" / "vermerk.md"
+    if danach == "geaendert":
+        datei.write_text("Anders {{frei.x}} {{link.neu}}", "utf-8")
+    else:
+        datei.unlink()
+    antwort = _antwort()
+
+    ergebnis = ablegen(SimpleNamespace(
+        workdir=fall.ordner, inputs={**eingelesen, **antwort},
+    ))
+
+    assert ergebnis["event"] == "done"
+    anschreiben = _abgelegt(fall)[1]
+    assert anschreiben.endswith(f"\n\n{VERMERK.strip()}\n")
+    assert "Anders" not in anschreiben
+
+
+def test_vermerk_erst_nach_dem_einlesen_wirkt_nicht(fall):
+    from types import SimpleNamespace
+
+    from bewerbung_ops import ablegen, lesen
+
+    eingelesen = lesen(SimpleNamespace(workdir=fall.ordner, inputs={}))
+    assert eingelesen["vermerk"] is None
+    _vermerk_einstellen(fall)
+    antwort = _antwort()
+
+    ablegen(SimpleNamespace(
+        workdir=fall.ordner, inputs={**eingelesen, **antwort},
+    ))
+
+    datei = fall.ausgabe / "anschreiben.md"
+    assert datei.read_bytes() == _text(antwort).encode("utf-8")
+
+
+def test_readme_beschreibt_den_vermerk():
+    readme = (WURZEL / "README.md").read_text("utf-8")
+    abschnitt = readme.split("## Vermerk\n")[1].split("\n## ")[0]
+    abschnitt = " ".join(abschnitt.split())
+    for teil in ("`vermerk`", "`config.toml`", "{{link.NAME}}", "--link",
+                 "example.org", "Prüfer sieht den Vermerk also nicht",
+                 "config.toml: vermerk: Platzhalter {{frei.x}} ist ungültig",
+                 "Bogen `null`"):
+        assert teil in abschnitt, teil
+    assert "ohne den [Vermerk](#vermerk)" in " ".join(readme.split())

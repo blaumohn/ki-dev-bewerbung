@@ -21,6 +21,8 @@ AUSGABE_ORDNER = "ausgabe"
 VORSCHLAG_DATEI = "vorschlag.yaml"
 ANSCHREIBEN_DATEI = "anschreiben.md"
 HINWEISE_DATEI = "hinweise.yaml"
+# Der Vermerk aus config.toml; der Startbefehl legt ihn hier ab.
+VERMERK_DATEI = "eingabe/vermerk.md"
 
 _FASSUNG = re.compile(r"[\w-]+")
 _FEHLT = object()

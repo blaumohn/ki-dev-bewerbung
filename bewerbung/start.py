@@ -19,6 +19,7 @@ from .daten import (
     schema_kopieren,
     schema_pruefen,
     toml_lesen,
+    vermerk_schreiben,
 )
 
 ABLAUF = WURZEL / "bewerbung.toml"
@@ -113,6 +114,9 @@ def starten(orte, stelle, titel, max_zeichen):
         if orte.schema is not None:
             with _schritt("Schema kopieren"):
                 schema_kopieren(orte.schema, schemadateien, arbeit)
+        if orte.vermerk is not None:
+            with _schritt("Vermerk schreiben"):
+                vermerk_schreiben(orte.vermerk, arbeit)
         with _schritt("Profil schreiben"):
             _ordner_merken(profil.parent, angelegt)
             with profil.open("x", encoding="utf-8") as datei:

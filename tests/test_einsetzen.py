@@ -601,3 +601,114 @@ def test_ohne_schema_option_reicht_pyyaml(fall):
 def test_fehlende_schemadatei(fall):
     pfad = fall.wurzel / "fehlt.json"
     fall.abbruch(str(pfad), argumente=[fall.ausgabe, "--schema", pfad])
+
+
+# Link-Platzhalter aus dem Vermerk
+
+VERMERK = "Gebaut mit {{link.ablauf}} und {{link.geruest}}.\n"
+ABLAUF_URL = "https://example.org/ablauf?a=1&b=2"
+
+
+@pytest.fixture
+def mit_vermerk(fall):
+    datei = fall.ausgabe / "anschreiben.md"
+    text = datei.read_text("utf-8").rstrip("\n")
+    datei.write_text(f"{text}\n\n{VERMERK}", "utf-8")
+    return fall
+
+
+def test_link_ohne_wert_bleibt_stehen_und_wird_genannt(mit_vermerk):
+    fall = mit_vermerk
+    ergebnis = fall.lauf()
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    anschreiben = (fall.ziel / "anschreiben.md").read_text("utf-8")
+    assert anschreiben.endswith(f"\n\n{VERMERK}")
+    assert "{{kontakt." not in anschreiben
+    assert "{{link.ablauf}}, {{link.geruest}}" in ergebnis.stdout
+    _ohne_kontaktwert(ergebnis)
+
+
+def test_link_wird_ersetzt(mit_vermerk):
+    fall = mit_vermerk
+    ergebnis = fall.lauf(
+        fall.ausgabe, "--link", f"ablauf={ABLAUF_URL}",
+        "--link", "geruest=https://example.org/geruest",
+    )
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    anschreiben = (fall.ziel / "anschreiben.md").read_text("utf-8")
+    assert anschreiben.endswith(
+        f"Gebaut mit {ABLAUF_URL} und https://example.org/geruest.\n"
+    )
+    assert "{{" not in anschreiben
+    assert "{{link." not in ergebnis.stdout
+
+
+def test_spaeter_ersetzen_mit_ueberschreiben(mit_vermerk):
+    fall = mit_vermerk
+    assert fall.lauf().returncode == 0
+    assert "{{link.ablauf}}" in (fall.ziel / "anschreiben.md").read_text()
+    quelle = _stand(fall.wurzel / "fall")
+
+    ergebnis = fall.lauf(
+        fall.ausgabe, "--link", f"ablauf={ABLAUF_URL}", "--ueberschreiben"
+    )
+
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    anschreiben = (fall.ziel / "anschreiben.md").read_text("utf-8")
+    assert f"Gebaut mit {ABLAUF_URL} und {{{{link.geruest}}}}." in anschreiben
+    assert "{{link.geruest}}" in ergebnis.stdout
+    assert _rechte(fall.ziel / "anschreiben.md") == 0o600
+    assert _stand(fall.wurzel / "fall") == quelle
+
+
+def test_link_im_lebenslauf_wird_ersetzt(fall):
+    (fall.ausgabe / "anschreiben.md").unlink()
+    (fall.ausgabe / "lebenslauf.yaml").write_text(
+        "quelle: 'Siehe {{link.ablauf}}'\n", "utf-8"
+    )
+    ergebnis = fall.lauf(fall.ausgabe, "--link", f"ablauf={ABLAUF_URL}")
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    assert fall.lebenslauf() == {"quelle": f"Siehe {ABLAUF_URL}"}
+
+
+@pytest.mark.parametrize(
+    ("links", "meldung"),
+    [
+        (["Ablauf=https://example.org"], "NAME=URL"),
+        (["ab-lauf=https://example.org"], "NAME=URL"),
+        (["=https://example.org"], "NAME=URL"),
+        (["ablauf"], "NAME=URL"),
+        (["ablauf="], "Die URL ist leer"),
+        (["ablauf=  "], "Die URL ist leer"),
+        (["ablauf=https://example.org/\nx"], "Zeilenende"),
+        (["ablauf=https://example.org/\rx"], "Zeilenende"),
+        (["ablauf=https://example.org/{{kontakt.name}}"],
+         "geschweifte Klammern"),
+        (["ablauf=https://example.org/a", "ablauf=https://example.org/b"],
+         "doppelt"),
+        (["fehlt=https://example.org"], "{{link.fehlt}}"),
+    ],
+)
+@pytest.mark.parametrize("ziel_da", [False, True], ids=["neu", "bestehend"])
+def test_fehlerhafter_link_schreibt_nichts(mit_vermerk, links, meldung, ziel_da):
+    fall = mit_vermerk
+    argumente = [fall.ausgabe, "--ueberschreiben"]
+    for link in links:
+        argumente += ["--link", link]
+    if ziel_da:
+        assert fall.lauf().returncode == 0
+    fall.abbruch(meldung, argumente=argumente)
+
+
+def test_kaputter_link_platzhalter_bricht_weiter_ab(fall):
+    (fall.ausgabe / "anschreiben.md").write_text(
+        "Siehe {{link.Ablauf}}.\n", "utf-8"
+    )
+    fall.abbruch("{{link.Ablauf}}")
+
+
+def test_readme_beschreibt_link_platzhalter():
+    readme = (WURZEL / "README.md").read_text("utf-8")
+    abschnitt = readme.split("## Kontaktdaten einsetzen\n")[1].split("\n## ")[0]
+    for teil in ("{{link.NAME}}", "--link NAME=URL", "--ueberschreiben"):
+        assert teil in abschnitt, teil

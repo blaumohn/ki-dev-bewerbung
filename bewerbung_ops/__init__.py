@@ -8,7 +8,7 @@ from pathlib import Path
 import yaml
 
 from .anschreiben import befunde as anschreiben_befunde
-from .anschreiben import zusammensetzen
+from .anschreiben import mit_vermerk, vermerk_pruefen, zusammensetzen
 from .auswahl import (
     auswahl_befunde,
     bauen,
@@ -16,6 +16,7 @@ from .auswahl import (
     mit_verweisen,
 )
 from .pruefung import (
+    VERMERK_DATEI,
     befunde,
     eingaben_lesen,
     hinweise_loeschen,
@@ -38,10 +39,15 @@ def lesen(context):
     Ist ein Schema eingestellt, hält ein Verstoß einer Fassung den Lauf
     vor dem ersten Aufruf der KI an. Das Schema geht als Bündel in
     ``lebenslauf_schema`` an die Ablage, ohne Schema ``None``.
+
+    Liegt ``eingabe/vermerk.md`` vor, geht ihr Text geprüft in
+    ``vermerk``, sonst ``None``; ein ungültiger Platzhalter hält den Lauf
+    vor dem ersten Aufruf der KI an.
     """
     eingaben = eingaben_lesen(context.workdir)
     schema = buendel_lesen(context.workdir)
     geprueft = None if schema is None else pruefer(schema)
+    vermerk = _vermerk_lesen(context.workdir)
     # Hinweise gehören zu einem Lauf; ein neuer Lauf beginnt ohne.
     hinweise_loeschen(context.workdir)
     # Der Name lebenslauf gehört der Antwort des Entwerfers; seine
@@ -52,7 +58,10 @@ def lesen(context):
         eindeutig_pruefen(daten[name], name, dateiname)
         if geprueft is not None:
             _fassung_pruefen(geprueft, daten[name], dateiname)
-    return {**eingaben, "lebenslauf_daten": daten, "lebenslauf_schema": schema}
+    return {
+        **eingaben, "lebenslauf_daten": daten, "lebenslauf_schema": schema,
+        "vermerk": vermerk,
+    }
 
 
 def ablegen(context):
@@ -62,6 +71,9 @@ def ablegen(context):
     ein Befund. Das Schema kommt nur aus den Laufdaten; liegt im
     Arbeitsordner ein Schema, die Laufdaten haben aber keines, hält der
     Lauf, statt ohne Prüfung abzulegen.
+
+    Den Vermerk hängt die Ablage nur aus den Laufdaten an das fertige
+    Anschreiben an; ohne Anschreiben entfällt er.
     """
     daten = context.inputs
     schema = daten["lebenslauf_schema"]
@@ -87,6 +99,8 @@ def ablegen(context):
     if gefunden:
         return {"event": "korrektur", "befunde": gefunden}
     anschreiben = zusammensetzen(boegen, daten["anschreiben"])
+    if anschreiben is not None and daten["vermerk"] is not None:
+        anschreiben = mit_vermerk(anschreiben, daten["vermerk"])
     schreiben(context.workdir, daten["vorschlag"], anschreiben, gebaut)
     return {"event": "done", "befunde": []}
 
@@ -105,6 +119,22 @@ def auswerten(context):
     gefunden = context.inputs["befunde"]
     ereignis = "korrektur" if gefunden else "ok"
     return {"event": ereignis, "befunde": gefunden}
+
+
+def _vermerk_lesen(ordner):
+    """Text von ``eingabe/vermerk.md``, geprüft, oder ``None``."""
+    datei = Path(ordner, VERMERK_DATEI)
+    if not datei.exists():
+        return None
+    try:
+        vermerk = datei.read_text("utf-8")
+    except (OSError, UnicodeDecodeError) as fehler:
+        raise ValueError(f"{VERMERK_DATEI} nicht lesbar: {fehler}") from fehler
+    try:
+        vermerk_pruefen(vermerk)
+    except ValueError as fehler:
+        raise ValueError(f"{VERMERK_DATEI}: {fehler}") from fehler
+    return vermerk
 
 
 def _fassung_pruefen(pruefer, daten, dateiname):

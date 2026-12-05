@@ -40,13 +40,14 @@ output.vorlage = ["vorlage"]
 # Das eingestellte Schema samt Verweisen, sonst null; nur die Ablage
 # prüft damit.
 output.lebenslauf_schema = ["lebenslauf_schema"]
+output.vermerk = ["vermerk"]
 success = "eingelesen"
 
 [op.ablage]
 do = "ablegen"
 input = [
   "vorschlag", "anschreiben", "lebenslauf",
-  "lebenslauf_daten", "vorlage", "lebenslauf_schema",
+  "lebenslauf_daten", "vorlage", "lebenslauf_schema", "vermerk",
 ]
 output.befunde = ["befunde"]
 events = ["done", "korrektur"]

@@ -47,6 +47,8 @@ sonst unter `~/.config/ki-dev-bewerbung/`:
   `beispiele/schemas/lebenslauf.schema.json`, und der Befehl sagt es.
   Ebenso freiwillig nennt `schema = "/absoluter/pfad.json"` ein
   JSON-Schema für die Lebenslauf-Daten, siehe [Schema](#schema).
+  Ebenso freiwillig steht mit `vermerk` ein Text am Ende jedes
+  Anschreibens, siehe [Vermerk](#vermerk).
 - `profil.toml`, Pflicht: ein ki-dev-Profil nur mit Rollen,
   `[container]` und `[limits]`. Nimm `beispiele/profil.toml` als Muster.
 
@@ -286,7 +288,45 @@ entsteht keine Datei. Mit `"bogen": null` wählt die KI **kein
 Anschreiben**: Dann entsteht keine `anschreiben.md`, eine frühere
 entfällt, und die Freigabe sagt „kein Anschreiben“. Daten schreibt die
 KI im Anschreiben als Monat und Jahr, etwa „April 2021“. Der Prüfer
-liest das fertige Anschreiben.
+liest das Anschreiben, wie es aus Bogen und Plätzen entsteht, ohne den
+[Vermerk](#vermerk).
+
+## Vermerk
+
+Mit `vermerk` in `config.toml` endet jedes Anschreiben mit einem Text,
+etwa wie es entstand. Den Text gibst du vor; das Programm fügt ihn an,
+nicht die KI. Ohne das Feld bleibt das Anschreiben, wie es war:
+
+```toml
+vermerk = '''
+Entstanden mit einem eigenen Ablauf ({{link.ablauf}}) und einem
+KI-Gerüst ({{link.geruest}}); mehr unter https://example.org/bewerbung.
+'''
+```
+
+Ein Link, der noch nicht feststeht, steht als Platzhalter
+`{{link.NAME}}` da, `NAME` aus Kleinbuchstaben, Ziffern und
+Unterstrich. Andere Platzhalter wie `{{frei.x}}` oder
+`{{kontakt.name}}`, Großbuchstaben im Namen und doppelte geschweifte
+Klammern ohne Gegenstück weist der Startbefehl ab, bevor er etwas
+anlegt, etwa mit `config.toml: vermerk: Platzhalter {{frei.x}} ist
+ungültig`; ebenso einen leeren Vermerk. Die Platzhalter ersetzt später
+`kontakt/einsetzen.py` mit `--link`, siehe
+[Kontaktdaten einsetzen](#kontaktdaten-einsetzen).
+
+Der Startbefehl legt den Text als `eingabe/vermerk.md` in den
+Arbeitsordner. Beim Einlesen prüft der Ablauf ihn noch einmal und legt
+ihn in die Laufdaten; ein ungültiger Platzhalter hält den Lauf vor dem
+ersten Aufruf der KI an. Die Ablage nimmt den Vermerk nur aus den
+Laufdaten, Änderungen an `eingabe/vermerk.md` nach dem Einlesen wirken
+also nicht. Sie hängt ihn nach einer Leerzeile an das fertige
+`ausgabe/anschreiben.md`, ohne Leerraum am Rand und mit genau einem
+Zeilenende. Ohne Anschreiben (Bogen `null`) gibt es auch keinen
+Vermerk.
+
+Der Vermerk ist keine Aussage über dich: Weder Entwerfer noch Prüfer
+bekommen ihn in ihrer Übergabe, der Prüfer sieht den Vermerk also
+nicht und meldet ihn nicht als unbelegt.
 
 ## Lebenslauf als Markdown
 
@@ -374,12 +414,30 @@ schreibt nichts. Ebenso bricht es bei einem kaputten Platzhalter wie
   bestehende Ordner darüber bleiben, wie sie sind. Das Ziel darf nicht
   im Bewerbungsordner liegen.
 - `--ueberschreiben` ersetzt bestehende Dateien im Ziel.
+- `--link NAME=URL`, wiederholbar, ersetzt den Platzhalter
+  `{{link.NAME}}` aus dem [Vermerk](#vermerk) in allen Dateien durch
+  die URL.
 - `--schema PFAD`, freiwillig, prüft die Kontaktdatei gegen ein
   JSON-Schema, etwa `beispiele/schemas/kontaktdaten.schema.json`. Das
   braucht `jsonschema` (`python3 -m pip install jsonschema`); fehlt es,
   bricht das Skript mit diesem Hinweis ab. Ein Verstoß nennt Weg und
   Regel, keinen Wert, und das Skript schreibt nichts. Ohne die Option
   genügt PyYAML.
+
+Link-Platzhalter `{{link.NAME}}` brauchen keinen Wert: Ohne `--link`
+bleiben sie stehen, und das Skript nennt sie nach dem Schreiben. Steht
+der Link später fest, etwa nach dem Hochladen, rufst du das Skript
+erneut auf denselben Ausgabeordner auf, ohne KI und ohne neuen Lauf:
+
+```sh
+python3 ~/bewerbung-skript/einsetzen.py DATENORDNER/bewerbungen/0001/ausgabe \
+  --link ablauf=https://example.org/ablauf --ueberschreiben
+```
+
+Bei einem Namen außerhalb von Kleinbuchstaben, Ziffern und Unterstrich,
+einer leeren URL, einer URL mit Zeilenende oder doppelten geschweiften
+Klammern, einem doppelt genannten Namen oder einem Namen ohne
+Platzhalter in der Ausgabe bricht das Skript ab und schreibt nichts.
 
 Ist der Ordner `0001` im Ziel ein symbolischer Link, bricht das Skript
 ab und schreibt nichts. Ein leerer Kontaktwert, auch nur aus Leerzeichen,

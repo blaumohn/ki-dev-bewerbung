@@ -27,6 +27,7 @@ class Orte:
     daten: Path
     config_fehlt: bool
     schema: Path | None = None
+    vermerk: str | None = None
 
     @property
     def profil(self):
@@ -116,20 +117,34 @@ def orte_lesen():
     if config.is_symlink():
         raise StartFehler(link_meldung(config))
     _, inhalt = toml_lesen(config)
-    fremd = sorted(set(inhalt) - {"daten", "schema"})
+    fremd = sorted(set(inhalt) - {"daten", "schema", "vermerk"})
     if fremd:
         raise StartFehler(f"{config}: unbekanntes Feld {fremd[0]}")
+    vermerk = None
+    if "vermerk" in inhalt:
+        vermerk = _vermerk(config, inhalt["vermerk"])
     schema = None
     if "schema" in inhalt:
         schema = _absolut(config, inhalt, "schema")
         if not schema.is_file():
             raise StartFehler(f"{config}: schema: keine Datei: {schema}")
     if "daten" not in inhalt:
-        return Orte(config, BEISPIELORDNER, False, schema)
+        return Orte(config, BEISPIELORDNER, False, schema, vermerk)
     daten = _absolut(config, inhalt, "daten")
     if not daten.is_dir():
         raise StartFehler(f"{config}: daten: kein Ordner: {daten}")
-    return Orte(config, daten, False, schema)
+    return Orte(config, daten, False, schema, vermerk)
+
+
+def _vermerk(config, vermerk):
+    """Der Vermerk, wenn er nur Link-Platzhalter enthält."""
+    from bewerbung_ops.anschreiben import vermerk_pruefen
+
+    try:
+        vermerk_pruefen(vermerk)
+    except (TypeError, ValueError) as fehler:
+        raise StartFehler(f"{config}: vermerk: {fehler}") from fehler
+    return vermerk
 
 
 def _absolut(config, inhalt, feld):
@@ -257,6 +272,13 @@ def _verwiesen(name, verweis, pfad):
         return verwiesen(name, verweis)
     except ValueError as fehler:
         raise StartFehler(f"{pfad}: {fehler}") from fehler
+
+
+def vermerk_schreiben(vermerk, ziel):
+    """Den Vermerk nach ``ziel/eingabe/vermerk.md``."""
+    datei = ziel / "eingabe" / "vermerk.md"
+    datei.parent.mkdir(exist_ok=True)
+    datei.write_text(vermerk, "utf-8")
 
 
 def schema_kopieren(schema, namen, ziel):

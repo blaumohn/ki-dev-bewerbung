@@ -8,6 +8,10 @@ Die Kontaktdatei hat den Aufbau von kontaktdaten.schema.json der
 Karriere-Vorlage: name, ort, email, telefon, freiwillig linkedin. ort
 darf Text oder eine Sprachkarte sein; eingesetzt wird default oder der
 einzige Wert.
+
+Link-Platzhalter wie {{link.ablauf}} brauchen keinen Wert: Ohne --link
+bleiben sie stehen, das Skript nennt sie. --link NAME=URL ersetzt sie;
+ein erneuter Aufruf mit --ueberschreiben ersetzt sie auch später.
 """
 
 import argparse
@@ -44,6 +48,8 @@ DEMO_KONTAKT = {
 }
 
 _PLATZHALTER = re.compile(r"\{\{[^{}]*\}\}")
+_LINK = re.compile(r"\{\{link\.([a-z0-9_]+)\}\}")
+_LINKNAME = re.compile(r"[a-z0-9_]+")
 
 
 class Abbruch(Exception):
@@ -86,6 +92,13 @@ def _argumente():
         action="store_true",
         help="bestehende Dateien im Ziel ersetzen",
     )
+    parser.add_argument(
+        "--link",
+        action="append",
+        default=[],
+        metavar="NAME=URL",
+        help="{{link.NAME}} durch URL ersetzen; wiederholbar",
+    )
     return parser.parse_args()
 
 
@@ -93,12 +106,14 @@ def _ausfuehren(argumente):
     """Alles prüfen und ersetzen, erst danach schreiben."""
     ausgabe, bewerbung = _ausgabeordner(argumente.ausgabeordner)
     ziel = _zielordner(argumente.ziel, bewerbung)
+    links = _links(argumente.link)
     eingang = _eingang_lesen(ausgabe)
     kontakt = _kontakt_lesen()
     if argumente.schema is not None:
         _schema_pruefen(argumente.schema, kontakt)
     werte = _platzhalterwerte(kontakt)
-    fertig = _ersetzen(ausgabe, eingang, werte)
+    offen = {}
+    fertig = _ersetzen(ausgabe, eingang, werte, links, offen)
     fertig[KONTAKTDATEN_DATEI] = _kontaktdaten(kontakt)
     _bestand_pruefen(ziel, fertig, argumente.ueberschreiben)
     try:
@@ -109,6 +124,37 @@ def _ausfuehren(argumente):
         ) from fehler
     for name in fertig:
         print(f"Geschrieben: {ziel / name}")
+    if offen:
+        print(
+            "Stehen geblieben, ersetzen mit --link NAME=URL: "
+            + ", ".join(offen)
+        )
+
+
+def _links(angaben):
+    """Wert je Link-Platzhalter aus den Angaben NAME=URL."""
+    links = {}
+    for angabe in angaben:
+        name, gleich, url = angabe.partition("=")
+        if not gleich or not _LINKNAME.fullmatch(name):
+            raise Abbruch(
+                f"--link {angabe!r}: Erwartet NAME=URL, NAME aus "
+                "Kleinbuchstaben, Ziffern und Unterstrich."
+            )
+        if not url.strip():
+            raise Abbruch(f"--link {name}: Die URL ist leer.")
+        if "\n" in url or "\r" in url:
+            raise Abbruch(f"--link {name}: Die URL enthält ein Zeilenende.")
+        if "{{" in url or "}}" in url:
+            raise Abbruch(
+                f"--link {name}: Die URL enthält doppelte geschweifte "
+                "Klammern."
+            )
+        platzhalter = "{{link." + name + "}}"
+        if platzhalter in links:
+            raise Abbruch(f"--link {name} ist doppelt angegeben.")
+        links[platzhalter] = url
+    return links
 
 
 def _ausgabeordner(angabe):
@@ -358,14 +404,24 @@ def _kontaktdaten(kontakt):
         ) from None
 
 
-def _ersetzen(ausgabe, eingang, werte):
-    """Fertiger Inhalt je Datei; ein fehlender Wert bricht ab."""
-    fehlend = {}
+def _ersetzen(ausgabe, eingang, werte, links, offen):
+    """Fertiger Inhalt je Datei; ein fehlender Wert bricht ab.
+
+    Ein Link-Platzhalter ohne Wert bleibt stehen und kommt nach
+    ``offen``; ein Link ohne Platzhalter bricht ab.
+    """
+    fehlend, gesehen = {}, {}
 
     def einsetzen(text):
         # Ein Durchgang: Eingesetztes wird nicht noch einmal gelesen.
         def wert(treffer):
             name = treffer.group()
+            if name in links:
+                gesehen[name] = None
+                return links[name]
+            if _LINK.fullmatch(name):
+                offen[name] = None
+                return name
             if name not in werte:
                 fehlend[name] = None
             return werte.get(name, name)
@@ -398,6 +454,12 @@ def _ersetzen(ausgabe, eingang, werte):
         raise Abbruch(
             f"Kein Wert für Platzhalter: {namen} (fehlt oder ist leer; "
             "eine Sprachkarte braucht default oder genau einen Wert)"
+        )
+    ohne = [name for name in links if name not in gesehen]
+    if ohne:
+        raise Abbruch(
+            f"Kein Platzhalter für --link: {', '.join(ohne)} steht in "
+            "keiner Datei."
         )
     try:
         return {name: text.encode("utf-8") for name, text in fertig.items()}

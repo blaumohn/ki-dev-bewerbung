@@ -373,6 +373,13 @@ def _config(text):
     return lambda a: a.schreibe("config.toml", text)
 
 
+def _vermerk(toml):
+    """Config mit Datenordner und ``vermerk = toml``."""
+    return lambda a: a.schreibe(
+        "config.toml", f'daten = "{a.daten}"\nvermerk = {toml}\n'
+    )
+
+
 @pytest.mark.parametrize(
     ("aendern", "genannt"),
     [
@@ -400,6 +407,17 @@ def _config(text):
         (_config('dateien = "/x"\n'), "dateien"),
         (_config('schema = "relativ.json"\n'), "schema"),
         (_config('schema = "/fehlt/s.json"\n'), "/fehlt/s.json"),
+        (_vermerk('"Siehe {{frei.x}}."'), "vermerk: Platzhalter {{frei.x}}"),
+        (_vermerk('"{{kontakt.name}}"'),
+         "vermerk: Platzhalter {{kontakt.name}}"),
+        (_vermerk('"{{link.Ablauf}}"'), "vermerk: Platzhalter {{link.Ablauf}}"),
+        (_vermerk('"{{link.}}"'), "vermerk: Platzhalter {{link.}}"),
+        (_vermerk('"{{ link.ablauf }}"'), "vermerk: Platzhalter"),
+        (_vermerk('"Siehe {{link.ablauf}"'), "vermerk: Der Vermerk enthält"),
+        (_vermerk('"Siehe link.ablauf}}"'), "vermerk: Der Vermerk enthält"),
+        (_vermerk('"{{{{link.ablauf}}}}"'), "vermerk: Der Vermerk enthält"),
+        (_vermerk('" \\n "'), "vermerk: Der Vermerk ist leer"),
+        (_vermerk("1"), "vermerk: Der Vermerk ist kein Text"),
     ],
 )
 def test_fehler_vor_dem_anlegen(anwender, aendern, genannt):
@@ -593,3 +611,34 @@ def test_ordner_anschreiben_wird_mitkopiert(tmp_path):
     kopiert = sorted(p.name for p in (ziel / "anschreiben").iterdir())
     assert kopiert == ["test.md", "web.md"]
     assert not (ziel / "anschreiben.md").exists()
+
+
+VERMERK = """
+Entstanden mit einem Ablauf ({{link.ablauf}}) und einem KI-Gerüst
+({{link.geruest}}), Beispiel unter https://example.org/vermerk.
+"""
+
+
+def test_vermerk_kommt_nach_eingabe_und_ans_anschreiben(anwender):
+    _vermerk(f"'''{VERMERK}'''")(anwender)
+
+    ergebnis = anwender.starte()
+
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    arbeit = anwender.daten / "bewerbungen" / "0001"
+    # TOML lässt das Zeilenende direkt nach den Anführungszeichen weg.
+    assert (arbeit / "eingabe" / "vermerk.md").read_text("utf-8") == (
+        VERMERK.removeprefix("\n")
+    )
+    anschreiben = (arbeit / "ausgabe" / "anschreiben.md").read_text("utf-8")
+    vorher, _, rest = anschreiben.rpartition("\n\n")
+    assert rest == f"{VERMERK.strip()}\n"
+    assert not vorher.endswith("\n")
+
+
+def test_ohne_vermerk_nichts_unter_eingabe(anwender):
+    ergebnis = anwender.starte()
+
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    arbeit = anwender.daten / "bewerbungen" / "0001"
+    assert not (arbeit / "eingabe").exists()

@@ -9,19 +9,21 @@ import yaml
 
 from .anschreiben import (
     bausteine_einsetzen,
+    bogen_befunde,
     felder,
     felder_einsetzen,
     genannte_bausteine,
+    plaetze_befunde,
     zusammensetzen,
 )
-from .anschreiben import befunde as anschreiben_befunde
 from .auswahl import (
     auswahl_befunde,
-    bauen,
+    bauen_mit_werten,
     eindeutig_pruefen,
     mit_verweisen,
 )
 from .pruefung import (
+    anschreiben_schreiben,
     befunde,
     eingaben_lesen,
     hinweise_loeschen,
@@ -65,7 +67,7 @@ def lesen(context):
     geprueft = None if schema is None else pruefer(schema)
     # Hinweise gehören zu einem Lauf; ein neuer Lauf beginnt ohne.
     hinweise_loeschen(context.workdir)
-    # Der Name lebenslauf gehört der Antwort des Entwerfers; seine
+    # Der Name lebenslauf gehört der Antwort der Auswahl; seine
     # Auswahl würde die Daten sonst in den Laufdaten ersetzen.
     daten = {}
     for name, dateiname, inhalt in eingaben.pop("lebenslauf"):
@@ -153,18 +155,19 @@ def _felder_pruefen(eingaben, sprachen, bewerbung):
                 )
 
 
-def ablegen(context):
-    """Entwurf prüfen; nur ohne Befund unter ``ausgabe/`` schreiben.
+def auswahl_ablegen(context):
+    """Auswahl prüfen; nur ohne Befund Fassung und Vorschlag ablegen.
 
-    Ist ein Schema eingestellt, ist jeder Verstoß der gebauten Fassung
-    ein Befund. Das Schema kommt nur aus den Laufdaten; liegt im
-    Arbeitsordner ein Schema, die Laufdaten haben aber keines, hält der
-    Lauf, statt ohne Prüfung abzulegen.
+    Jeder Beleg muss in der gebauten Fassung liegen. Ist ein Schema
+    eingestellt, ist jeder Verstoß der gebauten Fassung ein Befund. Das
+    Schema kommt nur aus den Laufdaten; liegt im Arbeitsordner ein
+    Schema, die Laufdaten haben aber keines, hält der Lauf, statt ohne
+    Prüfung abzulegen.
 
-    Die Bausteine setzt die Ablage nur aus den Laufdaten ein, nach den
-    Plätzen und aus der Sprache des Bogens; danach die Felder der
-    Bewerbung: den Titel aus ``bewerbung``, das Datum von heute nach dem
-    Eintrag der Sprache in ``sprachen``.
+    Die gebaute Fassung geht als ``fassung`` an Schreiber und Prüfer.
+    Ein altes ``ausgabe/anschreiben.md`` entfällt; ohne Bogen
+    (``ohne_brief``) gibt es keinen Brief, sonst schreibt ihn der
+    Schreiber neu.
     """
     daten = context.inputs
     schema = daten["lebenslauf_schema"]
@@ -178,30 +181,57 @@ def ablegen(context):
     basis, auswahl, frei = (
         daten["lebenslauf"][t] for t in ("basis", "auswahl", "frei")
     )
-    boegen = daten["vorlage"]
-    gefunden = befunde(daten["vorschlag"], quelle)
-    gefunden += anschreiben_befunde(boegen, daten["anschreiben"])
     zur_auswahl = auswahl_befunde(quelle, basis, auswahl, frei)
-    gebaut = None
+    gebaut = werte = None
+    gefunden = []
     if not zur_auswahl:
-        gebaut = bauen(quelle, basis, auswahl, frei)
+        gebaut, werte = bauen_mit_werten(quelle, basis, auswahl, frei)
         gefunden += _ausgabe_befunde(schema, gebaut)
-    gefunden += zur_auswahl
+    gefunden = [
+        *befunde(daten["vorschlag"], quelle, werte),
+        *bogen_befunde(daten["vorlage"], daten["bogen"]),
+        *gefunden, *zur_auswahl,
+    ]
     if gefunden:
-        return {"event": "korrektur", "befunde": gefunden}
-    anschreiben = zusammensetzen(boegen, daten["anschreiben"])
-    if anschreiben is not None:
-        sprache = daten["anschreiben"]["bogen"].partition("/")[0]
-        anschreiben = bausteine_einsetzen(
-            anschreiben, daten["bausteine"].get(sprache, {})
-        )
-        # Das Datum der Ablage gilt in der Ortszeit des Anwenders.
-        heute = date.today()  # noqa: DTZ011
-        anschreiben = felder_einsetzen(
-            anschreiben, _feldwerte(daten, sprache, heute)
-        )
-    schreiben(context.workdir, daten["vorschlag"], anschreiben, gebaut)
-    return {"event": "done", "befunde": []}
+        return {
+            "event": "korrektur", "auswahl_befunde": gefunden,
+            "fassung": None,
+        }
+    schreiben(context.workdir, daten["vorschlag"], None, gebaut)
+    ereignis = "ohne_brief" if daten["bogen"] is None else "done"
+    return {"event": ereignis, "auswahl_befunde": [], "fassung": gebaut}
+
+
+def brief_ablegen(context):
+    """Plätze prüfen; nur ohne Befund ``ausgabe/anschreiben.md`` schreiben.
+
+    Die Bausteine setzt die Ablage nur aus den Laufdaten ein, nach den
+    Plätzen und aus der Sprache des Bogens; danach die Felder der
+    Bewerbung: den Titel aus ``bewerbung``, das Datum von heute nach dem
+    Eintrag der Sprache in ``sprachen``.
+    """
+    daten = context.inputs
+    boegen, name = daten["vorlage"], daten["bogen"]
+    gefunden = plaetze_befunde(boegen, name, daten["plaetze"])
+    if gefunden:
+        return {
+            "event": "korrektur", "brief_befunde": gefunden,
+            "brief_bogen": name,
+        }
+    anschreiben = zusammensetzen(
+        boegen, {"bogen": name, "plaetze": daten["plaetze"]}
+    )
+    sprache = name.partition("/")[0]
+    anschreiben = bausteine_einsetzen(
+        anschreiben, daten["bausteine"].get(sprache, {})
+    )
+    # Das Datum der Ablage gilt in der Ortszeit des Anwenders.
+    heute = date.today()  # noqa: DTZ011
+    anschreiben = felder_einsetzen(
+        anschreiben, _feldwerte(daten, sprache, heute)
+    )
+    anschreiben_schreiben(context.workdir, anschreiben)
+    return {"event": "done", "brief_befunde": [], "brief_bogen": name}
 
 
 def _feldwerte(daten, sprache, heute):
@@ -234,10 +264,30 @@ def merken(context):
 
 
 def auswerten(context):
-    """Nach den Befunden des Prüfers entscheiden: ohne Befund ``ok``."""
+    """Nach den Befunden des Prüfers entscheiden: ohne Befund ``ok``.
+
+    Ein Befund zur Auswahl geht an die Auswahl, ohne Bogen jeder Befund;
+    sonst gehen die Befunde zum Brief an den Schreiber.
+    """
     gefunden = context.inputs["befunde"]
-    ereignis = "korrektur" if gefunden else "ok"
-    return {"event": ereignis, "befunde": gefunden}
+    ohne_bogen = context.inputs["bogen"] is None
+    zur_auswahl = [
+        b["befund"] for b in gefunden if ohne_bogen or b["ziel"] == "auswahl"
+    ]
+    zum_brief = [
+        b["befund"] for b in gefunden
+        if not ohne_bogen and b["ziel"] == "brief"
+    ]
+    if zur_auswahl:
+        ereignis = "zur_auswahl"
+    elif zum_brief:
+        ereignis = "korrektur"
+    else:
+        ereignis = "ok"
+    return {
+        "event": ereignis, "auswahl_befunde": zur_auswahl,
+        "brief_befunde": zum_brief,
+    }
 
 
 def _fassung_pruefen(pruefer, daten, dateiname):
@@ -262,7 +312,7 @@ def _ausgabe_befunde(schema, gebaut):
 def _als_json(lebenslauf, dateiname):
     """Laufdaten und Antworten sind JSON; YAML kennt dazu Datumswerte.
 
-    Ein Datum wird zum Text, damit der Entwerfer es belegen kann.
+    Ein Datum wird zum Text, damit die Auswahl es belegen kann.
     """
     try:
         text = json.dumps(lebenslauf, default=_datum, allow_nan=False)
@@ -306,50 +356,115 @@ def _vorlage(turn):
 KEIN_ANSCHREIBEN = "kein Anschreiben (Bogen null)"
 
 
-def _anschreiben(turn):
-    """Das gebaute Anschreiben, wie es unter ``ausgabe/`` liegt."""
-    text = zusammensetzen(turn.data["vorlage"], turn.data["anschreiben"])
-    return KEIN_ANSCHREIBEN if text is None else text
-
-
-def _entwurf(turn):
-    return [
-        "", "## Entwurf: vorschlag", "", _als_yaml(turn.data["vorschlag"]),
-        "", "## Entwurf: freie Texte", "",
-        _als_yaml(turn.data["lebenslauf"]["frei"]),
-        "", "## Entwurf: anschreiben", "", _anschreiben(turn),
-    ]
+def _gebautes_anschreiben(data):
+    """Das Anschreiben aus gewähltem Bogen und Plätzen, ohne Bausteine."""
+    name = data["bogen"]
+    if name is None:
+        return KEIN_ANSCHREIBEN
+    anschreiben = {"bogen": name, "plaetze": data.get("plaetze") or {}}
+    return zusammensetzen(data["vorlage"], anschreiben)
 
 
 def _als_yaml(daten):
     return yaml.safe_dump(daten, allow_unicode=True, sort_keys=False)
 
 
-def _befunde(turn):
-    gefunden = turn.data.get("befunde")
+def _befundliste(kopf, gefunden):
     if not gefunden:
         return []
-    zeilen = [f"- {befund}" for befund in gefunden]
-    return ["", "## Befunde zum letzten Entwurf", "", *zeilen]
+    return ["", kopf, "", *(f"- {befund}" for befund in gefunden)]
 
 
-def _letzter_entwurf(turn):
-    """Die letzte Antwort des Entwerfers, nur nach einem Hinweis."""
+def _auswahl_befunde(turn):
+    return _befundliste(
+        "## Befunde zur letzten Auswahl", turn.data.get("auswahl_befunde")
+    )
+
+
+def _gleicher_bogen(turn):
+    """Der letzte Brief gehört zum gewählten Bogen.
+
+    Wählt die Auswahl nach einem Befund der Prüfung einen anderen Bogen,
+    schreibt der Schreiber frisch: ohne Befunde zum letzten Brief und
+    ohne seine Plätze, auch wenn Hinweise vorliegen.
+    """
+    return turn.data.get("brief_bogen") == turn.data["bogen"]
+
+
+def _brief_befunde(turn):
+    if not _gleicher_bogen(turn):
+        return []
+    return _befundliste(
+        "## Befunde zum letzten Brief", turn.data.get("brief_befunde")
+    )
+
+
+def _letzte_auswahl(turn):
+    """Die letzte Antwort der Auswahl, nur nach einem Hinweis."""
     if not turn.data.get("hinweise"):
         return []
-    kopf = "## Dein letzter Entwurf:"
+    kopf = "## Deine letzte Auswahl:"
     return [
         "", f"{kopf} vorschlag", "", _als_yaml(turn.data["vorschlag"]),
+        "", f"{kopf} bogen", "", _als_yaml(turn.data["bogen"]),
         "", f"{kopf} lebenslauf", "", _als_yaml(turn.data["lebenslauf"]),
-        "", f"{kopf} anschreiben", "", _als_yaml(turn.data["anschreiben"]),
+    ]
+
+
+def _bogen(turn):
+    """Nur der gewählte Bogen."""
+    name = turn.data["bogen"]
+    return ["", f"## Bogen {name}", "", turn.data["vorlage"][name]]
+
+
+def _belege(turn):
+    return [
+        "", "## Belege", "",
+        _als_yaml(turn.data["vorschlag"]["aussagen"]),
+    ]
+
+
+def _fassung(turn):
+    """Die gebaute Fassung, wie sie unter ``ausgabe/`` liegt."""
+    return [
+        "", "## Lebenslauf (gebaute Fassung)", "",
+        _als_yaml(turn.data["fassung"]),
+    ]
+
+
+def _letzter_brief(turn):
+    """Die Plätze des letzten Briefs, nach einem Befund oder Hinweis.
+
+    Nach einem Befund zum Brief nur zum gleichen Bogen, auch wenn
+    Hinweise vorliegen: Wählt die Auswahl im Mischfall einen anderen
+    Bogen, schreibt der Schreiber frisch. Nach einem Hinweis ohne solchen
+    Befund auch zu einem anderen Bogen.
+    """
+    plaetze = turn.data.get("plaetze")
+    if turn.data.get("brief_befunde"):
+        sichtbar = _gleicher_bogen(turn)
+    else:
+        sichtbar = bool(turn.data.get("hinweise"))
+    if not plaetze or not sichtbar:
+        return []
+    return ["", "## Dein letzter Brief: plaetze", "", _als_yaml(plaetze)]
+
+
+def _ergebnis(turn):
+    """Belege, freie Texte und Anschreiben für den Prüfer."""
+    return [
+        "", "## Belege", "",
+        _als_yaml(turn.data["vorschlag"]["aussagen"]),
+        "", "## Freie Texte", "", _als_yaml(turn.data["lebenslauf"]["frei"]),
+        "", "## Anschreiben", "", _gebautes_anschreiben(turn.data),
     ]
 
 
 HINWEISREGELN = """\
-Überarbeite deinen letzten Entwurf nach den Hinweisen unten. Alle
+Überarbeite deine letzte Antwort nach den Hinweisen unten. Alle
 gelten weiter; widersprechen sie sich, gilt der neueste, er steht
-zuletzt. Ein Hinweis belegt nichts: Jede Aussage über die Person muss
-weiter in den Lebenslauf-Daten stehen. Verlangt ein Hinweis
+zuletzt. Ein Hinweis belegt nichts: Jede Tatsache über die Person muss
+weiter belegt sein. Verlangt ein Hinweis
 Kontaktdaten, lass die Platzhalter trotzdem stehen."""
 
 
@@ -367,10 +482,10 @@ def _hinweis(turn):
 
 def _freigabe_anschreiben(turn):
     """Zeile zum Anschreiben in der Freigabe-Meldung."""
-    name = turn.data["anschreiben"]["bogen"]
+    name = turn.data["bogen"]
     if name is None:
         zeile = (
-            "Diesmal gibt es kein Anschreiben: Der Entwerfer hat keinen "
+            "Diesmal gibt es kein Anschreiben: Die Auswahl hat keinen "
             "Bogen gewählt (null)."
         )
         return [zeile]
@@ -407,9 +522,14 @@ BLOCKS = {
     "stelle": _stelle,
     "lebenslauf": _lebenslauf,
     "vorlage": _vorlage,
-    "entwurf": _entwurf,
-    "befunde": _befunde,
-    "letzter_entwurf": _letzter_entwurf,
+    "auswahl_befunde": _auswahl_befunde,
+    "letzte_auswahl": _letzte_auswahl,
+    "bogen": _bogen,
+    "belege": _belege,
+    "fassung": _fassung,
+    "brief_befunde": _brief_befunde,
+    "letzter_brief": _letzter_brief,
+    "ergebnis": _ergebnis,
     "hinweis": _hinweis,
     "freigabe_anschreiben": _freigabe_anschreiben,
     "freigabe_markdown": _freigabe_markdown,

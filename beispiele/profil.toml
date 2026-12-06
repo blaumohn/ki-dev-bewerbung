@@ -4,7 +4,15 @@
 # Die Rollen laufen im Container und sehen nur ihren Arbeitsordner.
 [container]
 
-[entwerfer]
+# Die Auswahl sieht alle Fassungen und Bögen.
+[auswaehler]
+executor = "claude"
+model = "MODELL"
+effort = "medium"
+
+# Der Schreiber sieht wenig Kontext und schreibt den Brief; hier lohnt
+# das stärkste Modell (vorgesehen: Fable).
+[schreiber]
 executor = "claude"
 model = "MODELL"
 effort = "medium"

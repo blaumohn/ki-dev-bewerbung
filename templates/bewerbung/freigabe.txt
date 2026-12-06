@@ -1,12 +1,12 @@
-Der Entwurf liegt im Arbeitsordner:
+Das Ergebnis liegt im Arbeitsordner:
 - ausgabe/vorschlag.yaml
 - ausgabe/anschreiben.md
 - ausgabe/lebenslauf.yaml
 
 Bitte lies alle Dateien; ohne Anschreiben fehlt anschreiben.md, siehe
 unten. Ein KI-Prüfer hat Vorschlag, Anschreiben
-und die freien Texte im Lebenslauf gegen die Lebenslauf-Daten gelesen,
-die freien Texte auch gegen die Stelle. Er kann Fehler übersehen. Alles
+und die freien Texte im Lebenslauf gegen die gebaute Fassung und die
+Belege gelesen. Er kann Fehler übersehen. Alles
 andere im Lebenslauf hat das Programm aus deinen Daten übernommen.
 
 Antworte mit genau einem JSON-Objekt:
@@ -15,7 +15,7 @@ Antworte mit genau einem JSON-Objekt:
 - {"event": "aendern", "hinweis": "…"}
 
 freigeben und ablehnen beenden den Lauf; die Dateien bleiben liegen.
-Mit aendern überarbeitet der Entwerfer den Entwurf nach deinem Hinweis,
+Mit aendern überarbeiten Auswahl und Schreiber das Ergebnis nach deinem Hinweis,
 etwa:
 {"event": "aendern", "hinweis": "Anschreiben kürzer, drei Absätze."}
 Danach prüfen Programm und Prüfer neu, und der Lauf hält wieder hier.

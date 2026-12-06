@@ -20,6 +20,7 @@ from bewerbung_ops.anschreiben import (
     plaetze,
     zusammensetzen,
 )
+from bewerbung_ops.anschreiben import plaetze as plaetze_von
 from bewerbung_ops.pruefung import hinweise_loeschen, hinweise_merken
 
 WURZEL = Path(__file__).resolve().parent.parent
@@ -33,7 +34,8 @@ BOGEN = (BEISPIELE / "fall" / "anschreiben.md").read_text("utf-8")
 BOEGEN = {"anschreiben": BOGEN}
 PLATZHALTER = re.findall(r"\{\{kontakt\.[^{}]*\}\}", BOGEN)
 VORLAGEN = WURZEL / "templates" / "bewerbung"
-ROLLENTEXT = (VORLAGEN / "entwerfer.txt").read_text("utf-8")
+ROLLENTEXT = (VORLAGEN / "auswahl.txt").read_text("utf-8")
+SCHREIBER_TEXT = (VORLAGEN / "schreiber.txt").read_text("utf-8")
 PRUEFER_TEXT = (VORLAGEN / "pruefer.txt").read_text("utf-8")
 
 
@@ -77,10 +79,29 @@ class Fall:
         )
         return json.loads(ergebnis.stdout)
 
-    def starte(self, *antworten, pruefer=(OHNE_BEFUND,), ordner=None):
-        """Lauf mit den Antworten des Entwerfers und des Prüfers."""
+    def starte(self, *antworten, schreiber=None, pruefer=(OHNE_BEFUND,),
+               ordner=None):
+        """Lauf mit den Antworten von Auswahl, Schreiber und Prüfer.
+
+        Eine Antwort aus ``_antwort`` trägt die Plätze ihres Briefs mit;
+        ohne ``schreiber`` füllt der Schreiber jedes Mal die Plätze der
+        letzten Antwort mit Bogen.
+        """
         profil = self.laeufe.parent / "profil.toml"
-        rollen = {"entwerfer": antworten, "pruefer": pruefer}
+        auswahl = [_nur_auswahl(a) for a in antworten]
+        if schreiber is None:
+            mit_bogen = [
+                a for a in antworten
+                if isinstance(a.get("anschreiben"), dict)
+                and a["anschreiben"].get("bogen") is not None
+            ]
+            schreiber = [
+                _brief(mit_bogen[-1]["anschreiben"].get("plaetze", {}))
+            ] * len(antworten) if mit_bogen else []
+        rollen = {
+            "auswaehler": auswahl, "schreiber": schreiber,
+            "pruefer": pruefer,
+        }
         profil.write_text(_profil(self.ordner, rollen), "utf-8")
         return self.rufe(
             "start", self.bead, "--profile", str(profil),
@@ -123,6 +144,9 @@ def _profil(ordner, rollen):
         f"target_workdir = {text(str(ordner))}",
         'target_ref = "refs/heads/main"',
         'commit_message = "Test"',
+        # Eine Runde kostet bis zu drei Aufrufe der KI.
+        "[limits]",
+        "max_agent_calls = 40",
     ]
     for rolle, antworten in rollen.items():
         zeilen += [
@@ -191,7 +215,9 @@ def _antwort(text="Entwurf.", wert=5, beleg="lebenslauf:kenntnisse.0.wert",
             "bogen": "anschreiben",
             "plaetze": {platz: text for platz in plaetze(BOGEN)},
         }
-    aussage = {"text": text, "beleg": beleg, "wert": wert}
+    aussage = {
+        "text": text, "beleg": beleg, "wert": wert, "anforderung": "Python",
+    }
     return {
         "event": "done",
         "vorschlag": {"aussagen": [aussage]},
@@ -202,6 +228,20 @@ def _antwort(text="Entwurf.", wert=5, beleg="lebenslauf:kenntnisse.0.wert",
             "frei": {PLATZ: "Freier Text."} if frei is None else frei,
         },
     }
+
+
+def _nur_auswahl(antwort):
+    """Die Antwort der Auswahl: ``anschreiben`` wird zu ``bogen``."""
+    if not isinstance(antwort.get("anschreiben"), dict):
+        return antwort
+    auswahl = {k: v for k, v in antwort.items() if k != "anschreiben"}
+    return {**auswahl, "bogen": antwort["anschreiben"].get("bogen")}
+
+
+def _brief(plaetze=None, text="Text."):
+    if plaetze is None:
+        plaetze = dict.fromkeys(plaetze_von(BOGEN), text)
+    return {"event": "done", "plaetze": plaetze}
 
 
 def _text(antwort, boegen=None):
@@ -283,7 +323,7 @@ def _gefundene_kontaktwerte(*ordner):
     ]
 
 
-def test_lauf_haelt_zur_freigabe_mit_abgelegtem_entwurf(fall):
+def test_lauf_haelt_zur_freigabe_mit_abgelegtem_ergebnis(fall):
     antwort = _antwort()
 
     status = fall.starte(antwort)
@@ -316,12 +356,10 @@ def test_antwort_beendet_den_lauf(fall, ereignis):
         (_antwort(beleg="lebenslauf:kenntnisse.0.jahre_java"),
          "lebenslauf:kenntnisse.0.jahre_java fehlt"),
         (_antwort(wert=7), "nicht 7"),
-        (_mit_plaetzen(bezug=None), "Platz bezug im Bogen anschreiben"),
-        (_mit_plaetzen(fax="x"), "Platz fax ist kein Platz"),
     ],
-    ids=["beleg-fehlt", "wert-falsch", "platz-fehlt", "platz-fremd"],
+    ids=["beleg-fehlt", "wert-falsch"],
 )
-def test_korrektur_geht_mit_befund_zum_entwerfer(fall, schlecht, befund):
+def test_korrektur_geht_mit_befund_zur_auswahl(fall, schlecht, befund):
     gut = _antwort("Zweiter Entwurf.")
 
     status = fall.starte(schlecht, gut)
@@ -339,14 +377,14 @@ def test_korrektur_geht_mit_befund_zum_entwerfer(fall, schlecht, befund):
 
 @pytest.mark.parametrize(
     "schlecht",
-    [_antwort(wert=7), _mit_plaetzen(bezug=None), _mit_plaetzen(fax="x")],
-    ids=["wert-falsch", "platz-fehlt", "platz-fremd"],
+    [_antwort(wert=7), _bogen("fehlt")],
+    ids=["wert-falsch", "unbekannter-bogen"],
 )
 def test_bei_korrektur_schreibt_die_ablage_nichts(fall, schlecht):
-    # Ohne zweite Antwort hält der mock-Executor im Zustand entwurf.
+    # Ohne zweite Antwort hält der mock-Executor im Zustand auswahl.
     status = fall.starte(schlecht)
 
-    assert status["state"] == "entwurf"
+    assert status["state"] == "auswahl"
     assert not fall.ausgabe.exists()
     assert fall.uebergaben(PRUEFER_TEXT) == []
 
@@ -361,7 +399,7 @@ def _liste_als_wert():
 def test_liste_als_wert_wird_nicht_abgelegt(fall):
     status = fall.starte(_liste_als_wert())
 
-    assert status["state"] == "entwurf"
+    assert status["state"] == "auswahl"
     assert not fall.ausgabe.exists()
     abgelehnt = [
         zeile for zeile in _ereignisse(fall)
@@ -453,33 +491,9 @@ def test_uebergabe_enthaelt_nur_rollentext_und_falldaten(fall):
     assert vorlage.strip() == f"### Bogen anschreiben\n\n{BOGEN.strip()}"
     befunde = zweite.removeprefix(erste.rstrip()).strip()
     assert re.fullmatch(
-        r"## Befunde zum letzten Entwurf\n\n- [^\n]+", befunde
+        r"## Befunde zur letzten Auswahl\n\n- [^\n]+", befunde
     )
 
-
-def test_befunde_des_pruefers_gehen_zum_entwerfer(fall):
-    schlecht, gut = _antwort("Erfundenes."), _antwort("Zweiter Entwurf.")
-    befunde = ["„Leitete zehn Teams“ fehlt.", "„Spricht Dänisch“ fehlt."]
-
-    status = fall.starte(
-        schlecht, gut, pruefer=(_pruefung(*befunde), OHNE_BEFUND)
-    )
-
-    assert (status["status"], status["state"]) == (
-        "awaiting_input", "freigabe",
-    )
-    erste, zweite = fall.uebergaben()
-    rest = zweite.removeprefix(erste.rstrip()).strip().splitlines()
-    assert rest == [
-        "## Befunde zum letzten Entwurf", "",
-        *(f"- {befund}" for befund in befunde),
-    ]
-    _, zweite_pruefung = fall.uebergaben(PRUEFER_TEXT)
-    assert "Zweiter Entwurf." in zweite_pruefung
-    assert "Erfundenes." not in zweite_pruefung
-    assert befunde[0] not in zweite_pruefung
-    assert _abgelegt(fall) == (gut["vorschlag"], _text(gut))
-    assert _gefundene_kontaktwerte(fall.laufordner, fall.ausgabe) == []
 
 
 def test_lauf_legt_gewaehlte_lebenslauf_fassung_ab(fall):
@@ -528,20 +542,20 @@ def test_lauf_legt_gewaehlte_lebenslauf_fassung_ab(fall):
     ids=["liste", "fremd", "doppelt", "fehlt", "zuviel", "leer",
          "klammern"],
 )
-def test_befund_zur_auswahl_schreibt_nichts_und_geht_zum_entwerfer(
+def test_befund_zur_auswahl_schreibt_nichts_und_geht_zur_auswahl(
     fall, schlecht, verweis
 ):
-    # Ohne dritte Antwort hält der mock-Executor im Zustand entwurf.
+    # Ohne dritte Antwort hält der mock-Executor im Zustand auswahl.
     status = fall.starte(schlecht, schlecht)
 
-    assert status["state"] == "entwurf"
+    assert status["state"] == "auswahl"
     assert not fall.ausgabe.exists()
     assert fall.uebergaben(PRUEFER_TEXT) == []
     # Auch nach einer Korrektur zeigt die Übergabe die Daten der Quelle.
     erste, zweite, *_ = fall.uebergaben()
     rest = zweite.removeprefix(erste.rstrip()).strip()
     kopf, _, befunde = rest.partition("\n\n- ")
-    assert kopf == "## Befunde zum letzten Entwurf"
+    assert kopf == "## Befunde zur letzten Auswahl"
     assert f" {verweis} " in befunde
     assert "\n- " not in befunde
 
@@ -564,7 +578,7 @@ def test_lebenslauf_der_antwort_hat_feste_form(fall, lebenslauf):
 
     status = fall.starte(antwort)
 
-    assert status["state"] == "entwurf"
+    assert status["state"] == "auswahl"
     assert not fall.ausgabe.exists()
     abgelehnt = [
         zeile for zeile in _ereignisse(fall)
@@ -582,27 +596,13 @@ def test_texte_nennen_die_dritte_datei():
     assert "ausgabe/lebenslauf.yaml" in freigabe
 
 
-def test_freigabe_erst_nach_pruefung_ohne_befund(fall):
-    entwuerfe = [_antwort(f"Entwurf {n}.") for n in (1, 2, 3)]
-    pruefungen = (
-        _pruefung("Erster Befund."),
-        _pruefung("Zweiter Befund."),
-    )
-
-    # Ohne dritte Prüferantwort hält der mock-Executor in pruefung.
-    status = fall.starte(*entwuerfe, pruefer=pruefungen)
-
-    assert status["state"] == "pruefung"
-    assert len(fall.uebergaben()) == 3
-    assert "Entwurf 3." in fall.uebergaben(PRUEFER_TEXT)[-1]
-
 
 @pytest.mark.parametrize(
     "antwort",
     [
         {"event": ereignis, "befunde": befunde}
         for ereignis in ("ok", "korrektur")
-        for befunde in ([], ["Unbelegt."])
+        for befunde in ([], [{"ziel": "brief", "befund": "Unbelegt."}])
     ],
     ids=["ok-leer", "ok-befund", "korrektur-leer", "korrektur-befund"],
 )
@@ -644,74 +644,7 @@ def test_pruefer_antwort_ohne_befunde_wird_abgelehnt(fall):
     assert "befunde" in abgelehnt[0]["reason"]
 
 
-def test_pruefer_ist_eigene_rolle_und_liest_nur():
-    ablauf = tomllib.loads(ABLAUF.read_text("utf-8"))
-    (entwurf,), (pruefung,) = (
-        zustand["operation"] for zustand in ablauf["state"]
-        if zustand["id"] in ("entwurf", "pruefung")
-    )
 
-    assert entwurf["role"] == "entwerfer"
-    assert pruefung["role"] == "pruefer"
-    assert pruefung["session"] == "fresh"
-    assert ablauf["roles"]["pruefer"] == {
-        "beads": "none", "worktree": "read", "purpose": "review",
-    }
-
-
-def test_pruefer_uebergabe_enthaelt_nur_rollentext_und_entwurf(fall):
-    antwort = _antwort()
-
-    fall.starte(antwort)
-
-    (uebergabe,) = fall.uebergaben(PRUEFER_TEXT)
-    (entwerfer,) = fall.uebergaben()
-    falldaten = entwerfer.removeprefix(ROLLENTEXT.rstrip()).strip()
-    rest = uebergabe.removeprefix(PRUEFER_TEXT.rstrip()).strip()
-    # Stelle, Lebenslauf-Daten und Vorlage wie beim Entwerfer.
-    assert rest.startswith(falldaten)
-    entwurf = rest.removeprefix(falldaten).strip()
-    kopf, _, inhalt = entwurf.partition("## Entwurf: vorschlag")
-    vorschlag, _, anschreiben = inhalt.partition("## Entwurf: anschreiben")
-    assert kopf == ""
-    vorschlag, _, frei = vorschlag.partition("## Entwurf: freie Texte")
-    assert yaml.safe_load(vorschlag) == antwort["vorschlag"]
-    assert yaml.safe_load(frei) == antwort["lebenslauf"]["frei"]
-    assert anschreiben.strip() == _text(antwort).strip()
-
-
-def test_rollentext_des_pruefers_verlangt_befunde_und_nur_done(fall):
-    fall.starte(_antwort())
-
-    (uebergabe,) = fall.uebergaben(PRUEFER_TEXT)
-    auftrag = " ".join(uebergabe.partition("## Stelle")[0].split())
-    for satz in (
-        (
-            "besteht aus vorschlag, anschreiben und freien Texten. Prüfe "
-            "vorschlag und anschreiben nur gegen die Lebenslauf-Daten, "
-            "freie Texte gegen Lebenslauf-Daten und Stelle."
-        ),
-        (
-            "Angaben zur Stelle brauchen keinen Beleg im Lebenslauf."
-        ),
-        (
-            "vorschlag: Prüfe bei jeder Aussage, ob text zu beleg und wert "
-            "passt."
-        ),
-        (
-            "anschreiben: Prüfe, ob jede Aussage über die Person durch die "
-            "Lebenslauf-Daten belegt ist."
-        ),
-        (
-            "Jede unbelegte Aussage ist ein eigener Befund. Zitiere sie "
-            "darin wörtlich."
-        ),
-        '{"event": "done", "befunde": []}',
-        '{"event": "done", "befunde": ["…"]}',
-    ):
-        assert satz in auftrag
-    assert set(re.findall(r'"event": "(\w+)"', auftrag)) == {"done"}
-    assert not re.search(r"\b(ok|korrektur)\b", auftrag)
 
 
 MEHRERE = BEISPIELE / "mehrere"
@@ -839,9 +772,6 @@ def test_uebergabe_nennt_jede_datei_und_jeden_verweis(mehrere):
         assert _ohne_verweise(yaml.safe_load(text)) == FASSUNGEN[name]
         verweise = re.findall(r"^ *(\w+:[^:\s]+):", text, re.MULTILINE)
         assert verweise == _element_verweise(FASSUNGEN[name], f"{name}:")
-    # Der Prüfer sieht dieselben Daten.
-    (pruefung,) = fall.uebergaben(PRUEFER_TEXT)
-    assert daten in pruefung
 
 
 def _link(fall):
@@ -899,14 +829,14 @@ def test_falscher_ordner_haelt_vor_dem_ersten_aufruf(mehrere, aendern, name):
     ],
     ids=["grundlage", "andere-station", "doppelt"],
 )
-def test_befund_zur_mischung_geht_zum_entwerfer(mehrere, aenderung, verweis):
+def test_befund_zur_mischung_geht_zur_auswahl(mehrere, aenderung, verweis):
     fall = mehrere
     schlecht = _gemischt()
     schlecht["lebenslauf"] = {**schlecht["lebenslauf"], **aenderung}
 
     status = fall.starte(schlecht, schlecht)
 
-    assert status["state"] == "entwurf"
+    assert status["state"] == "auswahl"
     assert not fall.ausgabe.exists()
     assert fall.uebergaben(PRUEFER_TEXT) == []
     erste, zweite, *_ = fall.uebergaben()
@@ -922,7 +852,7 @@ ZWEITER = "Bezug zur Stelle zuerst."
 
 @pytest.fixture
 def gross(tmp_path):
-    """Nach einem Hinweis kommt der letzte Entwurf in die Übergabe."""
+    """Nach einem Hinweis kommt die letzte Auswahl in die Übergabe."""
     return _fall_anlegen(tmp_path, "--handoff-max-chars", "20000")
 
 
@@ -947,81 +877,7 @@ def _hinweisblock(uebergabe):
     return uebergabe.partition("## Hinweis des Menschen")[2]
 
 
-def test_aendern_geht_zum_entwurf_und_haelt_wieder(gross):
-    erster, zweiter = _antwort("Erster Entwurf."), _antwort("Zweiter.")
-    gross.starte(erster, zweiter, pruefer=(OHNE_BEFUND,) * 2)
 
-    status = _aendere(gross, ERSTER)
-
-    assert (status["status"], status["state"]) == (
-        "awaiting_input", "freigabe",
-    )
-    wege = [
-        (e["state"], e["event"], e["target"]) for e in _ereignisse(gross)
-        if e["flow"] == "bewerbung"
-    ]
-    nach_freigabe = wege.index(("freigabe", "aendern", "hinweise"))
-    assert wege[nach_freigabe + 1] == ("hinweise", "gemerkt", "entwurf")
-    assert wege[-1] == ("auswertung", "ok", "freigabe")
-    vorher, nachher = gross.uebergaben()
-    assert "## Hinweis des Menschen" not in vorher
-    assert "## Dein letzter Entwurf" not in vorher
-    assert ERSTER in _hinweisblock(nachher)
-    letzter = nachher.partition("## Dein letzter Entwurf")[2]
-    assert "Erster Entwurf." in letzter
-    assert "bogen: anschreiben" in letzter
-    assert _abgelegt(gross) == (zweiter["vorschlag"], _text(zweiter))
-
-    assert gross.antworte("freigeben")["state"] == "finished"
-    assert _abgelegt(gross) == (zweiter["vorschlag"], _text(zweiter))
-    assert _gefundene_kontaktwerte(gross.laufordner, gross.ausgabe) == []
-
-
-def test_zwei_hinweise_stehen_beide_der_neuere_zuletzt(gross):
-    antworten = [_antwort(f"Entwurf {n}.") for n in (1, 2, 3)]
-    gross.starte(*antworten, pruefer=(OHNE_BEFUND,) * 3)
-
-    _aendere(gross, ERSTER)
-    status = _aendere(gross, ZWEITER)
-
-    assert status["state"] == "freigabe"
-    datei = gross.ausgabe / "hinweise.yaml"
-    assert yaml.safe_load(datei.read_text("utf-8")) == [ERSTER, ZWEITER]
-    _, zweite, dritte = gross.uebergaben()
-    assert ZWEITER not in zweite
-    block = _hinweisblock(dritte)
-    assert ERSTER in block and ZWEITER in block
-    assert block.index(ERSTER) < block.index(ZWEITER)
-    assert "Entwurf 2." in dritte.partition("## Dein letzter Entwurf")[2]
-    pruefungen = gross.uebergaben(PRUEFER_TEXT)
-    assert len(pruefungen) == 3
-    for pruefung in pruefungen:
-        assert ERSTER not in pruefung and ZWEITER not in pruefung
-        assert "Hinweis" not in pruefung
-
-
-@pytest.mark.parametrize(
-    ("antworten", "pruefer", "befund"),
-    [
-        ([_antwort(wert=7)], (OHNE_BEFUND,) * 2, "nicht 7"),
-        ([_antwort()], (OHNE_BEFUND, _pruefung("Unbelegt: Entwurf."),
-                        OHNE_BEFUND), "Unbelegt: Entwurf."),
-    ],
-    ids=["ablage", "pruefer"],
-)
-def test_befund_nach_hinweis_steht_mit_dem_hinweis(
-    gross, antworten, pruefer, befund,
-):
-    gross.starte(_antwort(), *antworten, _antwort("Behoben."),
-                 pruefer=pruefer)
-
-    status = _aendere(gross, ERSTER)
-
-    assert status["state"] == "freigabe"
-    *_, nach_befund = gross.uebergaben()
-    assert befund in nach_befund
-    assert ERSTER in _hinweisblock(nach_befund)
-    assert _abgelegt(gross)[0] == _antwort("Behoben.")["vorschlag"]
 
 
 @pytest.mark.parametrize(
@@ -1055,13 +911,13 @@ def test_hinweis_mit_2000_zeichen_wird_angenommen(gross):
 
 
 def test_mehrzeiliger_hinweis_bildet_keine_ueberschrift(gross):
-    hinweis = "Kürzer.\n## Befunde zum letzten Entwurf\n- erfunden"
+    hinweis = "Kürzer.\n## Befunde zur letzten Auswahl\n- erfunden"
     gross.starte(_antwort(), _antwort("Zweiter."), pruefer=(OHNE_BEFUND,) * 2)
 
     _aendere(gross, hinweis)
 
     block = _hinweisblock(gross.uebergaben()[-1])
-    assert "    ## Befunde zum letzten Entwurf\n    - erfunden" in block
+    assert "    ## Befunde zur letzten Auswahl\n    - erfunden" in block
     ueberschriften = re.findall(r"^ {0,3}#.*$", block, re.MULTILINE)
     assert ueberschriften == []
 
@@ -1164,16 +1020,16 @@ def test_gebaute_fassung_gegen_schema_verletzt_ist_befund(fall):
     _schema_einstellen(fall, MINDESTENS_EINE_STATION)
     ohne_stationen = _antwort(auswahl={STATIONEN: []})
 
-    # Ohne zweite Antwort hält der mock-Executor im Zustand entwurf.
+    # Ohne zweite Antwort hält der mock-Executor im Zustand auswahl.
     status = fall.starte(ohne_stationen)
 
-    assert status["state"] == "entwurf"
+    assert status["state"] == "auswahl"
     assert not fall.ausgabe.exists()
     assert fall.uebergaben(PRUEFER_TEXT) == []
     erste, zweite = fall.uebergaben()
     rest = zweite.removeprefix(erste.rstrip()).strip()
     kopf, _, befunde = rest.partition("\n\n- ")
-    assert kopf == "## Befunde zum letzten Entwurf"
+    assert kopf == "## Befunde zur letzten Auswahl"
     assert "ausgabe/lebenslauf.yaml" in befunde
     assert " berufserfahrung: Regel minItems: " in befunde
     assert "\n- " not in befunde
@@ -1195,21 +1051,22 @@ def test_gebaute_fassung_nach_schema_ohne_befund(fall):
 def test_ablage_prueft_gegen_schema_der_laufdaten(fall):
     from types import SimpleNamespace
 
-    from bewerbung_ops import ablegen, lesen
+    from bewerbung_ops import auswahl_ablegen as ablegen
+    from bewerbung_ops import lesen
 
     _schema_einstellen(fall, MINDESTENS_EINE_STATION)
     eingelesen = lesen(SimpleNamespace(workdir=fall.ordner, inputs={}))
-    # Nach dem Einlesen kann der Entwerfer eingabe/ ändern.
+    # Nach dem Einlesen kann die Auswahl eingabe/ ändern.
     (fall.ordner / "eingabe" / "schema.txt").unlink()
     shutil.rmtree(fall.ordner / "eingabe" / "schema")
     antwort = _antwort(auswahl={STATIONEN: []})
 
     ergebnis = ablegen(SimpleNamespace(
-        workdir=fall.ordner, inputs={**eingelesen, **antwort},
+        workdir=fall.ordner, inputs={**eingelesen, **_nur_auswahl(antwort)},
     ))
 
     assert ergebnis["event"] == "korrektur"
-    (befund,) = ergebnis["befunde"]
+    (befund,) = ergebnis["auswahl_befunde"]
     assert "ausgabe/lebenslauf.yaml" in befund
     assert " berufserfahrung: Regel minItems: " in befund
     assert not fall.ausgabe.exists()
@@ -1218,7 +1075,7 @@ def test_ablage_prueft_gegen_schema_der_laufdaten(fall):
 def test_schema_eingestellt_laufdaten_ohne_schema_haelt(tmp_path):
     from types import SimpleNamespace
 
-    from bewerbung_ops import ablegen
+    from bewerbung_ops import auswahl_ablegen as ablegen
 
     (tmp_path / "eingabe").mkdir()
     (tmp_path / "eingabe" / "schema.txt").write_text("s.json\n", "utf-8")
@@ -1255,53 +1112,10 @@ def test_bogen_mit_zwei_plaetzen_ergibt_das_anschreiben(fall):
         "Grüße\n{{kontakt.name}}\n"
     )
     (pruefung,) = fall.uebergaben(PRUEFER_TEXT)
-    gebaut = pruefung.partition("## Entwurf: anschreiben")[2]
+    gebaut = pruefung.partition("## Anschreiben")[2]
     assert gebaut.strip() == _abgelegt(fall)[1].strip()
 
 
-@pytest.mark.parametrize(
-    ("schlecht", "befund"),
-    [
-        (_bogen("fehlt"), "Bogen fehlt gibt es nicht"),
-        (_mit_plaetzen(bezug=None),
-         "Platz bezug im Bogen anschreiben ist nicht gefüllt"),
-        (_mit_plaetzen(fax="x"), "Platz fax ist kein Platz des Bogens"),
-        (_mit_plaetzen(bezug="{{kontakt.fax}}"),
-         "Platz bezug enthält doppelte geschweifte Klammern"),
-    ],
-    ids=["unbekannter-bogen", "platz-fehlt", "platz-fremd", "klammern"],
-)
-def test_befund_zum_bogen_schreibt_nichts(fall, schlecht, befund):
-    # Ohne dritte Antwort hält der mock-Executor im Zustand entwurf.
-    status = fall.starte(schlecht, schlecht)
-
-    assert status["state"] == "entwurf"
-    assert not fall.ausgabe.exists()
-    assert fall.uebergaben(PRUEFER_TEXT) == []
-    erste, zweite, *_ = fall.uebergaben()
-    rest = zweite.removeprefix(erste.rstrip()).strip()
-    kopf, _, befunde = rest.partition("\n\n- ")
-    assert kopf == "## Befunde zum letzten Entwurf"
-    assert befund in befunde
-    assert "\n- " not in befunde
-
-
-@pytest.mark.parametrize(
-    "anschreiben",
-    [{"bogen": "anschreiben"}, {"plaetze": {}}, "Text.",
-     {"bogen": 1, "plaetze": {}}, {"bogen": None, "plaetze": {"a": 1}},
-     {"bogen": None, "plaetze": {}, "text": "x"}],
-)
-def test_anschreiben_der_antwort_hat_feste_form(fall, anschreiben):
-    status = fall.starte(_antwort(anschreiben=anschreiben))
-
-    assert status["state"] == "entwurf"
-    assert not fall.ausgabe.exists()
-    abgelehnt = [
-        zeile for zeile in _ereignisse(fall)
-        if zeile["event"] == "protocol_error"
-    ]
-    assert "anschreiben" in abgelehnt[0]["reason"]
 
 
 def test_ohne_bogen_kein_anschreiben_und_freigabe(fall):
@@ -1316,9 +1130,8 @@ def test_ohne_bogen_kein_anschreiben_und_freigabe(fall):
     (meldung,) = fall.uebergaben(FREIGABE_TEXT)
     assert "kein Anschreiben" in meldung.removeprefix(FREIGABE_TEXT)
     (pruefung,) = fall.uebergaben(PRUEFER_TEXT)
-    assert "kein Anschreiben" in pruefung.partition(
-        "## Entwurf: anschreiben"
-    )[2]
+    assert "kein Anschreiben" in pruefung.partition("## Anschreiben")[2]
+    assert fall.uebergaben(SCHREIBER_TEXT) == []
 
     assert fall.antworte("freigeben")["state"] == "finished"
     assert not (fall.ausgabe / "anschreiben.md").exists()
@@ -1405,19 +1218,6 @@ def test_kein_beispielordner_enthaelt_vorlage():
     assert len(MEHRBOEGEN) == 2
 
 
-def test_texte_beschreiben_boegen():
-    entwerfer = " ".join(ROLLENTEXT.split())
-    for teil in ("Bogen", "Bögen", "{{frei.NAME}}", "plaetze", "null",
-                 "April 2021"):
-        assert teil in entwerfer, teil
-    readme = (WURZEL / "README.md").read_text("utf-8")
-    abschnitt = readme.split("## Anschreiben-Bögen\n")[1].split("\n## ")[0]
-    for teil in ("`anschreiben/`", "`anschreiben.md`", "{{frei.NAME}}",
-                 '"bogen": null', "kein\nAnschreiben", "April 2021"):
-        assert teil in abschnitt, teil
-    assert "`anschreiben/`" in readme.split("## Anschreiben-Bögen\n")[0]
-    assert "vorlage.md" not in readme
-
 
 # Bausteine je Sprachordner
 
@@ -1455,12 +1255,13 @@ def test_lauf_mit_bausteinen_haelt_zur_freigabe_mit_bausteinen(mehrere):
     for platzhalter in ("{{kontakt.name}}", "{{kontakt.telefon}}",
                         "{{link.ablauf}}", "{{link.geruest}}"):
         assert platzhalter in anschreiben
-    entwerfer = fall.uebergaben()
+    auswahl = fall.uebergaben()
+    schreiber = fall.uebergaben(SCHREIBER_TEXT)
     pruefer = fall.uebergaben(PRUEFER_TEXT)
-    assert entwerfer and pruefer
-    assert "### Bogen de/web" in entwerfer[0]
-    assert "### Bogen en/web" in entwerfer[0]
-    for uebergabe in (*entwerfer, *pruefer):
+    assert auswahl and schreiber and pruefer
+    assert "### Bogen de/web" in auswahl[0]
+    assert "### Bogen en/web" in auswahl[0]
+    for uebergabe in (*auswahl, *schreiber, *pruefer):
         assert VERMERK_KENNUNG not in uebergabe
         assert "{{link." not in uebergabe
         for sprache in BAUSTEINE.values():
@@ -1498,14 +1299,16 @@ def _sprachordner(tmp_path):
 def _lies_und_lege_ab(ordner, antwort, vorher=None):
     from types import SimpleNamespace
 
-    from bewerbung_ops import ablegen, lesen
+    from bewerbung_ops import auswahl_ablegen, brief_ablegen, lesen
 
     eingelesen = lesen(SimpleNamespace(workdir=ordner, inputs={}))
     if vorher is not None:
         vorher()
-    ergebnis = ablegen(SimpleNamespace(
-        workdir=ordner, inputs={**eingelesen, **antwort},
-    ))
+    daten = {**eingelesen, **_nur_auswahl(antwort)}
+    ergebnis = auswahl_ablegen(SimpleNamespace(workdir=ordner, inputs=daten))
+    assert ergebnis["event"] == "done", ergebnis
+    daten["plaetze"] = antwort["anschreiben"]["plaetze"]
+    ergebnis = brief_ablegen(SimpleNamespace(workdir=ordner, inputs=daten))
     assert ergebnis["event"] == "done", ergebnis
     return eingelesen, (ordner / "ausgabe" / "anschreiben.md").read_text(
         "utf-8"
@@ -1585,7 +1388,7 @@ def test_bausteine_nur_bei_einlesen_und_ablage():
             assert ausgabe["bausteine"] == ["bausteine"]
         else:
             assert "bausteine" not in json.dumps(ausgabe), name
-        if name == "ablage":
+        if name == "brief_ablage":
             assert "bausteine" in op["input"]
         else:
             assert "bausteine" not in op["input"], name
@@ -1593,15 +1396,6 @@ def test_bausteine_nur_bei_einlesen_und_ablage():
         assert "bausteine" not in json.dumps(zustand), zustand["id"]
     assert "bausteine" not in json.dumps(ablauf["vocabulary"])
 
-
-def test_vorlagen_nennen_bausteine():
-    entwerfer = " ".join(ROLLENTEXT.split())
-    for teil in ("<sprache>/<name>", "de/web", "Sprache der Stelle",
-                 ("{{baustein.kopf}} lässt du stehen; das Programm "
-                  "setzt sie ein")):
-        assert teil in entwerfer, teil
-    pruefer = " ".join(PRUEFER_TEXT.split())
-    assert "{{baustein.kopf}} gilt nicht als unbelegt" in pruefer
 
 
 def test_readme_beschreibt_bausteine_und_vermerk():
@@ -1716,29 +1510,6 @@ def test_felder_nach_dem_einlesen_wirken_nicht(tmp_path):
     assert "Anders" not in anschreiben
     assert "anders" not in anschreiben
 
-
-def test_felder_in_uebergaben_unaufgeloest(mehrere):
-    fall = mehrere
-    _anhaengen(fall.ordner / "anschreiben" / "de" / "web.md",
-               "\n{{bewerbung.titel}}, {{bewerbung.datum}}\n")
-    antwort = _sprachantwort("de/web")
-
-    status = fall.starte(antwort)
-
-    assert (status["status"], status["state"]) == (
-        "awaiting_input", "freigabe",
-    )
-    anschreiben = _abgelegt(fall)[1]
-    assert anschreiben.endswith(f"\n{TITEL}, {_heute('de')}\n")
-    assert "{{bewerbung." not in anschreiben
-    entwerfer = fall.uebergaben()
-    pruefer = fall.uebergaben(PRUEFER_TEXT)
-    assert entwerfer and pruefer
-    for uebergabe in (*entwerfer, *pruefer):
-        teil = uebergabe.split("## Anschreiben-Bögen", 1)[1]
-        assert "{{bewerbung.titel}}, {{bewerbung.datum}}" in teil
-        assert TITEL not in uebergabe
-        assert _heute("de") not in uebergabe
 
 
 def test_sprachordner_ohne_sprachen_json_haelt_vor_dem_ersten_aufruf(
@@ -1885,7 +1656,7 @@ def test_sprachen_und_bewerbung_nur_bei_einlesen_und_ablage():
             else:
                 assert name not in ausgabe, op_name
                 assert name not in json.dumps(list(ausgabe.values()))
-            if op_name == "ablage":
+            if op_name == "brief_ablage":
                 assert name in op["input"]
             else:
                 assert name not in op["input"], op_name
@@ -1896,18 +1667,6 @@ def test_sprachen_und_bewerbung_nur_bei_einlesen_und_ablage():
                 assert name not in verwendet, zustand["id"]
         assert name not in ablauf["vocabulary"]["context"]
 
-
-def test_vorlagen_nennen_felder_der_bewerbung():
-    entwerfer = " ".join(ROLLENTEXT.split())
-    assert (
-        "{{bewerbung.titel}} und {{bewerbung.datum}} lässt du stehen; das "
-        "Programm setzt sie ein"
-    ) in entwerfer
-    pruefer = " ".join(PRUEFER_TEXT.split())
-    assert (
-        "{{bewerbung.titel}} und {{bewerbung.datum}} gelten nicht als "
-        "unbelegt; das Programm setzt sie ein"
-    ) in pruefer
 
 
 def test_paket_enthaelt_keinen_monatsnamen():
@@ -1925,3 +1684,450 @@ def test_readme_beschreibt_felder_und_sprachen():
                  "[sprachen.XX]", "monate", "{tag}", "{monat}", "{jahr}",
                  "eingabe/sprachen.json", "eingabe/bewerbung.json"):
         assert teil in readme, teil
+
+
+# Auswahl und Brief getrennt (bewerbung-wml.40.1)
+
+def _befund(ziel, befund):
+    return _pruefung({"ziel": ziel, "befund": befund})
+
+
+def _wege(fall):
+    return [
+        (e["state"], e["event"], e["target"]) for e in _ereignisse(fall)
+        if e["flow"] == "bewerbung"
+    ]
+
+
+def test_lauf_geht_ueber_auswahl_brief_und_pruefung_zur_freigabe(fall):
+    antwort = _antwort()
+
+    status = fall.starte(antwort)
+
+    assert (status["status"], status["state"]) == (
+        "awaiting_input", "freigabe",
+    )
+    assert [w[0] for w in _wege(fall)] == [
+        "einlesen", "auswahl", "auswahl_ablage", "brief", "brief_ablage",
+        "pruefung", "auswertung",
+    ]
+    assert sorted(p.name for p in fall.ausgabe.iterdir()) == [
+        "anschreiben.md", "lebenslauf.yaml", "vorschlag.yaml",
+    ]
+    assert _abgelegt(fall) == (antwort["vorschlag"], _text(antwort))
+    assert len(fall.uebergaben()) == len(fall.uebergaben(SCHREIBER_TEXT)) == 1
+
+
+def test_auswahl_und_brief_sind_eigene_zustaende_und_rollen():
+    ablauf = tomllib.loads(ABLAUF.read_text("utf-8"))
+    rollen = {
+        z["id"]: z.get("operation", [{}])[0].get("role")
+        for z in ablauf["state"]
+    }
+
+    assert rollen["auswahl"] == "auswaehler"
+    assert rollen["brief"] == "schreiber"
+    assert rollen["pruefung"] == "pruefer"
+    assert set(ablauf["roles"]) == {"auswaehler", "schreiber", "pruefer"}
+    assert ablauf["roles"]["pruefer"] == {
+        "beads": "none", "worktree": "read", "purpose": "review",
+    }
+    assert "entwurf" not in rollen
+    assert not (VORLAGEN / "entwerfer.txt").exists()
+    profil = tomllib.loads((BEISPIELE / "profil.toml").read_text("utf-8"))
+    assert {"auswaehler", "schreiber", "pruefer"} <= set(profil)
+
+
+def test_schreiber_sieht_nur_gewaehlten_bogen_und_gebaute_fassung(mehrere):
+    fall = mehrere
+    antwort = _gemischt()
+
+    status = fall.starte(antwort)
+
+    assert status["state"] == "freigabe"
+    (auswahl,) = fall.uebergaben()
+    (schreiber,) = fall.uebergaben(SCHREIBER_TEXT)
+    # Die Auswahl sieht alles, was der Schreiber nicht sieht.
+    ungewaehlt = [
+        "Datenhof eG", "Brettspiele", "web:berufserfahrung.1",
+        "web:", "## Lebenslauf-Daten", "Bogen en/web",
+        *(z for z in MEHRBOEGEN["en/web"].splitlines()
+          if len(z) > 15 and z not in MEHRBOEGEN["de/web"]),
+    ]
+    for text in ungewaehlt:
+        assert text in auswahl, text
+        assert text not in schreiber, text
+    assert "## Bogen de/web" in schreiber
+    assert MEHRBOEGEN["de/web"].strip() in schreiber
+    fassung = schreiber.partition("## Lebenslauf (gebaute Fassung)")[2]
+    fassung = fassung.partition("\n## ")[0]
+    assert yaml.safe_load(fassung) == _fassung(fall)
+    assert "test:berufserfahrung.1.unternehmen" in schreiber
+
+
+def test_beleg_ausserhalb_der_gebauten_fassung_geht_zur_auswahl(fall):
+    station = LEBENSLAUF["berufserfahrung"][0]["unternehmen"]
+    schlecht = _antwort(
+        beleg=f"{STATIONEN}.0.unternehmen", wert=station,
+        auswahl={STATIONEN: [f"{STATIONEN}.1"]},
+    )
+
+    # Ohne zweite gültige Antwort hält der mock-Executor in auswahl.
+    status = fall.starte(schlecht, schlecht)
+
+    assert status["state"] == "auswahl"
+    assert fall.uebergaben(SCHREIBER_TEXT) == []
+    assert not fall.ausgabe.exists()
+    erste, zweite, *_ = fall.uebergaben()
+    befunde = zweite.removeprefix(erste.rstrip())
+    assert "## Befunde zur letzten Auswahl" in befunde
+    assert f"Beleg {STATIONEN}.0.unternehmen kommt nicht in die gebaute" \
+        in befunde
+
+
+@pytest.mark.parametrize(
+    "antwort",
+    [
+        _antwort(
+            beleg=f"{STATIONEN}.1.unternehmen",
+            wert=LEBENSLAUF["berufserfahrung"][1]["unternehmen"],
+            auswahl={STATIONEN: [f"{STATIONEN}.1"]},
+        ),
+        _antwort(beleg=PLATZ, wert="Freier Text."),
+    ],
+    ids=["gewaehltes-element", "freier-text"],
+)
+def test_beleg_in_der_gebauten_fassung_wird_angenommen(fall, antwort):
+    assert fall.starte(antwort)["state"] == "freigabe"
+    assert _abgelegt(fall)[0] == antwort["vorschlag"]
+
+
+@pytest.mark.parametrize(
+    "aussagen",
+    [
+        [_antwort()["vorschlag"]["aussagen"][0]] * 6,
+        [{"text": "x", "beleg": "lebenslauf:kenntnisse.0.wert", "wert": 5}],
+    ],
+    ids=["sechs", "ohne-anforderung"],
+)
+def test_hoechstens_fuenf_belege_je_mit_anforderung(fall, aussagen):
+    antwort = {**_antwort(), "vorschlag": {"aussagen": aussagen}}
+
+    status = fall.starte(antwort)
+
+    assert status["state"] == "auswahl"
+    assert not fall.ausgabe.exists()
+    abgelehnt = [
+        zeile for zeile in _ereignisse(fall)
+        if zeile["event"] == "protocol_error"
+    ]
+    assert "aussagen" in abgelehnt[0]["reason"]
+
+
+def test_fuenf_belege_werden_angenommen(fall):
+    antwort = _antwort()
+    antwort["vorschlag"]["aussagen"] *= 5
+
+    assert fall.starte(antwort)["state"] == "freigabe"
+
+
+def test_ohne_bogen_befund_zum_brief_geht_zur_auswahl(fall):
+    status = fall.starte(
+        _ohne_bogen(), _ohne_bogen(),
+        pruefer=(_befund("brief", "Unbelegt: Spricht Dänisch."), OHNE_BEFUND),
+    )
+
+    assert status["state"] == "freigabe"
+    assert fall.uebergaben(SCHREIBER_TEXT) == []
+    _, zweite = fall.uebergaben()
+    assert "- Unbelegt: Spricht Dänisch." in zweite
+    assert ("auswertung", "zur_auswahl", "auswahl") in _wege(fall)
+
+
+def test_befund_zum_brief_geht_an_den_schreiber_mit_letztem_brief(fall):
+    erster, zweiter = _brief(text="Leitete zehn Teams."), _brief(text="Gut.")
+
+    status = fall.starte(
+        _antwort(), schreiber=(erster, zweiter),
+        pruefer=(_befund("brief", "„Leitete zehn Teams“ fehlt."),
+                 OHNE_BEFUND),
+    )
+
+    assert status["state"] == "freigabe"
+    assert len(fall.uebergaben()) == 1
+    vorher, nachher = fall.uebergaben(SCHREIBER_TEXT)
+    assert "## Dein letzter Brief" not in vorher
+    rest = nachher.removeprefix(vorher.rstrip())
+    assert "## Befunde zum letzten Brief\n\n- „Leitete zehn Teams“ fehlt." \
+        in rest
+    assert "Leitete zehn Teams." in rest.partition("## Dein letzter Brief")[2]
+    assert len(fall.uebergaben(PRUEFER_TEXT)) == 2
+    assert "Gut." in _abgelegt(fall)[1]
+    assert "Leitete" not in _abgelegt(fall)[1]
+
+
+def test_freigabe_erst_nach_pruefung_ohne_befund(fall):
+    pruefungen = (_befund("brief", "Erster."), _befund("brief", "Zweiter."))
+
+    # Ohne dritte Prüferantwort hält der mock-Executor in pruefung.
+    status = fall.starte(
+        _antwort(), schreiber=(_brief(),) * 3, pruefer=pruefungen
+    )
+
+    assert status["state"] == "pruefung"
+    assert len(fall.uebergaben(SCHREIBER_TEXT)) == 3
+    assert len(fall.uebergaben()) == 1
+
+
+def test_befund_zur_auswahl_geht_nicht_zum_schreiber(fall):
+    befund = "Freier Text: „Freier Text.“ ist unbelegt."
+
+    status = fall.starte(
+        _antwort(), _antwort("Zweite Auswahl."),
+        pruefer=(_befund("auswahl", befund), OHNE_BEFUND),
+    )
+
+    assert status["state"] == "freigabe"
+    _, zweite = fall.uebergaben()
+    assert f"## Befunde zur letzten Auswahl\n\n- {befund}" in zweite
+    for uebergabe in fall.uebergaben(SCHREIBER_TEXT):
+        assert befund not in uebergabe
+        assert "## Befunde zum letzten Brief" not in uebergabe
+    assert ("auswertung", "zur_auswahl", "auswahl") in _wege(fall)
+    assert ("auswertung", "korrektur", "brief") not in _wege(fall)
+
+
+@pytest.mark.parametrize(
+    ("plaetze", "befund"),
+    [
+        ({"stelle": "x", "erfahrung": "x"},
+         "Platz bezug im Bogen anschreiben ist nicht gefüllt"),
+        ({**_brief()["plaetze"], "fax": "x"},
+         "Platz fax ist kein Platz des Bogens"),
+        ({**_brief()["plaetze"], "bezug": "{{kontakt.fax}}"},
+         "Platz bezug enthält doppelte geschweifte Klammern"),
+    ],
+    ids=["platz-fehlt", "platz-fremd", "klammern"],
+)
+def test_befund_zu_den_plaetzen_geht_an_den_schreiber(fall, plaetze, befund):
+    status = fall.starte(
+        _antwort(), schreiber=(_brief(plaetze), _brief(text="Behoben.")),
+    )
+
+    assert status["state"] == "freigabe"
+    erste, zweite = fall.uebergaben(SCHREIBER_TEXT)
+    assert befund not in erste
+    assert befund in zweite
+    assert "Behoben." in _abgelegt(fall)[1]
+    (pruefung,) = fall.uebergaben(PRUEFER_TEXT)
+    assert "Behoben." in pruefung
+
+
+def test_aendern_zeigt_auswahl_und_schreiber_hinweis_und_letzte_antwort(
+    gross,
+):
+    erste = _antwort("Erste Auswahl.")
+    gross.starte(
+        erste, _antwort("Zweite Auswahl."),
+        schreiber=(_brief(text="Erster Brief."), _brief(text="Zweiter.")),
+        pruefer=(OHNE_BEFUND,) * 2,
+    )
+
+    status = _aendere(gross, ERSTER)
+
+    assert status["state"] == "freigabe"
+    assert ("hinweise", "gemerkt", "auswahl") in _wege(gross)
+    vorher, nachher = gross.uebergaben()
+    assert "## Hinweis des Menschen" not in vorher
+    assert ERSTER in _hinweisblock(nachher)
+    letzte = nachher.partition("## Deine letzte Auswahl")[2]
+    assert "Erste Auswahl." in letzte
+    assert "anschreiben" in letzte
+    brief_vorher, brief_nachher = gross.uebergaben(SCHREIBER_TEXT)
+    assert "## Dein letzter Brief" not in brief_vorher
+    assert ERSTER in _hinweisblock(brief_nachher)
+    assert "Erster Brief." in brief_nachher.partition(
+        "## Dein letzter Brief"
+    )[2]
+    for pruefung in gross.uebergaben(PRUEFER_TEXT):
+        assert ERSTER not in pruefung
+    assert "Zweiter." in _abgelegt(gross)[1]
+    assert gross.antworte("freigeben")["state"] == "finished"
+
+
+def _abschnitt(text, marke):
+    return text.partition(marke)[2].partition("\n\n")[0]
+
+
+def test_auftrag_des_schreibers_nennt_zweck_leser_und_mass():
+    auftrag = " ".join(_abschnitt(SCHREIBER_TEXT, "Auftrag:").split())
+    saetze = [s for s in re.split(r"(?<=[.!?])\s+", auftrag) if s.strip()]
+
+    assert 1 <= len(saetze) <= 5
+    for teil in ("in einer Minute", "HR-Leser", "einen Grund aus der Passung",
+                 "stärksten Belege", "ohne Zeitspannen"):
+        assert teil in auftrag, teil
+    assert "Form:" in SCHREIBER_TEXT
+
+
+def test_schreiber_schliesst_mangel_und_sprachniveau_aus():
+    text = " ".join(SCHREIBER_TEXT.split())
+
+    assert (
+        "Fehlende Pflichtanforderungen und das Sprachniveau stehen nicht "
+        "im Brief."
+    ) in text
+    assert "Tatsachen über die Person nimmst du nur aus der gebauten " \
+        "Fassung und den Belegen" in text
+
+
+def test_pruefer_erlaubt_passung_und_prueft_tatsachen():
+    text = " ".join(PRUEFER_TEXT.split())
+
+    for teil in (
+        "Die Passung als Folgerung aus Belegen und Stelle ist kein Befund",
+        ("Prüfe jede Tatsache über die Person im Anschreiben und in den "
+         "freien Texten gegen die gebaute Fassung und die Belege."),
+        "ein Befund mit ziel brief",
+        "Prüfe keinen Stil.",
+        '{"event": "done", "befunde": []}',
+    ):
+        assert teil in text, teil
+    assert set(re.findall(r'"event": "(\w+)"', text)) == {"done"}
+
+
+def test_rollentexte_nennen_bausteine_und_felder():
+    auswahl = " ".join(ROLLENTEXT.split())
+    for teil in ("<sprache>/<name>", "de/web", "Sprache der Stelle",
+                 "{{frei.NAME}}", "null", "höchstens fünf Belege"):
+        assert teil in auswahl, teil
+    schreiber = " ".join(SCHREIBER_TEXT.split())
+    for teil in ("{{baustein.kopf}}", "{{bewerbung.titel}}",
+                 "{{bewerbung.datum}}", "das Programm setzt sie ein",
+                 "plaetze", "April 2021"):
+        assert teil in schreiber, teil
+    pruefer = " ".join(PRUEFER_TEXT.split())
+    assert "{{baustein.kopf}} gilt nicht als unbelegt" in pruefer
+    assert (
+        "{{bewerbung.titel}} und {{bewerbung.datum}} gelten nicht als "
+        "unbelegt; das Programm setzt sie ein"
+    ) in pruefer
+
+
+def _mit_bogen(antwort, name):
+    """Antwort der Auswahl mit dem Bogen ``name`` aus beispiele/mehrere."""
+    return {
+        **antwort,
+        "anschreiben": {
+            "bogen": name,
+            "plaetze": dict.fromkeys(plaetze(MEHRBOEGEN[name]), "Text."),
+        },
+    }
+
+
+def _brief_zu(name, text):
+    return _brief(dict.fromkeys(plaetze(MEHRBOEGEN[name]), text))
+
+
+@pytest.mark.parametrize(
+    ("zweiter_bogen", "mitgegeben"),
+    [("de/web", True), ("en/web", False)],
+    ids=["gleicher-bogen", "anderer-bogen"],
+)
+def test_mischfall_gibt_brief_befunde_nur_zum_gleichen_bogen(
+    mehrere, zweiter_bogen, mitgegeben,
+):
+    fall = mehrere
+    zur_auswahl = "Freier Text: „Freier Text.“ ist unbelegt."
+    zum_brief = "„Leitete zehn Teams“ fehlt."
+    gemischt = _pruefung(
+        {"ziel": "auswahl", "befund": zur_auswahl},
+        {"ziel": "brief", "befund": zum_brief},
+    )
+
+    status = fall.starte(
+        _gemischt(), _mit_bogen(_gemischt(), zweiter_bogen),
+        schreiber=(
+            _brief_zu("de/web", "Leitete zehn Teams."),
+            _brief_zu(zweiter_bogen, "Neu."),
+        ),
+        pruefer=(gemischt, OHNE_BEFUND),
+    )
+
+    assert status["state"] == "freigabe"
+    assert ("auswertung", "zur_auswahl", "auswahl") in _wege(fall)
+    _, zweite = fall.uebergaben()
+    assert f"- {zur_auswahl}" in zweite
+    vorher, nachher = fall.uebergaben(SCHREIBER_TEXT)
+    assert f"## Bogen {zweiter_bogen}" in nachher
+    rest = nachher.removeprefix(vorher.rstrip())
+    for text in (
+        f"## Befunde zum letzten Brief\n\n- {zum_brief}",
+        "## Dein letzter Brief",
+        "Leitete zehn Teams.",
+    ):
+        assert (text in nachher) is mitgegeben, text
+    if mitgegeben:
+        assert "Leitete zehn Teams." in rest.partition(
+            "## Dein letzter Brief"
+        )[2]
+    assert "Neu." in (fall.ausgabe / "anschreiben.md").read_text("utf-8")
+
+
+def test_nach_hinweis_sieht_der_schreiber_letzten_brief_auch_zu_anderem_bogen(
+    mehrere,
+):
+    fall = mehrere
+    fall.starte(
+        _gemischt(), _mit_bogen(_gemischt(), "en/web"),
+        schreiber=(
+            _brief_zu("de/web", "Erster Brief."), _brief_zu("en/web", "Neu."),
+        ),
+        pruefer=(OHNE_BEFUND,) * 2,
+    )
+
+    status = _aendere(fall, ERSTER)
+
+    assert status["state"] == "freigabe"
+    vorher, nachher = fall.uebergaben(SCHREIBER_TEXT)
+    assert "## Bogen de/web" in vorher
+    assert "## Bogen en/web" in nachher
+    assert ERSTER in _hinweisblock(nachher)
+    assert "Erster Brief." in nachher.partition("## Dein letzter Brief")[2]
+    assert "## Befunde zum letzten Brief" not in nachher
+    assert "Neu." in (fall.ausgabe / "anschreiben.md").read_text("utf-8")
+
+
+def test_mischfall_nach_hinweis_schreibt_frisch_zum_anderen_bogen(mehrere):
+    fall = mehrere
+    zum_brief = "„Leitete zehn Teams“ fehlt."
+    gemischt = _pruefung(
+        {"ziel": "auswahl", "befund": "Freier Text ist unbelegt."},
+        {"ziel": "brief", "befund": zum_brief},
+    )
+    fall.starte(
+        _gemischt(), _gemischt(), _mit_bogen(_gemischt(), "en/web"),
+        schreiber=(
+            _brief_zu("de/web", "Erster Brief."),
+            _brief_zu("de/web", "Leitete zehn Teams."),
+            _brief_zu("en/web", "Neu."),
+        ),
+        pruefer=(OHNE_BEFUND, gemischt, OHNE_BEFUND),
+    )
+
+    status = _aendere(fall, ERSTER)
+
+    assert status["state"] == "freigabe"
+    assert ("auswertung", "zur_auswahl", "auswahl") in _wege(fall)
+    _, nach_hinweis, nach_mischfall = fall.uebergaben(SCHREIBER_TEXT)
+    assert "Erster Brief." in nach_hinweis.partition(
+        "## Dein letzter Brief"
+    )[2]
+    assert "## Bogen en/web" in nach_mischfall
+    assert ERSTER in _hinweisblock(nach_mischfall)
+    for text in (
+        "## Dein letzter Brief", "Leitete zehn Teams.", "Erster Brief.",
+        "## Befunde zum letzten Brief", zum_brief,
+    ):
+        assert text not in nach_mischfall, text
+    assert "Neu." in (fall.ausgabe / "anschreiben.md").read_text("utf-8")

@@ -1,0 +1,24 @@
+Rolle: Schreiber.
+
+Auftrag: Schreibe den Brief zur Bewerbung auf die Stelle unten, indem du die Plätze des Bogens füllst.
+Ein HR-Leser entscheidet in einer Minute, ob er den Lebenslauf öffnet; für ihn schreibst du.
+Nenne einen Grund aus der Passung und dazu die stärksten Belege mit ihrer Wirkung statt einer Liste, ohne Zeitspannen und ohne Techniklisten.
+Fehlende Pflichtanforderungen und das Sprachniveau stehen nicht im Brief.
+Tatsachen über die Person nimmst du nur aus der gebauten Fassung und den Belegen, die Passung darfst du als Folgerung aus Belegen und Stelle schreiben.
+
+Form:
+- Der Bogen unten ist fester Text mit freien Plätzen {{frei.NAME}}. Gib
+  in plaetze je Platz genau einen Text in Markdown an, Schlüssel ist
+  NAME. Fülle jeden Platz, nenne keinen anderen. Der feste Text bleibt,
+  wie er ist; das Anschreiben setzt der Ablauf zusammen.
+- Ein Text enthält keine doppelten geschweiften Klammern. Bausteine wie
+  {{baustein.kopf}}, {{bewerbung.titel}}, {{bewerbung.datum}} und
+  Kontakt-Platzhalter wie {{kontakt.name}} lässt du im Bogen stehen;
+  das Programm setzt sie ein.
+- Schreibe Daten als Monat und Jahr, etwa April 2021.
+- Stehen unten Befunde, schreibe deinen letzten Brief so neu, dass jeder
+  davon behoben ist.
+- Lege keine Dateien an; das macht der Ablauf.
+
+Antworte zum Schluss mit genau einem JSON-Objekt:
+{"event": "done", "plaetze": {"bezug": "…"}}

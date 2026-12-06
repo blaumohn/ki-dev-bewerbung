@@ -30,18 +30,20 @@ ANTWORT = {
     "event": "done",
     "vorschlag": {
         "aussagen": [
-            {"text": "Text.", "beleg": "lebenslauf:kenntnisse.0.wert", "wert": 5}
+            {"text": "Text.", "beleg": "lebenslauf:kenntnisse.0.wert",
+             "wert": 5, "anforderung": "Python"}
         ]
     },
-    "anschreiben": {
-        "bogen": "anschreiben",
-        "plaetze": {"stelle": "Text.", "bezug": "Text.", "erfahrung": "Text."},
-    },
+    "bogen": "anschreiben",
     "lebenslauf": {
         "basis": "lebenslauf",
         "auswahl": {},
         "frei": {"lebenslauf:motivation": "Freier Text."},
     },
+}
+BRIEF = {
+    "event": "done",
+    "plaetze": {"stelle": "Text.", "bezug": "Text.", "erfahrung": "Text."},
 }
 OHNE_BEFUND = {"event": "done", "befunde": []}
 BEISPIELCONFIG = (WURZEL / "beispiele" / "config.toml").read_text("utf-8")
@@ -55,8 +57,8 @@ def _rolle(name, *antworten):
     return f'[{name}]\nexecutor = "mock"\nanswers = {texte}\n'
 
 
-PRUEFER = _rolle("pruefer", OHNE_BEFUND)
-PROFIL = _rolle("entwerfer", ANTWORT) + PRUEFER
+PRUEFER = _rolle("schreiber", BRIEF) + _rolle("pruefer", OHNE_BEFUND)
+PROFIL = _rolle("auswaehler", ANTWORT) + PRUEFER
 
 
 class Anwender:
@@ -144,8 +146,8 @@ def zwei_bewerbungen(tmp_path_factory):
         anwender.daten / "basis" / "0001",
     ]
     vorher = anwender.stand(*ordner)
-    # Ohne Antwort des Entwerfers endet der zweite Lauf früh.
-    anwender.schreibe("profil.toml", _rolle("entwerfer") + PRUEFER)
+    # Ohne Antwort der Auswahl endet der zweite Lauf früh.
+    anwender.schreibe("profil.toml", _rolle("auswaehler") + PRUEFER)
     anwender.starte()
     return anwender, erster, vorher, anwender.stand(*ordner)
 
@@ -427,7 +429,7 @@ def _md_neben_sprachordnern(anwender):
         (_link(lambda a: a.daten), "daten"),
         (lambda a: (a.config / "profil.toml").unlink(), "profil.toml"),
         (_profil("kein toml"), "profil.toml"),
-        (_profil(PRUEFER), "entwerfer"),
+        (_profil(PRUEFER), "auswaehler"),
         (_profil('workdir = "/x"\n' + PROFIL), "workdir"),
         (_profil('access_profile = "write"\n' + PROFIL), "access_profile"),
         (_profil(PROFIL + "[finalization]\n"), "finalization"),
@@ -588,7 +590,7 @@ def test_fassung_gegen_schema_haelt_vor_dem_ersten_aufruf(anwender, stufe):
     uebergaben = anwender.daten / "laeufe" / "0001" / "handoffs" / "turns"
     if stufe:
         # Weiter als einlesen: Die Antwort passt nicht zu dieser Fassung.
-        assert status["state"] == "entwurf"
+        assert status["state"] == "auswahl"
         assert uebergaben.exists()
         return
     assert (status["status"], status["state"]) == ("stopped", "einlesen")

@@ -3,12 +3,17 @@
 Ablauf-Paket für [ki-dev](https://github.com/blaumohn/ki-dev): Aus einer Stelle, den eigenen
 Lebenslauf-Daten und Anschreiben-Bögen entstehen ein Vorschlag,
 ein Anschreiben und eine angepasste Lebenslauf-Fassung.
-Ein zweiter Agent prüft den Entwurf nur lesend gegen die Daten, dann
+Eine Rolle `auswaehler` wählt aus allen Fassungen Lebenslauf, Bogen und
+höchstens fünf Belege; eine eigene Rolle `schreiber` schreibt mit kleinem
+Kontext den Brief. Ein dritter Agent prüft das Ergebnis nur lesend, dann
 gibt der Mensch frei.
 
-**Stand: Entwurf.** Der Ablauf schreibt einen Entwurf, prüft Belege und
-freie Plätze und legt ihn ab. Ein zweiter Agent prüft ihn gegen die
-Lebenslauf-Daten, dann hält der Lauf zur Freigabe. Die Arbeit steht in
+**Stand: Entwurf.** Der Ablauf trennt Auswahl und Brief: Die Auswahl
+sieht Stelle, alle Fassungen und alle Bögen; das Programm prüft Belege
+und Auswahl und baut die Fassung. Der Schreiber sieht nur Stelle,
+gebaute Fassung, Belege und gewählten Bogen und füllt die Plätze. Der
+Prüfer liest das Ergebnis gegen gebaute Fassung und Belege, dann hält
+der Lauf zur Freigabe. Die Arbeit steht in
 den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
 
 ## Gedanke
@@ -18,9 +23,10 @@ den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
 - **Kontaktdaten bleiben draußen:** Der Agent sieht nur Platzhalter
   wie `{{kontakt.telefon}}`. Ein Skript ohne KI setzt die echten Werte
   lokal ein, außerhalb der Agenten-Container.
-- **Prüfen statt glauben:** Jede Aussage im Entwurf muss in den
-  Lebenslauf-Daten stehen; Erfundenes wird zurückgewiesen.
-- **Klein anfangen:** Erste Scheibe sind Entwerfer, Prüfer und Halt zur
+- **Prüfen statt glauben:** Tatsachen über die Person müssen belegt
+  sein, in der gebauten Fassung oder den Belegen; die Passung zur Stelle
+  darf als Folgerung im Brief stehen. Erfundenes wird zurückgewiesen.
+- **Klein anfangen:** Erste Scheibe sind Auswahl, Schreiber, Prüfer und Halt zur
   Freigabe. Stellenseiten lesen und der Update-Ablauf kommen danach.
 
 ## Start
@@ -98,7 +104,8 @@ ki-dev -f bewerbung.toml resume 0001 \
 ```
 
 Das Programm hängt den Hinweis an `ausgabe/hinweise.yaml` an. Die KI
-überarbeitet dann ihren letzten Entwurf, Programm und Prüfer prüfen neu,
+überarbeitet dann ihre letzte Antwort: erst die Auswahl, dann der
+Schreiber seinen letzten Brief. Programm und Prüfer prüfen neu,
 und der Lauf hält wieder zur Freigabe. Frühere Hinweise gelten weiter,
 der neueste geht vor. Derselbe Hinweis zweimal direkt nacheinander zählt
 einmal. Ein neuer Lauf löscht die Hinweise des früheren Laufs. Ohne
@@ -107,8 +114,8 @@ die Antwort ab, und der Lauf bleibt am Halt.
 Ein Hinweis ersetzt keinen Beleg: Was du darin über dich schreibst, muss
 in den Lebenslauf-Daten stehen, sonst bleibt es ein Befund. Der Prüfer
 sieht den Hinweis nicht. Schreib keine Kontaktdaten hinein; sie setzt
-nur das Skript ein. Nach einem Hinweis sieht die KI auch ihren letzten
-Entwurf; `--max-zeichen` muss dafür Platz lassen.
+nur das Skript ein. Nach einem Hinweis sieht jede Rolle auch ihre letzte
+Antwort; `--max-zeichen` muss dafür Platz lassen.
 
 **Runden.** Jede Runde kostet Aufrufe der KI. Ihre Zahl im ganzen Lauf
 begrenzt `max_agent_calls` unter `[limits]` im Profil, damit auch die
@@ -150,7 +157,7 @@ jede Fassung beim Einlesen; ein Verstoß hält den Lauf vor dem ersten
 Aufruf der KI an, die Meldung nennt Datei, Weg und Regel, etwa
 `lebenslauf.yaml verletzt das Schema: bei sprachen.0: Regel required:
 'stufe' is a required property`. Die gebaute `ausgabe/lebenslauf.yaml`
-prüft er vor der Ablage; ein Verstoß geht als Befund an den Entwerfer
+prüft er vor der Ablage; ein Verstoß geht als Befund an die Auswahl
 wie ein Befund zur Auswahl.
 
 `beispiele/schemas/` enthält `lebenslauf.schema.json`,
@@ -343,7 +350,7 @@ enthält, doppelte geschweifte Klammern ohne Gegenstück hat oder einen
 ungültigen Namen trägt; ebenso, wenn ein Bogen einen Baustein nennt,
 den es in seiner Sprache nicht gibt, oder `{{baustein.Kopf}}` schreibt.
 
-Die KI sieht die Bausteine nie: Weder Entwerfer noch Prüfer bekommen
+Die KI sieht die Bausteine nie: Weder Auswahl noch Schreiber noch Prüfer bekommen
 ihren Text in der Übergabe, die Bögen stehen dort mit
 `{{baustein.NAME}}`. Erst die Ablage setzt sie ein, nach den Plätzen,
 aus den Laufdaten und aus der Sprache des gewählten Bogens, ohne
@@ -415,7 +422,7 @@ den Titel nach `eingabe/bewerbung.json` im Arbeitsordner. Das Einlesen
 liest beide in die Laufdaten; nur die Ablage setzt die Felder ein,
 nach Plätzen und Bausteinen, in einem Durchgang. Danach steht kein
 `{{bewerbung.titel}}` oder `{{bewerbung.datum}}` mehr in
-`ausgabe/anschreiben.md`. Entwerfer und Prüfer sehen die Felder
+`ausgabe/anschreiben.md`. Auswahl, Schreiber und Prüfer sehen die Felder
 unaufgelöst; der Prüfer meldet sie nicht als unbelegt.
 
 Beim Einlesen hält der Lauf vor dem ersten Aufruf der KI und nennt die

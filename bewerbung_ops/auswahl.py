@@ -1,7 +1,7 @@
 """Lebenslauf-Auswahl prüfen und bauen; ohne KI.
 
 Die Lebenslauf-Daten sind eine oder mehrere Fassungen, je Datei eine.
-Der Entwerfer wählt eine Grundlage und nennt Verweise wie
+Die Auswahl wählt eine Grundlage und nennt Verweise wie
 ``web:stationen.1``; der Vorsatz ist der Dateiname ohne Endung. Wortlaut
 und Werte kommen aus den Daten. Nur freie Plätze, also Werte ganz in
 spitzen Klammern, füllt er mit eigenem Text.
@@ -69,9 +69,18 @@ def auswahl_befunde(dateien, basis, auswahl, frei):
 
 def bauen(dateien, basis, auswahl, frei):
     """Fassung bauen; setzt eine Auswahl ohne Befund voraus."""
+    return bauen_mit_werten(dateien, basis, auswahl, frei)[0]
+
+
+def bauen_mit_werten(dateien, basis, auswahl, frei):
+    """Fassung und je Einzelwert der Fassung sein Verweis in der Quelle.
+
+    Der Wert eines freien Platzes ist sein Text aus ``frei``. Setzt eine
+    Auswahl ohne Befund voraus.
+    """
     gueltig, _, _ = _auswahl_pruefen(dateien, auswahl)
     bau = _Bau(dateien, gueltig, lambda verweis: frei[verweis])
-    return bau.wert(basis, dateien[basis], ())
+    return bau.wert(basis, dateien[basis], ()), bau.werte
 
 
 class _Bau:
@@ -83,6 +92,7 @@ class _Bau:
         self.fuellen = fuellen
         self.listen = set()
         self.plaetze = []
+        self.werte = {}
 
     def wert(self, datei, wert, weg):
         """``weg`` ist der Weg in der Quelldatei ``datei``."""
@@ -102,7 +112,8 @@ class _Bau:
         if _ist_freier_platz(wert):
             verweis = _verweis(datei, weg)
             self.plaetze.append(verweis)
-            return self.fuellen(verweis)
+            wert = self.fuellen(verweis)
+        self.werte[_verweis(datei, weg)] = wert
         return wert
 
 

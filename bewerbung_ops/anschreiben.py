@@ -85,9 +85,21 @@ def befunde(boegen, anschreiben):
             fremd = ", ".join(gefuellt)
             return [f"Anschreiben: Ohne Bogen (null) gibt es keine Plätze; fremd: {fremd}."]
         return []
-    if name not in boegen:
-        bekannt = ", ".join(boegen)
-        return [f"Anschreiben: Bogen {name} gibt es nicht; vorhanden: {bekannt}."]
+    return bogen_befunde(boegen, name) or plaetze_befunde(
+        boegen, name, gefuellt
+    )
+
+
+def bogen_befunde(boegen, name):
+    """Den Bogen ``name`` gibt es, oder ``name`` ist ``None``."""
+    if name is None or name in boegen:
+        return []
+    bekannt = ", ".join(boegen)
+    return [f"Anschreiben: Bogen {name} gibt es nicht; vorhanden: {bekannt}."]
+
+
+def plaetze_befunde(boegen, name, gefuellt):
+    """Jeder Platz des Bogens ``name`` gefüllt, kein anderer genannt."""
     erwartet = plaetze(boegen[name])
     ergebnis = [
         f"Anschreiben: Platz {platz} im Bogen {name} ist nicht gefüllt."

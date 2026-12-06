@@ -1,7 +1,10 @@
-# Aus Stelle, Lebenslauf-Daten und Anschreiben-Bögen entsteht ein
-# Entwurf. Ein Prüfer liest ihn gegen die Lebenslauf-Daten. Danach hält
-# der Lauf, bis der Mensch freigibt, ablehnt oder mit einem Hinweis
-# eine Änderung verlangt; dann überarbeitet der Entwerfer den Entwurf.
+# Aus Stelle, Lebenslauf-Daten und Anschreiben-Bögen entsteht eine
+# Bewerbung in zwei Schritten: Die Auswahl sieht alle Fassungen und Bögen
+# und wählt Lebenslauf, Bogen und Belege; der Schreiber sieht nur die
+# gebaute Fassung, die Belege und den gewählten Bogen und füllt die
+# Plätze. Ein Prüfer liest das Ergebnis gegen Fassung und Belege. Danach
+# hält der Lauf, bis der Mensch freigibt, ablehnt oder mit einem Hinweis
+# eine Änderung verlangt.
 name = "bewerbung"
 ops = "./bewerbung_ops"
 start = "einlesen"
@@ -10,18 +13,24 @@ final = ["finished"]
 [vocabulary]
 kinds = ["work", "wait", "final"]
 events = [
-  "eingelesen", "done", "ok", "korrektur", "freigeben", "ablehnen", "aendern",
-  "gemerkt",
+  "eingelesen", "done", "ok", "korrektur", "ohne_brief", "zur_auswahl",
+  "freigeben", "ablehnen", "aendern", "gemerkt",
 ]
 operations = [
-  "einlesen", "ablage", "auswerten", "merken", "turn", "ask",
+  "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "merken",
+  "turn", "ask",
 ]
 context = [
-  "stelle", "lebenslauf", "vorlage", "entwurf", "befunde",
-  "letzter_entwurf", "hinweis", "freigabe_anschreiben", "freigabe_markdown",
+  "stelle", "lebenslauf", "vorlage", "auswahl_befunde", "letzte_auswahl",
+  "bogen", "belege", "fassung", "brief_befunde", "letzter_brief",
+  "ergebnis", "hinweis", "freigabe_anschreiben", "freigabe_markdown",
 ]
 
-[roles.entwerfer]
+[roles.auswaehler]
+beads = "none"
+worktree = "write"
+
+[roles.schreiber]
 beads = "none"
 worktree = "write"
 
@@ -40,22 +49,39 @@ output.vorlage = ["vorlage"]
 # Das eingestellte Schema samt Verweisen, sonst null; nur die Ablage
 # prüft damit.
 output.lebenslauf_schema = ["lebenslauf_schema"]
-# Die Bausteine je Sprache und Name; nur die Ablage setzt sie ein.
+# Die Bausteine je Sprache und Name; nur die Ablage des Briefs setzt sie ein.
 output.bausteine = ["bausteine"]
 # Sprachen aus eingabe/sprachen.json und Titel aus eingabe/bewerbung.json,
-# beide vom Startbefehl; nur die Ablage setzt die Felder {{bewerbung.*}} ein.
+# beide vom Startbefehl; nur die Ablage des Briefs setzt die Felder
+# {{bewerbung.*}} ein.
 output.sprachen = ["sprachen"]
 output.bewerbung = ["bewerbung"]
 success = "eingelesen"
 
-[op.ablage]
-do = "ablegen"
+# Prüft Belege, Auswahl, Schema und Bogen, baut die Fassung und legt
+# Vorschlag und Lebenslauf ab. Die gebaute Fassung geht als fassung
+# weiter; nur sie sieht der Schreiber.
+[op.auswahl_ablage]
+do = "auswahl_ablegen"
 input = [
-  "vorschlag", "anschreiben", "lebenslauf",
-  "lebenslauf_daten", "vorlage", "lebenslauf_schema", "bausteine",
-  "sprachen", "bewerbung",
+  "vorschlag", "bogen", "lebenslauf",
+  "lebenslauf_daten", "vorlage", "lebenslauf_schema",
 ]
-output.befunde = ["befunde"]
+output.auswahl_befunde = ["auswahl_befunde"]
+output.fassung = ["fassung"]
+events = ["done", "korrektur", "ohne_brief"]
+
+# Prüft die Plätze, setzt Bausteine und Felder ein und schreibt
+# ausgabe/anschreiben.md.
+[op.brief_ablage]
+do = "brief_ablegen"
+input = [
+  "bogen", "plaetze", "vorlage", "bausteine", "sprachen", "bewerbung",
+]
+output.brief_befunde = ["brief_befunde"]
+# Der Bogen des letzten Briefs; wählt die Auswahl danach einen anderen,
+# schreibt der Schreiber frisch.
+output.brief_bogen = ["brief_bogen"]
 events = ["done", "korrektur"]
 
 # Hängt den Hinweis des Menschen an ausgabe/hinweise.yaml an und gibt
@@ -66,12 +92,14 @@ input = ["hinweis"]
 output.hinweise = ["hinweise"]
 success = "gemerkt"
 
-# Ob der Entwurf zur Freigabe geht, folgt allein aus der Liste.
+# Wohin es nach der Prüfung geht, folgt allein aus den Befunden und
+# ihrem Ziel; ohne Bogen gilt jeder Befund als zur Auswahl.
 [op.auswerten]
 do = "auswerten"
-input = ["befunde"]
-output.befunde = ["befunde"]
-events = ["ok", "korrektur"]
+input = ["befunde", "bogen"]
+output.auswahl_befunde = ["auswahl_befunde"]
+output.brief_befunde = ["brief_befunde"]
+events = ["ok", "zur_auswahl", "korrektur"]
 
 [[state]]
 id = "einlesen"
@@ -79,63 +107,61 @@ kind = "work"
 operation = [{ do = "einlesen", repeatable = true }]
 
 [[state]]
-id = "entwurf"
+id = "auswahl"
 kind = "work"
-actor = "Entwerfer"
+actor = "Auswähler"
 
 [[state.operation]]
 do = "turn"
-role = "entwerfer"
-template = "entwerfer"
+role = "auswaehler"
+template = "auswahl"
 context = [
   { use = "stelle" }, { use = "lebenslauf" },
-  { use = "vorlage" }, { use = "befunde" },
-  { use = "letzter_entwurf" }, { use = "hinweis" },
+  { use = "vorlage" }, { use = "auswahl_befunde" },
+  { use = "letzte_auswahl" }, { use = "hinweis" },
 ]
 [state.operation.input]
 stelle = "einlesen"
 lebenslauf_daten = "einlesen"
 vorlage = "einlesen"
-befunde = { from = "ablage", optional = true }
+auswahl_befunde = { from = "auswahl_ablage", optional = true }
 hinweise = { from = "hinweise", optional = true }
-# Der letzte Entwurf, sichtbar nach einem Hinweis des Menschen.
-vorschlag = { from = "entwurf", optional = true }
-anschreiben = { from = "entwurf", optional = true }
-lebenslauf = { from = "entwurf", optional = true }
+# Die letzte Auswahl, sichtbar nach einem Hinweis des Menschen.
+vorschlag = { from = "auswahl", optional = true }
+bogen = { from = "auswahl", optional = true }
+lebenslauf = { from = "auswahl", optional = true }
 
 [state.answer_schema]
-required = ["vorschlag", "anschreiben", "lebenslauf"]
+required = ["vorschlag", "bogen", "lebenslauf"]
 
-# Gewählter Bogen (Name ohne Endung, etwa de/web) oder null für kein Anschreiben;
-# ob Bogen und Plätze stimmen, prüft die Ablage.
-[state.answer_schema.properties.anschreiben]
-type = "object"
-required = ["bogen", "plaetze"]
-additionalProperties = false
-
-[state.answer_schema.properties.anschreiben.properties]
-bogen = { type = ["string", "null"] }
-plaetze = { type = "object", additionalProperties = { type = "string" } }
+# Gewählter Bogen (Name ohne Endung, etwa de/web) oder null für kein
+# Anschreiben; ob es den Bogen gibt, prüft die Ablage.
+[state.answer_schema.properties.bogen]
+type = ["string", "null"]
 
 [state.answer_schema.properties.vorschlag]
 type = "object"
 required = ["aussagen"]
 additionalProperties = false
 
+# Wenige stärkste Belege zu den wichtigsten Anforderungen der Stelle.
 [state.answer_schema.properties.vorschlag.properties.aussagen]
 type = "array"
 minItems = 1
+maxItems = 5
 
 [state.answer_schema.properties.vorschlag.properties.aussagen.items]
 type = "object"
-required = ["text", "beleg", "wert"]
+required = ["text", "beleg", "wert", "anforderung"]
 additionalProperties = false
 
 [state.answer_schema.properties.vorschlag.properties.aussagen.items.properties]
 text = { type = "string", minLength = 1 }
 beleg = { type = "string", minLength = 1 }
-# Ein einzelner Eintrag der Lebenslauf-Daten, keine Liste oder Zuordnung.
+# Ein einzelner Eintrag der gebauten Fassung, keine Liste oder Zuordnung.
 wert = { type = ["string", "number", "boolean", "null"] }
+# Die Anforderung der Stelle, zu der der Beleg spricht.
+anforderung = { type = "string", minLength = 1 }
 
 [state.answer_schema.properties.lebenslauf]
 type = "object"
@@ -157,9 +183,53 @@ type = "object"
 additionalProperties = { type = "string" }
 
 [[state]]
-id = "ablage"
+id = "auswahl_ablage"
 kind = "work"
-operation = [{ do = "ablage", repeatable = true }]
+operation = [{ do = "auswahl_ablage", repeatable = true }]
+
+[[state]]
+id = "brief"
+kind = "work"
+actor = "Schreiber"
+
+# Der Schreiber sieht nur Stelle, gewählten Bogen, Belege und die
+# gebaute Fassung; keine anderen Fassungen, Bögen oder Verweise.
+[[state.operation]]
+do = "turn"
+role = "schreiber"
+template = "schreiber"
+context = [
+  { use = "stelle" }, { use = "bogen" }, { use = "belege" },
+  { use = "fassung" }, { use = "brief_befunde" },
+  { use = "letzter_brief" }, { use = "hinweis" },
+]
+[state.operation.input]
+stelle = "einlesen"
+vorlage = "einlesen"
+bogen = "auswahl"
+vorschlag = "auswahl"
+fassung = "auswahl_ablage"
+brief_befunde = { from = "auswertung", optional = true }
+hinweise = { from = "hinweise", optional = true }
+# Der letzte Brief, sichtbar nach einem Befund zum Brief, dann nur zum
+# gleichen Bogen; Befunde zum Brief ebenso. Geht ein Mischfall der
+# Prüfung über die Auswahl zu einem anderen Bogen, schreibt der
+# Schreiber frisch, auch mit Hinweisen. Nach einem Hinweis ohne solchen
+# Befund sieht er den letzten Brief auch zu einem anderen Bogen.
+plaetze = { from = "brief", optional = true }
+brief_bogen = { from = "brief_ablage", optional = true }
+
+[state.answer_schema]
+required = ["plaetze"]
+
+[state.answer_schema.properties.plaetze]
+type = "object"
+additionalProperties = { type = "string" }
+
+[[state]]
+id = "brief_ablage"
+kind = "work"
+operation = [{ do = "brief_ablage", repeatable = true }]
 
 [[state]]
 id = "pruefung"
@@ -172,23 +242,31 @@ role = "pruefer"
 session = "fresh"
 template = "pruefer"
 context = [
-  { use = "stelle" }, { use = "lebenslauf" },
-  { use = "vorlage" }, { use = "entwurf" },
+  { use = "stelle" }, { use = "fassung" }, { use = "ergebnis" },
 ]
 [state.operation.input]
 stelle = "einlesen"
-lebenslauf_daten = "einlesen"
 vorlage = "einlesen"
-vorschlag = "entwurf"
-anschreiben = "entwurf"
-lebenslauf = "entwurf"
+fassung = "auswahl_ablage"
+vorschlag = "auswahl"
+bogen = "auswahl"
+lebenslauf = "auswahl"
+plaetze = { from = "brief", optional = true }
 
 [state.answer_schema]
 required = ["befunde"]
 
 [state.answer_schema.properties.befunde]
 type = "array"
-items = { type = "string", minLength = 1 }
+
+[state.answer_schema.properties.befunde.items]
+type = "object"
+required = ["ziel", "befund"]
+additionalProperties = false
+
+[state.answer_schema.properties.befunde.items.properties]
+ziel = { enum = ["auswahl", "brief"] }
+befund = { type = "string", minLength = 1 }
 
 [[state]]
 id = "auswertung"
@@ -212,7 +290,7 @@ context = [
   { use = "freigabe_anschreiben" }, { use = "freigabe_markdown" },
 ]
 [state.operation.input]
-anschreiben = "entwurf"
+bogen = "auswahl"
 
 # aendern verlangt einen Hinweis; ki-dev weist die Antwort sonst ab,
 # und der Lauf bleibt am Halt.
@@ -235,23 +313,45 @@ kind = "final"
 [[transition]]
 source = "einlesen"
 event = "eingelesen"
-target = "entwurf"
+target = "auswahl"
 
 [[transition]]
-source = "entwurf"
+source = "auswahl"
 event = "done"
-target = "ablage"
+target = "auswahl_ablage"
 
 [[transition]]
-source = "ablage"
+source = "auswahl_ablage"
+event = "done"
+target = "brief"
+
+[[transition]]
+source = "auswahl_ablage"
+event = "korrektur"
+target = "auswahl"
+hint = "Befunde an die Auswahl"
+
+# Ohne Bogen gibt es keinen Brief; der Schreiber wird nicht gerufen.
+[[transition]]
+source = "auswahl_ablage"
+event = "ohne_brief"
+target = "pruefung"
+
+[[transition]]
+source = "brief"
+event = "done"
+target = "brief_ablage"
+
+[[transition]]
+source = "brief_ablage"
 event = "done"
 target = "pruefung"
 
 [[transition]]
-source = "ablage"
+source = "brief_ablage"
 event = "korrektur"
-target = "entwurf"
-hint = "Befunde an den Entwerfer"
+target = "brief"
+hint = "Befunde an den Schreiber"
 
 [[transition]]
 source = "pruefung"
@@ -265,21 +365,27 @@ target = "freigabe"
 
 [[transition]]
 source = "auswertung"
+event = "zur_auswahl"
+target = "auswahl"
+hint = "Befunde an die Auswahl"
+
+[[transition]]
+source = "auswertung"
 event = "korrektur"
-target = "entwurf"
-hint = "Befunde an den Entwerfer"
+target = "brief"
+hint = "Befunde an den Schreiber"
 
 [[transition]]
 source = "freigabe"
 event = "freigeben"
 target = "finished"
-hint = "Entwurf unter ausgabe/ verwenden"
+hint = "Ergebnis unter ausgabe/ verwenden"
 
 [[transition]]
 source = "freigabe"
 event = "ablehnen"
 target = "finished"
-hint = "Entwurf unter ausgabe/ bleibt liegen"
+hint = "Ergebnis unter ausgabe/ bleibt liegen"
 
 # Die Zahl der Runden begrenzt das Profil mit max_agent_calls.
 [[transition]]
@@ -291,5 +397,5 @@ hint = "Hinweis des Menschen ablegen"
 [[transition]]
 source = "hinweise"
 event = "gemerkt"
-target = "entwurf"
-hint = "Hinweise an den Entwerfer"
+target = "auswahl"
+hint = "Hinweise an Auswahl und Schreiber"

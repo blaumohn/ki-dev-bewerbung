@@ -18,6 +18,8 @@ Regeln:
   Bögen in Sprachordnern heißen <sprache>/<name>, etwa de/web; wähle
   dann einen Bogen in der Sprache der Stelle. Bausteine wie
   {{baustein.kopf}} lässt du stehen; das Programm setzt sie ein.
+  Auch {{bewerbung.titel}} und {{bewerbung.datum}} lässt du stehen;
+  das Programm setzt sie ein.
   Gib in anschreiben an:
   - bogen: den Namen des passenden Bogens, oder null für kein
     Anschreiben, wenn keiner passt oder die Stelle keines verlangt.

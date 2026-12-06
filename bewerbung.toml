@@ -42,6 +42,10 @@ output.vorlage = ["vorlage"]
 output.lebenslauf_schema = ["lebenslauf_schema"]
 # Die Bausteine je Sprache und Name; nur die Ablage setzt sie ein.
 output.bausteine = ["bausteine"]
+# Sprachen aus eingabe/sprachen.json und Titel aus eingabe/bewerbung.json,
+# beide vom Startbefehl; nur die Ablage setzt die Felder {{bewerbung.*}} ein.
+output.sprachen = ["sprachen"]
+output.bewerbung = ["bewerbung"]
 success = "eingelesen"
 
 [op.ablage]
@@ -49,6 +53,7 @@ do = "ablegen"
 input = [
   "vorschlag", "anschreiben", "lebenslauf",
   "lebenslauf_daten", "vorlage", "lebenslauf_schema", "bausteine",
+  "sprachen", "bewerbung",
 ]
 output.befunde = ["befunde"]
 events = ["done", "korrektur"]

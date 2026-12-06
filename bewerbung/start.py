@@ -13,6 +13,7 @@ from pathlib import Path
 from .daten import (
     WURZEL,
     StartFehler,
+    bewerbung_schreiben,
     eingaben_kopieren,
     eingaben_pruefen,
     link_meldung,
@@ -89,6 +90,10 @@ def starten(orte, stelle, titel, max_zeichen):
         schemadateien = schema_pruefen(orte.schema)
     if titel is not None and not titel.strip():
         raise StartFehler("--titel ist leer")
+    if titel is not None and ("{{" in titel or "}}" in titel):
+        raise StartFehler(
+            "--titel enthält doppelte geschweifte Klammern ({{ oder }})"
+        )
     nummer = orte.naechste_nummer()
     if titel is None:
         titel = f"Bewerbung {nummer}"
@@ -113,6 +118,8 @@ def starten(orte, stelle, titel, max_zeichen):
         if orte.schema is not None:
             with _schritt("Schema kopieren"):
                 schema_kopieren(orte.schema, schemadateien, arbeit)
+        with _schritt("Sprachen und Titel schreiben"):
+            bewerbung_schreiben(orte.sprachen, titel, arbeit)
         with _schritt("Profil schreiben"):
             _ordner_merken(profil.parent, angelegt)
             with profil.open("x", encoding="utf-8") as datei:

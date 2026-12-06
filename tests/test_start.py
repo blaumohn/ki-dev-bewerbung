@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import tomllib
 from ki_dev.runner.profile import load_profile
 
 from bewerbung import start
@@ -43,6 +44,8 @@ ANTWORT = {
     },
 }
 OHNE_BEFUND = {"event": "done", "befunde": []}
+BEISPIELCONFIG = (WURZEL / "beispiele" / "config.toml").read_text("utf-8")
+SPRACHEN = tomllib.loads(BEISPIELCONFIG)["sprachen"]
 
 
 def _rolle(name, *antworten):
@@ -69,7 +72,9 @@ class Anwender:
             shutil.copyfile(FALL / name, self.daten / name)
         self.stelle = wurzel / "anzeige.txt"
         shutil.copyfile(FALL / "stelle.md", self.stelle)
-        self.schreibe("config.toml", f'daten = "{self.daten}"\n')
+        self.schreibe(
+            "config.toml", f'daten = "{self.daten}"\n{BEISPIELCONFIG}'
+        )
         self.schreibe("profil.toml", PROFIL)
         self.env = {
             n: w for n, w in os.environ.items()
@@ -381,6 +386,18 @@ def _vermerk(toml):
 
 
 SPRACHBOEGEN = WURZEL / "beispiele" / "mehrere" / "anschreiben"
+ZWOELF = json.dumps([f"M{n}" for n in range(1, 13)])
+# Wie ZWOELF, aber ein Monat mit Klammer oder nur aus Leerraum.
+MIT_KLAMMER = json.dumps([f"M{n}" for n in range(1, 12)] + ["M{12}"])
+MIT_LEERRAUM = json.dumps([f"M{n}" for n in range(1, 12)] + [" "])
+
+
+def _sprachen(eintrag, sprache="de"):
+    """Config mit Datenordner und dem Eintrag ``[sprachen.SPRACHE]``."""
+    return lambda a: a.schreibe(
+        "config.toml",
+        f'daten = "{a.daten}"\n[sprachen.{sprache}]\n{eintrag}\n',
+    )
 
 
 def _sprachordner(anwender):
@@ -425,6 +442,26 @@ def _md_neben_sprachordnern(anwender):
          "anschreiben/<sprache>/bausteine/vermerk.md"),
         (_vermerk('"x"'), "{{baustein.vermerk}}"),
         (_md_neben_sprachordnern, "anschreiben/web.md: neben Sprachordnern"),
+        (_sprachen('monate = ["a"]\ndatum = "{tag}"'), "sprachen.de.monate"),
+        (_sprachen(f"monate = {ZWOELF}\ndatum = 1"), "sprachen.de.datum"),
+        (_sprachen(f'monate = {ZWOELF}\ndatum = "{{tag:02}}"'),
+         "sprachen.de.datum"),
+        (_sprachen(f'monate = {ZWOELF}\ndatum = "{{woche}}"'),
+         "sprachen.de.datum"),
+        (_sprachen(f'monate = {ZWOELF}\ndatum = "{{{{tag}}}}"'),
+         "sprachen.de.datum"),
+        (_sprachen('datum = "{tag}"'), "sprachen.de.monate fehlt"),
+        (_sprachen(f'monate = {ZWOELF}\ndatum = "{{tag}}"\nx = 1'),
+         "sprachen.de.x"),
+        (_sprachen(f'monate = {ZWOELF}\ndatum = "{{tag}}"', "deu"),
+         "sprachen.deu"),
+        (_sprachen(f"monate = {MIT_KLAMMER}\ndatum = \"{{tag}}\""),
+         "sprachen.de.monate"),
+        (_sprachen(f"monate = {MIT_LEERRAUM}\ndatum = \"{{tag}}\""),
+         "sprachen.de.monate"),
+        (_sprachen(f'monate = {ZWOELF}\ndatum = ""'), "sprachen.de.datum"),
+        (_sprachen(f'monate = {ZWOELF}\ndatum = "  "'), "sprachen.de.datum"),
+        (_config('sprachen = "de"\n'), "sprachen"),
     ],
 )
 def test_fehler_vor_dem_anlegen(anwender, aendern, genannt):
@@ -544,9 +581,9 @@ def test_fassung_gegen_schema_haelt_vor_dem_ersten_aufruf(anwender, stufe):
     assert sorted(
         str(p.relative_to(arbeit)) for p in (arbeit / "eingabe").rglob("*")
     ) == [
-        "eingabe/schema", "eingabe/schema.txt",
+        "eingabe/bewerbung.json", "eingabe/schema", "eingabe/schema.txt",
         "eingabe/schema/common.schema.json",
-        "eingabe/schema/lebenslauf.schema.json",
+        "eingabe/schema/lebenslauf.schema.json", "eingabe/sprachen.json",
     ]
     uebergaben = anwender.daten / "laeufe" / "0001" / "handoffs" / "turns"
     if stufe:
@@ -655,9 +692,53 @@ def test_lebenslauf_kennt_keine_sprachordner(tmp_path):
         eingaben_pruefen(stelle, daten)
 
 
-def test_ohne_vermerk_nichts_unter_eingabe(anwender):
+def test_ohne_schema_nur_sprachen_und_titel_unter_eingabe(anwender):
     ergebnis = anwender.starte()
 
     assert ergebnis.returncode == 0, ergebnis.stderr
     arbeit = anwender.daten / "bewerbungen" / "0001"
-    assert not (arbeit / "eingabe").exists()
+    assert sorted(p.name for p in (arbeit / "eingabe").iterdir()) == [
+        "bewerbung.json", "sprachen.json",
+    ]
+
+
+def test_start_schreibt_titel_und_sprachen_nach_eingabe(zwei_bewerbungen):
+    anwender, *_ = zwei_bewerbungen
+    for nummer, titel in (("0001", "Erste"), ("0002", "Bewerbung 0002")):
+        eingabe = anwender.daten / "bewerbungen" / nummer / "eingabe"
+        assert json.loads(
+            (eingabe / "bewerbung.json").read_text("utf-8")
+        ) == {"titel": titel}
+        assert json.loads(
+            (eingabe / "sprachen.json").read_text("utf-8")
+        ) == SPRACHEN
+
+
+@pytest.mark.parametrize("titel", ["a {{b", "a }}", "{{bewerbung.titel}}"])
+def test_titel_mit_klammern_bricht_vor_dem_anlegen_ab(anwender, titel):
+    vorher = anwender.stand(anwender.wurzel)
+
+    ergebnis = anwender.starte("--titel", titel)
+
+    assert ergebnis.returncode == 1
+    assert "--titel enthält doppelte geschweifte Klammern" in ergebnis.stderr
+    assert "Traceback" not in ergebnis.stderr
+    assert anwender.stand(anwender.wurzel) == vorher
+
+
+def test_ohne_config_gelten_die_sprachen_der_beispiele(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+
+    orte = orte_lesen()
+
+    assert orte.config_fehlt
+    assert orte.sprachen == SPRACHEN
+
+
+def test_config_ohne_sprachen_ergibt_keine(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    config = tmp_path / "ki-dev-bewerbung" / "config.toml"
+    config.parent.mkdir()
+    config.write_text(f'daten = "{tmp_path}"\n', "utf-8")
+
+    assert orte_lesen().sprachen == {}

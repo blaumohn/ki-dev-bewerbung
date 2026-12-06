@@ -6,8 +6,12 @@ Kontakt-Platzhalter wie ``{{kontakt.name}}`` bleiben stehen.
 
 Bögen in Sprachordnern binden Bausteine mit ``{{baustein.NAME}}`` ein,
 etwa Kopf, Gruß und Vermerk. Ein Baustein kennt nur Kontakt- und
-Link-Platzhalter, die stehen bleiben; das Programm setzt ihn erst in der
-Ablage ein.
+Link-Platzhalter, die stehen bleiben, und die Felder der Bewerbung; das
+Programm setzt ihn erst in der Ablage ein.
+
+In Bögen und Bausteinen von Sprachordnern gelten die Felder
+``{{bewerbung.titel}}`` und ``{{bewerbung.datum}}``; die Ablage setzt sie
+nach den Bausteinen ein.
 """
 
 import re
@@ -18,6 +22,8 @@ LINK = re.compile(r"\{\{link\.([a-z0-9_]+)\}\}")
 KONTAKT = re.compile(r"\{\{kontakt\.([a-z0-9_]+)\}\}")
 BAUSTEIN = re.compile(r"\{\{baustein\.([a-z0-9_]+)\}\}")
 _BAUSTEIN = re.compile(r"\{\{\s*baustein\b[^{}]*\}\}")
+BEWERBUNG = re.compile(r"\{\{bewerbung\.(titel|datum)\}\}")
+_BEWERBUNG = re.compile(r"\{\{\s*bewerbung\b[^{}]*\}\}")
 _KLAMMERN = re.compile(r"\{\{[^{}]*\}\}")
 
 
@@ -30,7 +36,9 @@ def bogen_pruefen(bogen, dateiname, bausteine=False):
     """Jeder Platz im Bogen hat einen gültigen Namen; sonst ValueError.
 
     Mit ``bausteine`` (Bogen in einem Sprachordner) hat auch jeder
-    Baustein einen gültigen Namen; sonst ist jeder Baustein ein Fehler.
+    Baustein einen gültigen Namen, und jedes Feld der Bewerbung ist
+    ``{{bewerbung.titel}}`` oder ``{{bewerbung.datum}}``; sonst ist jeder
+    Baustein und jedes Feld ein Fehler.
     """
     for treffer in _FREI.finditer(bogen):
         if not PLATZ.fullmatch(treffer.group()):
@@ -50,6 +58,17 @@ def bogen_pruefen(bogen, dateiname, bausteine=False):
                 f"{dateiname}: Baustein {treffer.group()} ist ungültig; "
                 "ein Baustein heißt {{baustein.NAME}}, NAME aus "
                 "Kleinbuchstaben, Ziffern und Unterstrich."
+            )
+    for treffer in _BEWERBUNG.finditer(bogen):
+        if not bausteine:
+            raise ValueError(
+                f"{dateiname}: Feld {treffer.group()} geht nur in einem "
+                "Bogen in einem Sprachordner, anschreiben/<sprache>/."
+            )
+        if not BEWERBUNG.fullmatch(treffer.group()):
+            raise ValueError(
+                f"{dateiname}: Feld {treffer.group()} ist ungültig; es "
+                "gibt nur {{bewerbung.titel}} und {{bewerbung.datum}}."
             )
 
 
@@ -106,18 +125,23 @@ def zusammensetzen(boegen, anschreiben):
 
 
 def baustein_pruefen(text):
-    """Text mit Inhalt, jeder Platzhalter ``{{kontakt.FELD}}`` oder
-    ``{{link.NAME}}``; sonst ValueError mit dem fehlerhaften
+    """Text mit Inhalt, jeder Platzhalter ``{{kontakt.FELD}}``,
+    ``{{link.NAME}}``, ``{{bewerbung.titel}}`` oder
+    ``{{bewerbung.datum}}``; sonst ValueError mit dem fehlerhaften
     Platzhalter."""
     if not text.strip():
         raise ValueError("Der Baustein ist leer.")
     for treffer in _KLAMMERN.finditer(text):
         platzhalter = treffer.group()
-        if not (LINK.fullmatch(platzhalter) or KONTAKT.fullmatch(platzhalter)):
+        if not any(
+            muster.fullmatch(platzhalter)
+            for muster in (LINK, KONTAKT, BEWERBUNG)
+        ):
             raise ValueError(
                 f"Platzhalter {platzhalter} ist ungültig; in einem Baustein "
-                "gelten nur {{kontakt.FELD}} und {{link.NAME}}, Namen aus "
-                "Kleinbuchstaben, Ziffern und Unterstrich."
+                "gelten nur {{kontakt.FELD}}, {{link.NAME}} (Namen aus "
+                "Kleinbuchstaben, Ziffern und Unterstrich), "
+                "{{bewerbung.titel}} und {{bewerbung.datum}}."
             )
     # split statt sub: Die Reste sollen nicht zusammenwachsen.
     for rest in _KLAMMERN.split(text):
@@ -136,3 +160,17 @@ def bausteine_einsetzen(anschreiben, bausteine):
     return BAUSTEIN.sub(
         lambda treffer: bausteine[treffer[1]].strip("\r\n"), anschreiben
     )
+
+
+def felder(text):
+    """Namen der Felder der Bewerbung im Text, jedes einmal."""
+    return list(dict.fromkeys(BEWERBUNG.findall(text)))
+
+
+def felder_einsetzen(anschreiben, werte):
+    """Je ``{{bewerbung.NAME}}`` den Wert aus ``werte``; ``werte`` liefert
+    den Text zu einem Namen (Aufruf), erst wenn das Feld vorkommt.
+
+    Ein Durchgang: Eingesetzter Text wird nicht noch einmal gelesen.
+    """
+    return BEWERBUNG.sub(lambda treffer: werte(treffer[1]), anschreiben)

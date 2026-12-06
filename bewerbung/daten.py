@@ -4,7 +4,7 @@ import json
 import os
 import re
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import tomllib
@@ -12,6 +12,7 @@ import tomllib
 WURZEL = Path(__file__).resolve().parent.parent
 BEISPIELORDNER = WURZEL / "beispiele" / "fall"
 BEISPIELSCHEMA = WURZEL / "beispiele" / "schemas" / "lebenslauf.schema.json"
+BEISPIELCONFIG = WURZEL / "beispiele" / "config.toml"
 NUMMER = re.compile(r"[0-9]{4}")
 
 
@@ -27,6 +28,8 @@ class Orte:
     daten: Path
     config_fehlt: bool
     schema: Path | None = None
+    # Einträge aus [sprachen.XX] in config.toml, geprüft.
+    sprachen: dict = field(default_factory=dict)
 
     @property
     def profil(self):
@@ -110,8 +113,10 @@ def toml_lesen(pfad):
 def orte_lesen():
     config = config_ordner() / "config.toml"
     if not os.path.lexists(config):
+        _, beispiel = toml_lesen(BEISPIELCONFIG)
         return Orte(
-            config, BEISPIELORDNER, config_fehlt=True, schema=BEISPIELSCHEMA
+            config, BEISPIELORDNER, config_fehlt=True, schema=BEISPIELSCHEMA,
+            sprachen=_sprachen(BEISPIELCONFIG, beispiel),
         )
     if config.is_symlink():
         raise StartFehler(link_meldung(config))
@@ -122,20 +127,33 @@ def orte_lesen():
             "Baustein vermerk in anschreiben/<sprache>/bausteine/vermerk.md "
             "und nenne ihn im Bogen mit {{baustein.vermerk}}"
         )
-    fremd = sorted(set(inhalt) - {"daten", "schema"})
+    fremd = sorted(set(inhalt) - {"daten", "schema", "sprachen"})
     if fremd:
         raise StartFehler(f"{config}: unbekanntes Feld {fremd[0]}")
+    sprachen = _sprachen(config, inhalt)
     schema = None
     if "schema" in inhalt:
         schema = _absolut(config, inhalt, "schema")
         if not schema.is_file():
             raise StartFehler(f"{config}: schema: keine Datei: {schema}")
     if "daten" not in inhalt:
-        return Orte(config, BEISPIELORDNER, False, schema)
+        return Orte(config, BEISPIELORDNER, False, schema, sprachen)
     daten = _absolut(config, inhalt, "daten")
     if not daten.is_dir():
         raise StartFehler(f"{config}: daten: kein Ordner: {daten}")
-    return Orte(config, daten, False, schema)
+    return Orte(config, daten, False, schema, sprachen)
+
+
+def _sprachen(config, inhalt):
+    """Die Einträge ``[sprachen.XX]``, geprüft; ohne leer."""
+    from bewerbung_ops.sprachen import sprachen_pruefen
+
+    sprachen = inhalt.get("sprachen", {})
+    try:
+        sprachen_pruefen(sprachen)
+    except ValueError as fehler:
+        raise StartFehler(f"{config}: {fehler}") from fehler
+    return sprachen
 
 
 def _absolut(config, inhalt, feld):
@@ -293,3 +311,15 @@ def schema_kopieren(schema, namen, ziel):
         datei.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(schema.parent / name, datei)
     (eingabe / "schema.txt").write_text(f"{schema.name}\n", "utf-8")
+
+
+def bewerbung_schreiben(sprachen, titel, ziel):
+    """``ziel/eingabe/sprachen.json`` und ``ziel/eingabe/bewerbung.json``
+    mit dem Titel."""
+    eingabe = ziel / "eingabe"
+    eingabe.mkdir(exist_ok=True)
+    for name, inhalt in (
+        ("sprachen.json", sprachen), ("bewerbung.json", {"titel": titel}),
+    ):
+        text = json.dumps(inhalt, ensure_ascii=False, indent=2)
+        (eingabe / name).write_text(f"{text}\n", "utf-8")

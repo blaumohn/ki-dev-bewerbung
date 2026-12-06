@@ -10,6 +10,8 @@ Regeln:
   Lebenslauf-Daten belegt ist. Platzhalter und Angaben aus der Stelle
   brauchen keinen Beleg im Lebenslauf. Ein Baustein wie
   {{baustein.kopf}} gilt nicht als unbelegt; das Programm setzt ihn ein.
+  Auch {{bewerbung.titel}} und {{bewerbung.datum}} gelten nicht als
+  unbelegt; das Programm setzt sie ein.
   Steht dort kein Anschreiben, entfällt diese Prüfung.
 - freie Texte: Sie füllen in den Lebenslauf-Daten die Werte, die ganz in
   spitzen Klammern stehen. Prüfe, ob jede Aussage über die Person durch

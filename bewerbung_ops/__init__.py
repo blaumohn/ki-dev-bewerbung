@@ -7,7 +7,13 @@ from pathlib import Path
 
 import yaml
 
-from .anschreiben import bausteine_einsetzen, zusammensetzen
+from .anschreiben import (
+    bausteine_einsetzen,
+    felder,
+    felder_einsetzen,
+    genannte_bausteine,
+    zusammensetzen,
+)
 from .anschreiben import befunde as anschreiben_befunde
 from .auswahl import (
     auswahl_befunde,
@@ -29,6 +35,7 @@ from .schema import (
     pruefer,
     verstoesse,
 )
+from .sprachen import datum, sprachen_pruefen
 
 
 def lesen(context):
@@ -42,8 +49,18 @@ def lesen(context):
     Die Bausteine der Sprachordner gehen geprüft in ``bausteine``; nur
     die Ablage liest sie. Ein Fehler in Bogen oder Baustein hält den
     Lauf vor dem ersten Aufruf der KI an.
+
+    ``sprachen`` (aus ``eingabe/sprachen.json``, fehlt sie: leer) und
+    ``bewerbung`` (aus ``eingabe/bewerbung.json``, fehlt sie: ``None``)
+    schreibt der Startbefehl; nur die Ablage setzt sie ein. Hat ein
+    Sprachordner dort keinen Eintrag, oder nennt ein Bogen oder einer
+    seiner Bausteine ``{{bewerbung.titel}}`` ohne ``bewerbung.json``,
+    hält der Lauf ebenso.
     """
     eingaben = eingaben_lesen(context.workdir)
+    sprachen = _sprachen_lesen(context.workdir)
+    bewerbung = _bewerbung_lesen(context.workdir)
+    _felder_pruefen(eingaben, sprachen, bewerbung)
     schema = buendel_lesen(context.workdir)
     geprueft = None if schema is None else pruefer(schema)
     # Hinweise gehören zu einem Lauf; ein neuer Lauf beginnt ohne.
@@ -58,7 +75,82 @@ def lesen(context):
             _fassung_pruefen(geprueft, daten[name], dateiname)
     return {
         **eingaben, "lebenslauf_daten": daten, "lebenslauf_schema": schema,
+        "sprachen": sprachen, "bewerbung": bewerbung,
     }
+
+
+EINGABE_ORDNER = "eingabe"
+SPRACHEN_DATEI = f"{EINGABE_ORDNER}/sprachen.json"
+BEWERBUNG_DATEI = f"{EINGABE_ORDNER}/bewerbung.json"
+
+
+def _json_lesen(ordner, name):
+    """Inhalt der Datei ``name`` oder ``None``, wenn sie fehlt."""
+    pfad = Path(ordner) / name
+    if not pfad.exists() and not pfad.is_symlink():
+        return None
+    try:
+        return json.loads(pfad.read_text("utf-8"))
+    except (OSError, UnicodeDecodeError) as fehler:
+        raise ValueError(f"{name} nicht lesbar: {fehler}") from fehler
+    except ValueError as fehler:
+        raise ValueError(f"{name} ist kein gültiges JSON: {fehler}") from fehler
+
+
+def _sprachen_lesen(ordner):
+    sprachen = _json_lesen(ordner, SPRACHEN_DATEI)
+    if sprachen is None:
+        return {}
+    try:
+        sprachen_pruefen(sprachen)
+    except ValueError as fehler:
+        raise ValueError(f"{SPRACHEN_DATEI}: {fehler}") from fehler
+    return sprachen
+
+
+def _bewerbung_lesen(ordner):
+    bewerbung = _json_lesen(ordner, BEWERBUNG_DATEI)
+    if bewerbung is None:
+        return None
+    if not isinstance(bewerbung, dict) or "titel" not in bewerbung:
+        raise ValueError(f"{BEWERBUNG_DATEI}: titel fehlt.")
+    titel = bewerbung["titel"]
+    if not isinstance(titel, str) or not titel.strip():
+        raise ValueError(f"{BEWERBUNG_DATEI}: titel ist kein Text.")
+    if "{{" in titel or "}}" in titel:
+        raise ValueError(
+            f"{BEWERBUNG_DATEI}: titel enthält doppelte geschweifte "
+            "Klammern."
+        )
+    return bewerbung
+
+
+def _felder_pruefen(eingaben, sprachen, bewerbung):
+    """Jeder Sprachordner hat eine Sprache; ``{{bewerbung.titel}}`` gibt
+    es nur mit ``bewerbung``."""
+    for sprache in eingaben["bausteine"]:
+        if sprache not in sprachen:
+            raise ValueError(
+                f"anschreiben/{sprache}/: Die Sprache {sprache} fehlt in "
+                f"{SPRACHEN_DATEI}; trage [sprachen.{sprache}] in "
+                "config.toml ein."
+            )
+    if bewerbung is not None:
+        return
+    for name, bogen in eingaben["vorlage"].items():
+        sprache = name.partition("/")[0]
+        bausteine = eingaben["bausteine"].get(sprache, {})
+        texte = [(f"anschreiben/{name}.md", bogen)] + [
+            (f"anschreiben/{sprache}/bausteine/{genannt}.md",
+             bausteine[genannt])
+            for genannt in genannte_bausteine(bogen)
+        ]
+        for datei, text in texte:
+            if "titel" in felder(text):
+                raise ValueError(
+                    f"{datei}: {{{{bewerbung.titel}}}} braucht "
+                    f"{BEWERBUNG_DATEI}; sie fehlt."
+                )
 
 
 def ablegen(context):
@@ -70,7 +162,9 @@ def ablegen(context):
     Lauf, statt ohne Prüfung abzulegen.
 
     Die Bausteine setzt die Ablage nur aus den Laufdaten ein, nach den
-    Plätzen und aus der Sprache des Bogens.
+    Plätzen und aus der Sprache des Bogens; danach die Felder der
+    Bewerbung: den Titel aus ``bewerbung``, das Datum von heute nach dem
+    Eintrag der Sprache in ``sprachen``.
     """
     daten = context.inputs
     schema = daten["lebenslauf_schema"]
@@ -101,8 +195,33 @@ def ablegen(context):
         anschreiben = bausteine_einsetzen(
             anschreiben, daten["bausteine"].get(sprache, {})
         )
+        # Das Datum der Ablage gilt in der Ortszeit des Anwenders.
+        heute = date.today()  # noqa: DTZ011
+        anschreiben = felder_einsetzen(
+            anschreiben, _feldwerte(daten, sprache, heute)
+        )
     schreiben(context.workdir, daten["vorschlag"], anschreiben, gebaut)
     return {"event": "done", "befunde": []}
+
+
+def _feldwerte(daten, sprache, heute):
+    """Text je Feld der Bewerbung, erst bei Bedarf aus den Laufdaten."""
+
+    def wert(name):
+        if name == "titel":
+            if daten["bewerbung"] is None:
+                raise ValueError(
+                    "{{bewerbung.titel}} ohne Titel in den Laufdaten"
+                )
+            return daten["bewerbung"]["titel"]
+        if sprache not in daten["sprachen"]:
+            raise ValueError(
+                f"{{{{bewerbung.datum}}}}: Sprache {sprache} fehlt in den "
+                "Laufdaten"
+            )
+        return datum(daten["sprachen"][sprache], heute)
+
+    return wert
 
 
 def merken(context):

@@ -36,7 +36,11 @@ python -m bewerbung start STELLE --titel "Titel der Bewerbung"
 Bewerbung an, startet den Ablauf und zeigt alle Pfade und die Befehle
 zum Fortsetzen und zum Ändern. `--max-zeichen` setzt, wie lang Stelle,
 Lebenslauf-Daten und alle Anschreiben-Bögen zusammen sein dürfen; ohne
-Angabe gelten 60000 Zeichen.
+Angabe gelten 60000 Zeichen. Ohne `--titel` heißt die Bewerbung
+`Bewerbung NNNN` mit ihrer Nummer. Ein `--titel` mit `{{` oder `}}`
+bricht den Befehl ab, bevor er etwas anlegt; der Titel steht im
+Anschreiben für `{{bewerbung.titel}}`, siehe
+[Felder der Bewerbung](#felder-der-bewerbung).
 `python -m bewerbung pfad` zeigt die Pfade und jede Bewerbung.
 
 Deine Einstellungen liegen unter `$XDG_CONFIG_HOME/ki-dev-bewerbung/`,
@@ -47,6 +51,9 @@ sonst unter `~/.config/ki-dev-bewerbung/`:
   `beispiele/schemas/lebenslauf.schema.json`, und der Befehl sagt es.
   Ebenso freiwillig nennt `schema = "/absoluter/pfad.json"` ein
   JSON-Schema für die Lebenslauf-Daten, siehe [Schema](#schema).
+  Tabellen `[sprachen.XX]` legen die Sprachen der Sprachordner und ihr
+  Datum fest, siehe [Felder der Bewerbung](#felder-der-bewerbung);
+  ohne `config.toml` gelten die aus `beispiele/config.toml`.
   Inhalt wie Kopf, Gruß oder Vermerk des Anschreibens steht nicht hier,
   sondern in Bausteinen, siehe [Bausteine](#bausteine).
 - `profil.toml`, Pflicht: ein ki-dev-Profil nur mit Rollen,
@@ -271,6 +278,9 @@ Sprachordner unter `anschreiben/`, benannt mit zwei Kleinbuchstaben wie
   einen Bogen.
 - `anschreiben/<sprache>/bausteine/*.md` sind die Bausteine dieser
   Sprache, siehe [Bausteine](#bausteine).
+- Jeder Sprachordner braucht einen Eintrag `[sprachen.XX]` in
+  `config.toml`, siehe [Felder der Bewerbung](#felder-der-bewerbung);
+  sonst hält der Lauf beim Einlesen.
 - Eine Datei `*.md` direkt in `anschreiben/` ist ein Fehler; der
   Startbefehl bricht dann ab, bevor er etwas anlegt. Ein anderer
   Unterordner neben den Sprachordnern hält den Lauf beim Einlesen.
@@ -324,8 +334,9 @@ Sprachordner gibt es Bausteine; in `anschreiben.md` und im Ordner
 Einlesen.
 
 In einem Baustein gelten nur Kontakt-Platzhalter wie `{{kontakt.name}}`
-und Link-Platzhalter `{{link.NAME}}`; sie bleiben im fertigen
-Anschreiben stehen. Beim Einlesen hält der Lauf vor dem ersten Aufruf
+und Link-Platzhalter `{{link.NAME}}`, die im fertigen Anschreiben
+stehen bleiben, und die [Felder der Bewerbung](#felder-der-bewerbung)
+`{{bewerbung.titel}}` und `{{bewerbung.datum}}`. Beim Einlesen hält der Lauf vor dem ersten Aufruf
 der KI und nennt Datei oder Ordner, wenn ein Baustein leer ist, einen
 anderen Platzhalter wie `{{frei.x}}`, `{{baustein.x}}` oder `{{foo}}`
 enthält, doppelte geschweifte Klammern ohne Gegenstück hat oder einen
@@ -362,6 +373,64 @@ Ein Link, der noch nicht feststeht, steht als Platzhalter
 Der Vermerk ist keine Aussage über dich: Wie jeder Baustein steht er in
 keiner Übergabe, der Prüfer sieht den Vermerk also nicht und meldet ihn
 nicht als unbelegt.
+
+## Felder der Bewerbung
+
+In Bögen und Bausteinen eines Sprachordners setzt das Programm zwei
+Felder ein:
+
+- `{{bewerbung.titel}}`: der Titel der Bewerbung aus `--titel`, ohne
+  `--titel` `Bewerbung NNNN`.
+- `{{bewerbung.datum}}`: das Datum der Ablage (heute) in der Form der
+  Sprache des gewählten Bogens.
+
+Das Paket kennt keine Sprache. Welche Sprachen es gibt und wie ihr
+Datum aussieht, legst du in `config.toml` fest, je Sprachordner eine
+Tabelle `[sprachen.XX]`, `XX` wie der Sprachordner aus zwei
+Kleinbuchstaben (Muster: `beispiele/config.toml`):
+
+```toml
+[sprachen.de]
+monate = [
+  "Januar", "Februar", "März", "April", "Mai", "Juni",
+  "Juli", "August", "September", "Oktober", "November", "Dezember",
+]
+datum = "{tag}. {monat} {jahr}"
+```
+
+- `monate`: genau zwölf Texte, Januar zuerst; keiner ist leer oder
+  nur Leerraum, keiner enthält `{` oder `}`.
+- `datum`: das Muster mit den Feldern `{tag}` (ohne führende Null),
+  `{monat}` (der Name aus `monate`) und `{jahr}`; mit diesem Eintrag
+  wird es etwa „6. Dezember 2026“.
+
+Ein anderer Schlüssel, ein falscher Typ, ein leeres oder nur aus
+Leerraum bestehendes `datum`, eine geschweifte Klammer in `monate` oder
+eine andere geschweifte Klammer in `datum`, etwa `{tag:02}` oder
+`{woche}`, bricht den Startbefehl ab, bevor er etwas anlegt; die
+Meldung nennt Sprache und Feld, etwa `sprachen.de.monate`.
+
+Der Startbefehl schreibt die Sprachen nach `eingabe/sprachen.json` und
+den Titel nach `eingabe/bewerbung.json` im Arbeitsordner. Das Einlesen
+liest beide in die Laufdaten; nur die Ablage setzt die Felder ein,
+nach Plätzen und Bausteinen, in einem Durchgang. Danach steht kein
+`{{bewerbung.titel}}` oder `{{bewerbung.datum}}` mehr in
+`ausgabe/anschreiben.md`. Entwerfer und Prüfer sehen die Felder
+unaufgelöst; der Prüfer meldet sie nicht als unbelegt.
+
+Beim Einlesen hält der Lauf vor dem ersten Aufruf der KI und nennt die
+Datei, wenn
+
+- ein Sprachordner keinen Eintrag in `eingabe/sprachen.json` hat,
+- `eingabe/bewerbung.json` kein JSON ist oder `titel` fehlt, kein Text
+  ist, leer ist oder nur aus Leerraum besteht oder `{{` oder `}}`
+  enthält,
+- ein Bogen oder ein genannter Baustein `{{bewerbung.titel}}` nennt,
+  `eingabe/bewerbung.json` aber fehlt,
+- ein Bogen oder Baustein ein anderes Feld nennt, etwa
+  `{{bewerbung.firma}}`,
+- `anschreiben.md` oder ein Bogen im Ordner `anschreiben/` ohne
+  Sprachordner ein Feld `{{bewerbung.…}}` nennt.
 
 ## Lebenslauf als Markdown
 

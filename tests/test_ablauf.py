@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -179,6 +180,7 @@ def mehrere(tmp_path):
     for name in ("lebenslauf", "anschreiben"):
         shutil.copytree(MEHRERE / name, fall.ordner / name)
     shutil.copyfile(MEHRERE / "stelle.md", fall.ordner / "stelle.md")
+    _eingabe_schreiben(fall.ordner)
     return fall
 
 
@@ -730,6 +732,44 @@ FASSUNGEN = {
     p.stem: yaml.safe_load(p.read_text("utf-8"))
     for p in sorted((MEHRERE / "lebenslauf").glob("*.yaml"))
 }
+SPRACHEN = tomllib.loads(
+    (BEISPIELE / "config.toml").read_text("utf-8")
+)["sprachen"]
+TITEL = "Bewerbung 0001"
+
+
+def _eingabe_schreiben(ordner, titel=TITEL):
+    """Wie der Startbefehl: Sprachen und Titel unter eingabe/."""
+    eingabe = ordner / "eingabe"
+    eingabe.mkdir(exist_ok=True)
+    (eingabe / "sprachen.json").write_text(
+        json.dumps(SPRACHEN, ensure_ascii=False), "utf-8"
+    )
+    if titel is not None:
+        (eingabe / "bewerbung.json").write_text(
+            json.dumps({"titel": titel}, ensure_ascii=False), "utf-8"
+        )
+
+
+def _heute(sprache):
+    """Das Datum von heute, wie die Beispiel-Config es je Sprache will."""
+    heute = date.today()  # noqa: DTZ011
+    monat = SPRACHEN[sprache]["monate"][heute.month - 1]
+    return {
+        "de": f"{heute.day}. {monat} {heute.year}",
+        "en": f"{heute.day} {monat} {heute.year}",
+    }[sprache]
+
+
+def _felder(text, sprache, titel=TITEL):
+    return text.replace("{{bewerbung.datum}}", _heute(sprache)).replace(
+        "{{bewerbung.titel}}", titel
+    )
+
+
+def _baustein(sprache, name):
+    """Der Baustein, wie er nach der Ablage im Anschreiben steht."""
+    return _felder(BAUSTEINE[sprache][name], sprache)
 
 
 def _gemischt():
@@ -754,7 +794,7 @@ def _mit_bausteinen(antwort):
     """Das Anschreiben aus Sprachordnern, wie die Ablage es baut."""
     sprache = antwort["anschreiben"]["bogen"].partition("/")[0]
     gebaut = _text(antwort, MEHRBOEGEN)
-    return bausteine_einsetzen(gebaut, BAUSTEINE[sprache])
+    return _felder(bausteine_einsetzen(gebaut, BAUSTEINE[sprache]), sprache)
 
 
 def test_lauf_mit_mehreren_fassungen_mischt_beide_dateien(mehrere):
@@ -1404,11 +1444,13 @@ def test_lauf_mit_bausteinen_haelt_zur_freigabe_mit_bausteinen(mehrere):
     )
     anschreiben = _abgelegt(fall)[1]
     assert anschreiben == _mit_bausteinen(antwort)
-    kopf = BAUSTEINE["de"]["kopf"].strip("\n")
+    kopf = _baustein("de", "kopf").strip("\n")
     assert anschreiben.startswith(f"{kopf}\n\n# Bewerbung: Text.")
     assert BAUSTEINE["de"]["gruss"].strip("\n") in anschreiben
     assert anschreiben.endswith(BAUSTEINE["de"]["vermerk"])
     assert "{{baustein." not in anschreiben
+    assert "{{bewerbung." not in anschreiben
+    assert _heute("de") in anschreiben
     # Kontakt- und Link-Platzhalter aus den Bausteinen bleiben stehen.
     for platzhalter in ("{{kontakt.name}}", "{{kontakt.telefon}}",
                         "{{link.ablauf}}", "{{link.geruest}}"):
@@ -1449,6 +1491,7 @@ def _sprachordner(tmp_path):
     """Arbeitsordner mit beispiele/mehrere, ohne ki-dev."""
     ordner = tmp_path / "mehrere"
     shutil.copytree(MEHRERE, ordner)
+    _eingabe_schreiben(ordner)
     return ordner
 
 
@@ -1478,7 +1521,7 @@ def test_bogen_ohne_vermerk_ergibt_keinen_vermerk(tmp_path):
     assert "vermerk" in eingelesen["bausteine"]["en"]
     assert anschreiben == _mit_bausteinen(antwort)
     assert "example.org/application-note" not in anschreiben
-    assert anschreiben.startswith(BAUSTEINE["en"]["kopf"])
+    assert anschreiben.startswith(_baustein("en", "kopf"))
     assert anschreiben.endswith(BAUSTEINE["en"]["gruss"])
 
 
@@ -1593,3 +1636,292 @@ def test_flacher_ordner_ergibt_bytegleich_das_anschreiben(tmp_path):
     assert anschreiben.encode("utf-8") == zusammensetzen(
         {"web": BOGEN}, antwort["anschreiben"]
     ).encode("utf-8")
+
+
+# {{bewerbung.titel}} und {{bewerbung.datum}} (bewerbung-wml.38.2)
+
+def _anhaengen(datei, text):
+    datei.write_text(datei.read_text("utf-8") + text, "utf-8")
+
+
+def _einlesen(ordner):
+    from types import SimpleNamespace
+
+    from bewerbung_ops import lesen
+
+    return lesen(SimpleNamespace(workdir=ordner, inputs={}))
+
+
+def test_felder_in_bogen_und_baustein_werden_eingesetzt(tmp_path):
+    ordner = _sprachordner(tmp_path)
+    _eingabe_schreiben(ordner, titel="Erfundene Stelle")
+    de = ordner / "anschreiben" / "de"
+    _anhaengen(de / "web.md", "\nBetreff: {{bewerbung.titel}}\n")
+    _anhaengen(de / "bausteine" / "gruss.md",
+               "{{bewerbung.titel}} am {{bewerbung.datum}}\n")
+
+    eingelesen, anschreiben = _lies_und_lege_ab(
+        ordner, _sprachantwort("de/web")
+    )
+
+    assert eingelesen["bewerbung"] == {"titel": "Erfundene Stelle"}
+    assert eingelesen["sprachen"] == SPRACHEN
+    assert "{{bewerbung." not in anschreiben
+    assert anschreiben.endswith("Betreff: Erfundene Stelle\n")
+    assert f"Erfundene Stelle am {_heute('de')}\n" in anschreiben
+    heute = date.today()  # noqa: DTZ011
+    monat = SPRACHEN["de"]["monate"][heute.month - 1]
+    # Der Tag steht ohne führende Null.
+    assert f"\n{heute.day}. {monat} {heute.year}\n" in anschreiben
+
+
+def test_datum_folgt_der_sprache_des_bogens(tmp_path):
+    ordner = _sprachordner(tmp_path)
+
+    _, anschreiben = _lies_und_lege_ab(ordner, _sprachantwort("en/web"))
+
+    assert anschreiben.startswith(_baustein("en", "kopf"))
+    assert _heute("en") in anschreiben
+    assert _heute("de") not in anschreiben
+
+
+def test_datum_nach_eigenem_muster_der_config(tmp_path):
+    from bewerbung_ops.sprachen import datum
+
+    eintrag = {"monate": [f"M{n}" for n in range(1, 13)],
+               "datum": "{jahr}/{monat}/{tag} {tag}"}
+
+    assert datum(eintrag, date(2031, 3, 5)) == "2031/M3/5 5"
+    assert datum(eintrag, date(2031, 12, 24)) == "2031/M12/24 24"
+
+
+def test_felder_nach_dem_einlesen_wirken_nicht(tmp_path):
+    ordner = _sprachordner(tmp_path)
+    _anhaengen(ordner / "anschreiben" / "de" / "web.md",
+               "\n{{bewerbung.titel}}\n")
+    anders = {"monate": ["X"] * 12, "datum": "anders {jahr}"}
+
+    def aendern():
+        _eingabe_schreiben(ordner, titel="Anders")
+        (ordner / "eingabe" / "sprachen.json").write_text(
+            json.dumps({"de": anders}), "utf-8"
+        )
+
+    _, anschreiben = _lies_und_lege_ab(
+        ordner, _sprachantwort("de/web"), aendern
+    )
+
+    assert anschreiben.endswith(f"\n{TITEL}\n")
+    assert _heute("de") in anschreiben
+    assert "Anders" not in anschreiben
+    assert "anders" not in anschreiben
+
+
+def test_felder_in_uebergaben_unaufgeloest(mehrere):
+    fall = mehrere
+    _anhaengen(fall.ordner / "anschreiben" / "de" / "web.md",
+               "\n{{bewerbung.titel}}, {{bewerbung.datum}}\n")
+    antwort = _sprachantwort("de/web")
+
+    status = fall.starte(antwort)
+
+    assert (status["status"], status["state"]) == (
+        "awaiting_input", "freigabe",
+    )
+    anschreiben = _abgelegt(fall)[1]
+    assert anschreiben.endswith(f"\n{TITEL}, {_heute('de')}\n")
+    assert "{{bewerbung." not in anschreiben
+    entwerfer = fall.uebergaben()
+    pruefer = fall.uebergaben(PRUEFER_TEXT)
+    assert entwerfer and pruefer
+    for uebergabe in (*entwerfer, *pruefer):
+        teil = uebergabe.split("## Anschreiben-Bögen", 1)[1]
+        assert "{{bewerbung.titel}}, {{bewerbung.datum}}" in teil
+        assert TITEL not in uebergabe
+        assert _heute("de") not in uebergabe
+
+
+def test_sprachordner_ohne_sprachen_json_haelt_vor_dem_ersten_aufruf(
+    mehrere,
+):
+    fall = mehrere
+    (fall.ordner / "eingabe" / "sprachen.json").unlink()
+
+    status = fall.starte(_sprachantwort("de/web"))
+
+    assert (status["status"], status["state"]) == ("stopped", "einlesen")
+    meldung = json.dumps(status, ensure_ascii=False)
+    assert "anschreiben/de/: Die Sprache de fehlt in eingabe/sprachen.json" \
+        in meldung
+    assert fall.uebergaben() == []
+    assert not fall.ausgabe.exists()
+
+
+def test_sprachordner_ohne_eintrag_wird_abgewiesen(tmp_path):
+    ordner = _sprachordner(tmp_path)
+    (ordner / "eingabe" / "sprachen.json").write_text(
+        json.dumps({"de": SPRACHEN["de"]}), "utf-8"
+    )
+
+    with pytest.raises(ValueError, match=re.escape(
+        "anschreiben/en/: Die Sprache en fehlt in eingabe/sprachen.json"
+    )):
+        _einlesen(ordner)
+
+
+@pytest.mark.parametrize(
+    ("inhalt", "genannt"),
+    [
+        ('{"de": {"monate": [], "datum": "{tag}"}}', "sprachen.de.monate"),
+        ("kein json", "eingabe/sprachen.json ist kein gültiges JSON"),
+    ],
+)
+def test_ungueltige_sprachen_json_wird_abgewiesen(tmp_path, inhalt, genannt):
+    ordner = _sprachordner(tmp_path)
+    (ordner / "eingabe" / "sprachen.json").write_text(inhalt, "utf-8")
+
+    with pytest.raises(ValueError, match=re.escape(genannt)):
+        _einlesen(ordner)
+
+
+@pytest.mark.parametrize(
+    "datei",
+    ["web.md", "bausteine/gruss.md"],
+)
+def test_titel_ohne_bewerbung_json_wird_abgewiesen(tmp_path, datei):
+    ordner = _sprachordner(tmp_path)
+    (ordner / "eingabe" / "bewerbung.json").unlink()
+    _anhaengen(ordner / "anschreiben" / "de" / datei,
+               "{{bewerbung.titel}}\n")
+
+    with pytest.raises(ValueError, match=re.escape(
+        f"anschreiben/de/{datei}: {{{{bewerbung.titel}}}} braucht "
+        "eingabe/bewerbung.json"
+    )):
+        _einlesen(ordner)
+
+
+def test_ohne_bewerbung_json_gehen_datum_und_ungenannter_baustein(tmp_path):
+    ordner = _sprachordner(tmp_path)
+    (ordner / "eingabe" / "bewerbung.json").unlink()
+    (ordner / "anschreiben" / "de" / "bausteine" / "frei.md").write_text(
+        "{{bewerbung.titel}}\n", "utf-8"
+    )
+
+    eingelesen, anschreiben = _lies_und_lege_ab(
+        ordner, _sprachantwort("de/web")
+    )
+
+    assert eingelesen["bewerbung"] is None
+    assert _heute("de") in anschreiben
+
+
+@pytest.mark.parametrize(
+    ("inhalt", "genannt"),
+    [
+        ("kein json", "eingabe/bewerbung.json ist kein gültiges JSON"),
+        ("[]", "eingabe/bewerbung.json: titel fehlt"),
+        ("{}", "eingabe/bewerbung.json: titel fehlt"),
+        ('{"titel": 1}', "eingabe/bewerbung.json: titel ist kein Text"),
+        ('{"titel": " "}', "eingabe/bewerbung.json: titel ist kein Text"),
+        ('{"titel": "a {{b"}', "eingabe/bewerbung.json: titel enthält"),
+        ('{"titel": "a }}"}', "eingabe/bewerbung.json: titel enthält"),
+    ],
+)
+def test_ungueltige_bewerbung_json_wird_abgewiesen(tmp_path, inhalt, genannt):
+    ordner = _sprachordner(tmp_path)
+    (ordner / "eingabe" / "bewerbung.json").write_text(inhalt, "utf-8")
+
+    with pytest.raises(ValueError, match=re.escape(genannt)):
+        _einlesen(ordner)
+
+
+@pytest.mark.parametrize(
+    ("datei", "genannt"),
+    [
+        ("web.md",
+         "anschreiben/de/web.md: Feld {{bewerbung.firma}} ist ungültig"),
+        ("bausteine/gruss.md",
+         ("anschreiben/de/bausteine/gruss.md: Platzhalter "
+          "{{bewerbung.firma}} ist ungültig")),
+    ],
+)
+def test_unbekanntes_feld_wird_abgewiesen(tmp_path, datei, genannt):
+    ordner = _sprachordner(tmp_path)
+    _anhaengen(ordner / "anschreiben" / "de" / datei,
+               "{{bewerbung.firma}}\n")
+
+    with pytest.raises(ValueError, match=re.escape(genannt)):
+        _einlesen(ordner)
+
+
+@pytest.mark.parametrize("ordnerform", [False, True], ids=["datei", "ordner"])
+@pytest.mark.parametrize("feld", ["titel", "datum"])
+def test_flacher_bogen_mit_feld_wird_abgewiesen(tmp_path, ordnerform, feld):
+    ordner = Path(shutil.copytree(BEISPIELE / "fall", tmp_path / "flach"))
+    _eingabe_schreiben(ordner)
+    datei = ordner / "anschreiben.md"
+    name = "anschreiben.md"
+    if ordnerform:
+        (ordner / "anschreiben").mkdir()
+        datei = datei.rename(ordner / "anschreiben" / "web.md")
+        name = "anschreiben/web.md"
+    _anhaengen(datei, f"{{{{bewerbung.{feld}}}}}\n")
+
+    with pytest.raises(ValueError, match=re.escape(
+        f"{name}: Feld {{{{bewerbung.{feld}}}}} geht nur in einem Bogen "
+        "in einem Sprachordner"
+    )):
+        _einlesen(ordner)
+
+
+def test_sprachen_und_bewerbung_nur_bei_einlesen_und_ablage():
+    ablauf = tomllib.loads(ABLAUF.read_text("utf-8"))
+    for name in ("sprachen", "bewerbung"):
+        for op_name, op in ablauf["op"].items():
+            ausgabe = op.get("output", {})
+            if op_name == "einlesen":
+                assert ausgabe[name] == [name]
+            else:
+                assert name not in ausgabe, op_name
+                assert name not in json.dumps(list(ausgabe.values()))
+            if op_name == "ablage":
+                assert name in op["input"]
+            else:
+                assert name not in op["input"], op_name
+        for zustand in ablauf["state"]:
+            for operation in zustand.get("operation", []):
+                assert name not in operation.get("input", {}), zustand["id"]
+                verwendet = [c["use"] for c in operation.get("context", [])]
+                assert name not in verwendet, zustand["id"]
+        assert name not in ablauf["vocabulary"]["context"]
+
+
+def test_vorlagen_nennen_felder_der_bewerbung():
+    entwerfer = " ".join(ROLLENTEXT.split())
+    assert (
+        "{{bewerbung.titel}} und {{bewerbung.datum}} lässt du stehen; das "
+        "Programm setzt sie ein"
+    ) in entwerfer
+    pruefer = " ".join(PRUEFER_TEXT.split())
+    assert (
+        "{{bewerbung.titel}} und {{bewerbung.datum}} gelten nicht als "
+        "unbelegt; das Programm setzt sie ein"
+    ) in pruefer
+
+
+def test_paket_enthaelt_keinen_monatsnamen():
+    namen = {m for e in SPRACHEN.values() for m in e["monate"]}
+    muster = re.compile(r"\b(" + "|".join(map(re.escape, namen)) + r")\b")
+    for ordner in ("bewerbung", "bewerbung_ops"):
+        for datei in sorted((WURZEL / ordner).rglob("*.py")):
+            treffer = muster.search(datei.read_text("utf-8"))
+            assert treffer is None, (datei, treffer)
+
+
+def test_readme_beschreibt_felder_und_sprachen():
+    readme = " ".join((WURZEL / "README.md").read_text("utf-8").split())
+    for teil in ("{{bewerbung.titel}}", "{{bewerbung.datum}}",
+                 "[sprachen.XX]", "monate", "{tag}", "{monat}", "{jahr}",
+                 "eingabe/sprachen.json", "eingabe/bewerbung.json"):
+        assert teil in readme, teil

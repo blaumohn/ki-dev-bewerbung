@@ -27,7 +27,6 @@ class Orte:
     daten: Path
     config_fehlt: bool
     schema: Path | None = None
-    vermerk: str | None = None
 
     @property
     def profil(self):
@@ -117,34 +116,26 @@ def orte_lesen():
     if config.is_symlink():
         raise StartFehler(link_meldung(config))
     _, inhalt = toml_lesen(config)
-    fremd = sorted(set(inhalt) - {"daten", "schema", "vermerk"})
+    if "vermerk" in inhalt:
+        raise StartFehler(
+            f"{config}: Feld vermerk gibt es nicht mehr; lege den Text als "
+            "Baustein vermerk in anschreiben/<sprache>/bausteine/vermerk.md "
+            "und nenne ihn im Bogen mit {{baustein.vermerk}}"
+        )
+    fremd = sorted(set(inhalt) - {"daten", "schema"})
     if fremd:
         raise StartFehler(f"{config}: unbekanntes Feld {fremd[0]}")
-    vermerk = None
-    if "vermerk" in inhalt:
-        vermerk = _vermerk(config, inhalt["vermerk"])
     schema = None
     if "schema" in inhalt:
         schema = _absolut(config, inhalt, "schema")
         if not schema.is_file():
             raise StartFehler(f"{config}: schema: keine Datei: {schema}")
     if "daten" not in inhalt:
-        return Orte(config, BEISPIELORDNER, False, schema, vermerk)
+        return Orte(config, BEISPIELORDNER, False, schema)
     daten = _absolut(config, inhalt, "daten")
     if not daten.is_dir():
         raise StartFehler(f"{config}: daten: kein Ordner: {daten}")
-    return Orte(config, daten, False, schema, vermerk)
-
-
-def _vermerk(config, vermerk):
-    """Der Vermerk, wenn er nur Link-Platzhalter enthält."""
-    from bewerbung_ops.anschreiben import vermerk_pruefen
-
-    try:
-        vermerk_pruefen(vermerk)
-    except (TypeError, ValueError) as fehler:
-        raise StartFehler(f"{config}: vermerk: {fehler}") from fehler
-    return vermerk
+    return Orte(config, daten, False, schema)
 
 
 def _absolut(config, inhalt, feld):
@@ -166,7 +157,8 @@ def link_meldung(pfad):
 def eingaben_pruefen(stelle, daten):
     """Quellen je Zielname; ein Fehler nennt die Datei.
 
-    Lebenslauf und Anschreiben-Bögen sind je eine Datei oder ein Ordner.
+    Lebenslauf und Anschreiben-Bögen sind je eine Datei oder ein Ordner;
+    Bögen dürfen in Sprachordnern wie ``anschreiben/de/`` liegen.
     """
     _datei_pruefen(stelle)
     lebenslauf = _datei_oder_ordner(daten, "lebenslauf", "yaml", "YAML")
@@ -187,7 +179,7 @@ def _datei_oder_ordner(daten, name, endung, art):
         raise StartFehler(f"Es gibt {datei} und {ordner}; nur eines geht")
     (gefunden,) = vorhanden
     if gefunden == ordner:
-        _ordner_pruefen(ordner, endung, art)
+        _ordner_pruefen(ordner, endung, art, sprachen=name == "anschreiben")
     else:
         _datei_pruefen(datei)
     return gefunden
@@ -202,7 +194,9 @@ def _datei_pruefen(pfad):
         raise StartFehler(f"{pfad} ist nicht lesbar")
 
 
-def _ordner_pruefen(ordner, endung, art):
+def _ordner_pruefen(ordner, endung, art, sprachen=False):
+    """Mit ``sprachen`` gelten Sprachordner wie ``de/``; daneben ist
+    keine Datei ``*.ENDUNG`` erlaubt."""
     if ordner.is_symlink():
         raise StartFehler(f"{ordner} ist ein symbolischer Link")
     if not ordner.is_dir():
@@ -210,10 +204,26 @@ def _ordner_pruefen(ordner, endung, art):
     for pfad in sorted(ordner.rglob("*")):
         if pfad.is_symlink() or not pfad.is_dir():
             _datei_pruefen(pfad)
+    if sprachen and _sprachordner(ordner):
+        direkt = sorted(ordner.glob(f"*.{endung}"))
+        if direkt:
+            raise StartFehler(
+                f"{direkt[0]}: neben Sprachordnern liegen Bögen nur in "
+                "einem Sprachordner, etwa anschreiben/de/"
+            )
+        return
     if not any(p.is_file() for p in ordner.glob(f"*.{endung}")):
         raise StartFehler(
             f"{ordner} enthält keine {art}-Datei (*.{endung})"
         )
+
+
+def _sprachordner(ordner):
+    from bewerbung_ops.pruefung import SPRACHE
+
+    return any(
+        p.is_dir() and SPRACHE.fullmatch(p.name) for p in ordner.iterdir()
+    )
 
 
 def eingaben_kopieren(quellen, ziel):
@@ -272,13 +282,6 @@ def _verwiesen(name, verweis, pfad):
         return verwiesen(name, verweis)
     except ValueError as fehler:
         raise StartFehler(f"{pfad}: {fehler}") from fehler
-
-
-def vermerk_schreiben(vermerk, ziel):
-    """Den Vermerk nach ``ziel/eingabe/vermerk.md``."""
-    datei = ziel / "eingabe" / "vermerk.md"
-    datei.parent.mkdir(exist_ok=True)
-    datei.write_text(vermerk, "utf-8")
 
 
 def schema_kopieren(schema, namen, ziel):

@@ -1,7 +1,4 @@
-{{kontakt.name}}
-{{kontakt.ort}}
-{{kontakt.email}}
-{{kontakt.telefon}}
+{{baustein.kopf}}
 
 # Bewerbung: {{frei.stelle}}
 
@@ -15,5 +12,6 @@ Meinen Lebenslauf mit den Projekten im Web finden Sie in der Anlage.
 
 Über eine Einladung zu einem Gespräch freue ich mich.
 
-Mit freundlichen Grüßen
-{{kontakt.name}}
+{{baustein.gruss}}
+
+{{baustein.vermerk}}

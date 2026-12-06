@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-from .anschreiben import bogen_pruefen
+from .anschreiben import baustein_pruefen, bogen_pruefen, genannte_bausteine
 
 STELLE_DATEI = "stelle.md"
 LEBENSLAUF_DATEI = "lebenslauf.yaml"
@@ -21,8 +21,10 @@ AUSGABE_ORDNER = "ausgabe"
 VORSCHLAG_DATEI = "vorschlag.yaml"
 ANSCHREIBEN_DATEI = "anschreiben.md"
 HINWEISE_DATEI = "hinweise.yaml"
-# Der Vermerk aus config.toml; der Startbefehl legt ihn hier ab.
-VERMERK_DATEI = "eingabe/vermerk.md"
+BAUSTEIN_ORDNER = "bausteine"
+# Ein Sprachordner unter anschreiben/ heißt wie die Sprache, etwa de.
+SPRACHE = re.compile(r"[a-z]{2}")
+_BAUSTEINNAME = re.compile(r"[a-z0-9_]+")
 
 _FASSUNG = re.compile(r"[\w-]+")
 _FEHLT = object()
@@ -31,18 +33,23 @@ _FEHLT = object()
 def eingaben_lesen(ordner):
     """Stelle, Lebenslauf-Daten und Anschreiben-Bögen aus ``ordner``.
 
-    Liefert ein Wörterbuch mit ``stelle``, ``lebenslauf`` und
-    ``vorlage``. ``lebenslauf`` sind die Fassungen als Liste von
+    Liefert ein Wörterbuch mit ``stelle``, ``lebenslauf``, ``vorlage``
+    und ``bausteine``. ``lebenslauf`` sind die Fassungen als Liste von
     (Name, Dateiname, Daten); der Name ist der Vorsatz der Verweise.
-    ``vorlage`` sind die Bögen als Text je Name.
+    ``vorlage`` sind die Bögen als Text je Name, ``bausteine`` die
+    Bausteine je Sprache und Name, ohne Sprachordner leer.
     Wirft ``ValueError`` mit dem Dateinamen, wenn eine Datei nicht
     lesbar oder das YAML ungültig ist.
     """
     ordner = Path(ordner)
+    stelle = _text_lesen(ordner / STELLE_DATEI)
+    lebenslauf = _fassungen_lesen(ordner)
+    boegen, bausteine = _boegen_lesen(ordner)
     return {
-        "stelle": _text_lesen(ordner / STELLE_DATEI),
-        "lebenslauf": _fassungen_lesen(ordner),
-        "vorlage": _boegen_lesen(ordner),
+        "stelle": stelle,
+        "lebenslauf": lebenslauf,
+        "vorlage": boegen,
+        "bausteine": bausteine,
     }
 
 
@@ -181,13 +188,16 @@ def _fassungen_lesen(ordner):
 def _boegen_lesen(ordner):
     """Entweder ``anschreiben.md`` oder der Ordner ``anschreiben/``.
 
-    Liefert den Text je Bogen; der Name ist der Dateiname ohne Endung.
+    Liefert den Text je Bogen und die Bausteine je Sprache. Hat
+    ``anschreiben/`` Sprachordner, heißt ein Bogen ``SPRACHE/NAME``;
+    sonst ist der Name der Dateiname ohne Endung, und es gibt keine
+    Bausteine.
     """
     datei, unter = ordner / BOGEN_DATEI, ordner / BOGEN_ORDNER
     if not unter.exists() and not unter.is_symlink():
         text = _text_lesen(datei)
         bogen_pruefen(text, BOGEN_DATEI)
-        return {"anschreiben": text}
+        return {"anschreiben": text}, {}
     if datei.exists() or datei.is_symlink():
         raise ValueError(
             f"Es gibt {BOGEN_DATEI} und {BOGEN_ORDNER}/; nur eines geht."
@@ -196,11 +206,13 @@ def _boegen_lesen(ordner):
         raise ValueError(f"{BOGEN_ORDNER}/ ist ein symbolischer Link.")
     if not unter.is_dir():
         raise ValueError(f"{BOGEN_ORDNER} ist kein Ordner.")
-    for pfad in sorted(unter.iterdir()):
-        if pfad.is_symlink():
-            raise ValueError(
-                f"{BOGEN_ORDNER}/{pfad.name} ist ein symbolischer Link."
-            )
+    _ohne_links(unter, BOGEN_ORDNER)
+    sprachen = [
+        pfad for pfad in sorted(unter.iterdir())
+        if pfad.is_dir() and SPRACHE.fullmatch(pfad.name)
+    ]
+    if sprachen:
+        return _sprachordner_lesen(unter, sprachen)
     pfade = sorted(unter.glob("*.md"))
     if not pfade:
         raise ValueError(
@@ -209,14 +221,108 @@ def _boegen_lesen(ordner):
     boegen = {}
     for pfad in pfade:
         name = f"{BOGEN_ORDNER}/{pfad.name}"
-        if not _FASSUNG.fullmatch(pfad.stem):
-            raise ValueError(
-                f"{name}: Der Name darf nur Buchstaben, Ziffern, Binde- "
-                "und Unterstrich enthalten."
-            )
+        _name_pruefen(pfad, name)
         boegen[pfad.stem] = _text_lesen(pfad, name)
         bogen_pruefen(boegen[pfad.stem], name)
-    return boegen
+    return boegen, {}
+
+
+def _sprachordner_lesen(unter, sprachen):
+    """Bögen ``SPRACHE/NAME`` und Bausteine je Sprache."""
+    for pfad in sorted(unter.iterdir()):
+        name = f"{BOGEN_ORDNER}/{pfad.name}"
+        if pfad.is_dir() and pfad not in sprachen:
+            raise ValueError(
+                f"{name}/ ist kein Sprachordner; neben Sprachordnern wie "
+                "de/ ist kein anderer Ordner erlaubt."
+            )
+        if pfad.suffix == ".md" and not pfad.is_dir():
+            raise ValueError(
+                f"{name}: Neben Sprachordnern liegen Bögen nur in einem "
+                "Sprachordner, etwa anschreiben/de/."
+            )
+    boegen, bausteine = {}, {}
+    for sprache in sprachen:
+        _ohne_links(sprache, f"{BOGEN_ORDNER}/{sprache.name}")
+        _nur_markdown(
+            sprache, f"{BOGEN_ORDNER}/{sprache.name}", BAUSTEIN_ORDNER
+        )
+        eigene = bausteine[sprache.name] = _bausteine_lesen(sprache)
+        pfade = sorted(sprache.glob("*.md"))
+        if not pfade:
+            raise ValueError(
+                f"{BOGEN_ORDNER}/{sprache.name}/ enthält keinen Bogen (*.md)."
+            )
+        for pfad in pfade:
+            name = f"{BOGEN_ORDNER}/{sprache.name}/{pfad.name}"
+            _name_pruefen(pfad, name)
+            text = _text_lesen(pfad, name)
+            bogen_pruefen(text, name, bausteine=True)
+            for genannt in genannte_bausteine(text):
+                if genannt not in eigene:
+                    raise ValueError(
+                        f"{name}: Baustein {genannt} fehlt in "
+                        f"{BOGEN_ORDNER}/{sprache.name}/{BAUSTEIN_ORDNER}/."
+                    )
+            boegen[f"{sprache.name}/{pfad.stem}"] = text
+    return boegen, bausteine
+
+
+def _bausteine_lesen(sprache):
+    """Bausteine einer Sprache als Text je Name, geprüft."""
+    ordner = sprache / BAUSTEIN_ORDNER
+    if not ordner.is_dir():
+        return {}
+    pfad_von = f"{BOGEN_ORDNER}/{sprache.name}/{BAUSTEIN_ORDNER}"
+    _ohne_links(ordner, pfad_von)
+    _nur_markdown(ordner, pfad_von)
+    bausteine = {}
+    for pfad in sorted(ordner.glob("*.md")):
+        name = f"{pfad_von}/{pfad.name}"
+        if not _BAUSTEINNAME.fullmatch(pfad.stem):
+            raise ValueError(
+                f"{name}: Der Name eines Bausteins darf nur Kleinbuchstaben, "
+                "Ziffern und Unterstrich enthalten."
+            )
+        text = _text_lesen(pfad, name)
+        try:
+            baustein_pruefen(text)
+        except ValueError as fehler:
+            raise ValueError(f"{name}: {fehler}") from fehler
+        bausteine[pfad.stem] = text
+    return bausteine
+
+
+def _nur_markdown(ordner, name, unterordner=None):
+    """Nur ``*.md``-Dateien und höchstens der Unterordner ``unterordner``."""
+    for pfad in sorted(ordner.iterdir()):
+        if pfad.is_dir():
+            if pfad.name != unterordner:
+                raise ValueError(
+                    f"{name}/{pfad.name}/: Hier ist kein Unterordner "
+                    "erlaubt" + (
+                        f" außer {unterordner}/." if unterordner else "."
+                    )
+                )
+        elif pfad.suffix != ".md":
+            raise ValueError(
+                f"{name}/{pfad.name}: Hier sind nur Markdown-Dateien "
+                "(*.md) erlaubt."
+            )
+
+
+def _ohne_links(ordner, name):
+    for pfad in sorted(ordner.iterdir()):
+        if pfad.is_symlink():
+            raise ValueError(f"{name}/{pfad.name} ist ein symbolischer Link.")
+
+
+def _name_pruefen(pfad, name):
+    if not _FASSUNG.fullmatch(pfad.stem):
+        raise ValueError(
+            f"{name}: Der Name darf nur Buchstaben, Ziffern, Binde- "
+            "und Unterstrich enthalten."
+        )
 
 
 def _yaml_lesen(pfad, name=None):

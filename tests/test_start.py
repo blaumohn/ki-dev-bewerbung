@@ -380,6 +380,20 @@ def _vermerk(toml):
     )
 
 
+SPRACHBOEGEN = WURZEL / "beispiele" / "mehrere" / "anschreiben"
+
+
+def _sprachordner(anwender):
+    (anwender.daten / "anschreiben.md").unlink()
+    ordner = anwender.daten / "anschreiben"
+    shutil.copytree(SPRACHBOEGEN, ordner)
+    return ordner
+
+
+def _md_neben_sprachordnern(anwender):
+    (_sprachordner(anwender) / "web.md").write_text("W", "utf-8")
+
+
 @pytest.mark.parametrize(
     ("aendern", "genannt"),
     [
@@ -407,17 +421,10 @@ def _vermerk(toml):
         (_config('dateien = "/x"\n'), "dateien"),
         (_config('schema = "relativ.json"\n'), "schema"),
         (_config('schema = "/fehlt/s.json"\n'), "/fehlt/s.json"),
-        (_vermerk('"Siehe {{frei.x}}."'), "vermerk: Platzhalter {{frei.x}}"),
-        (_vermerk('"{{kontakt.name}}"'),
-         "vermerk: Platzhalter {{kontakt.name}}"),
-        (_vermerk('"{{link.Ablauf}}"'), "vermerk: Platzhalter {{link.Ablauf}}"),
-        (_vermerk('"{{link.}}"'), "vermerk: Platzhalter {{link.}}"),
-        (_vermerk('"{{ link.ablauf }}"'), "vermerk: Platzhalter"),
-        (_vermerk('"Siehe {{link.ablauf}"'), "vermerk: Der Vermerk enthält"),
-        (_vermerk('"Siehe link.ablauf}}"'), "vermerk: Der Vermerk enthält"),
-        (_vermerk('"{{{{link.ablauf}}}}"'), "vermerk: Der Vermerk enthält"),
-        (_vermerk('" \\n "'), "vermerk: Der Vermerk ist leer"),
-        (_vermerk("1"), "vermerk: Der Vermerk ist kein Text"),
+        (_vermerk('"Gebaut mit {{link.ablauf}}."'),
+         "anschreiben/<sprache>/bausteine/vermerk.md"),
+        (_vermerk('"x"'), "{{baustein.vermerk}}"),
+        (_md_neben_sprachordnern, "anschreiben/web.md: neben Sprachordnern"),
     ],
 )
 def test_fehler_vor_dem_anlegen(anwender, aendern, genannt):
@@ -613,27 +620,39 @@ def test_ordner_anschreiben_wird_mitkopiert(tmp_path):
     assert not (ziel / "anschreiben.md").exists()
 
 
-VERMERK = """
-Entstanden mit einem Ablauf ({{link.ablauf}}) und einem KI-Gerüst
-({{link.geruest}}), Beispiel unter https://example.org/vermerk.
-"""
+def test_sprachordner_werden_angenommen_und_mitkopiert(tmp_path):
+    daten, ziel = tmp_path / "daten", tmp_path / "ziel"
+    daten.mkdir()
+    ziel.mkdir()
+    shutil.copyfile(FALL / "lebenslauf.yaml", daten / "lebenslauf.yaml")
+    shutil.copytree(SPRACHBOEGEN, daten / "anschreiben")
+    stelle = tmp_path / "s.txt"
+    stelle.write_text("S", "utf-8")
 
+    eingaben_kopieren(eingaben_pruefen(stelle, daten), ziel)
 
-def test_vermerk_kommt_nach_eingabe_und_ans_anschreiben(anwender):
-    _vermerk(f"'''{VERMERK}'''")(anwender)
-
-    ergebnis = anwender.starte()
-
-    assert ergebnis.returncode == 0, ergebnis.stderr
-    arbeit = anwender.daten / "bewerbungen" / "0001"
-    # TOML lässt das Zeilenende direkt nach den Anführungszeichen weg.
-    assert (arbeit / "eingabe" / "vermerk.md").read_text("utf-8") == (
-        VERMERK.removeprefix("\n")
+    kopiert = sorted(
+        str(p.relative_to(ziel / "anschreiben"))
+        for p in (ziel / "anschreiben").rglob("*.md")
     )
-    anschreiben = (arbeit / "ausgabe" / "anschreiben.md").read_text("utf-8")
-    vorher, _, rest = anschreiben.rpartition("\n\n")
-    assert rest == f"{VERMERK.strip()}\n"
-    assert not vorher.endswith("\n")
+    assert kopiert == [
+        "de/bausteine/gruss.md", "de/bausteine/kopf.md",
+        "de/bausteine/vermerk.md", "de/web.md",
+        "en/bausteine/gruss.md", "en/bausteine/kopf.md",
+        "en/bausteine/vermerk.md", "en/web.md",
+    ]
+
+
+def test_lebenslauf_kennt_keine_sprachordner(tmp_path):
+    daten = tmp_path / "daten"
+    (daten / "lebenslauf" / "de").mkdir(parents=True)
+    (daten / "lebenslauf" / "de" / "web.yaml").write_text("a: 1", "utf-8")
+    (daten / "anschreiben.md").write_text("V", "utf-8")
+    stelle = tmp_path / "s.txt"
+    stelle.write_text("S", "utf-8")
+
+    with pytest.raises(StartFehler, match="keine YAML"):
+        eingaben_pruefen(stelle, daten)
 
 
 def test_ohne_vermerk_nichts_unter_eingabe(anwender):

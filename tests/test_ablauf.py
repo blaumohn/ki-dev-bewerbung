@@ -6,6 +6,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,7 +14,11 @@ import pytest
 import tomllib
 import yaml
 
-from bewerbung_ops.anschreiben import plaetze, zusammensetzen
+from bewerbung_ops.anschreiben import (
+    bausteine_einsetzen,
+    plaetze,
+    zusammensetzen,
+)
 from bewerbung_ops.pruefung import hinweise_loeschen, hinweise_merken
 
 WURZEL = Path(__file__).resolve().parent.parent
@@ -709,8 +714,17 @@ def test_rollentext_des_pruefers_verlangt_befunde_und_nur_done(fall):
 
 MEHRERE = BEISPIELE / "mehrere"
 MEHRBOEGEN = {
-    p.stem: p.read_text("utf-8")
-    for p in sorted((MEHRERE / "anschreiben").glob("*.md"))
+    f"{p.parent.name}/{p.stem}": p.read_text("utf-8")
+    for p in sorted((MEHRERE / "anschreiben").glob("*/*.md"))
+}
+BAUSTEINE = {
+    sprache: {
+        p.stem: p.read_text("utf-8")
+        for p in sorted(
+            (MEHRERE / "anschreiben" / sprache / "bausteine").glob("*.md")
+        )
+    }
+    for sprache in ("de", "en")
 }
 FASSUNGEN = {
     p.stem: yaml.safe_load(p.read_text("utf-8"))
@@ -730,10 +744,17 @@ def _gemischt():
         },
         frei={"web:motivation": "Freier Text."},
         anschreiben={
-            "bogen": "web",
-            "plaetze": dict.fromkeys(plaetze(MEHRBOEGEN["web"]), "Text."),
+            "bogen": "de/web",
+            "plaetze": dict.fromkeys(plaetze(MEHRBOEGEN["de/web"]), "Text."),
         },
     )
+
+
+def _mit_bausteinen(antwort):
+    """Das Anschreiben aus Sprachordnern, wie die Ablage es baut."""
+    sprache = antwort["anschreiben"]["bogen"].partition("/")[0]
+    gebaut = _text(antwort, MEHRBOEGEN)
+    return bausteine_einsetzen(gebaut, BAUSTEINE[sprache])
 
 
 def test_lauf_mit_mehreren_fassungen_mischt_beide_dateien(mehrere):
@@ -1335,8 +1356,8 @@ def test_mehrere_boegen_stehen_je_name_in_der_uebergabe(mehrere):
     (uebergabe,) = fall.uebergaben()
     boegen = uebergabe.partition("## Anschreiben-Bögen")[2]
     abschnitte = re.split(r"^### (.*)$", boegen, flags=re.MULTILINE)
-    assert abschnitte[1::2] == ["Bogen test", "Bogen web"]
-    assert _abgelegt(fall)[1] == _text(_gemischt(), MEHRBOEGEN)
+    assert abschnitte[1::2] == ["Bogen de/web", "Bogen en/web"]
+    assert _abgelegt(fall)[1] == _mit_bausteinen(_gemischt())
 
 
 def test_kein_beispielordner_enthaelt_vorlage():
@@ -1358,158 +1379,217 @@ def test_texte_beschreiben_boegen():
     assert "vorlage.md" not in readme
 
 
-# Vermerk am Ende des Anschreibens
+# Bausteine je Sprachordner
 
-VERMERK = (
-    "  \nGebaut mit einem Ablauf ({{link.ablauf}}) und einem KI-Gerüst\n"
-    "({{link.geruest}}); Beispiel: https://example.org/vermerk-7q3.\n\n"
-)
-VERMERK_KENNUNG = "vermerk-7q3"
+VERMERK_KENNUNG = "example.org/bewerbung-vermerk"
 
 
-def _vermerk_einstellen(fall, text=VERMERK):
-    """Wie der Startbefehl: der Vermerk unter eingabe/vermerk.md."""
-    (fall.ordner / "eingabe").mkdir(exist_ok=True)
-    (fall.ordner / "eingabe" / "vermerk.md").write_text(text, "utf-8")
+def _sprachantwort(bogen):
+    antwort = _gemischt()
+    antwort["anschreiben"] = {
+        "bogen": bogen,
+        "plaetze": dict.fromkeys(plaetze(MEHRBOEGEN[bogen]), "Text."),
+    }
+    return antwort
 
 
-def test_lauf_mit_vermerk_haelt_mit_vermerk_am_ende(fall):
-    _vermerk_einstellen(fall)
-    antwort = _antwort()
+def test_lauf_mit_bausteinen_haelt_zur_freigabe_mit_bausteinen(mehrere):
+    fall = mehrere
+    antwort = _sprachantwort("de/web")
 
     status = fall.starte(antwort)
 
     assert (status["status"], status["state"]) == (
         "awaiting_input", "freigabe",
     )
-    gebaut = _text(antwort)
-    assert _abgelegt(fall)[1] == (
-        f"{gebaut.rstrip(chr(10))}\n\n{VERMERK.strip()}\n"
+    anschreiben = _abgelegt(fall)[1]
+    assert anschreiben == _mit_bausteinen(antwort)
+    kopf = BAUSTEINE["de"]["kopf"].strip("\n")
+    assert anschreiben.startswith(f"{kopf}\n\n# Bewerbung: Text.")
+    assert BAUSTEINE["de"]["gruss"].strip("\n") in anschreiben
+    assert anschreiben.endswith(BAUSTEINE["de"]["vermerk"])
+    assert "{{baustein." not in anschreiben
+    # Kontakt- und Link-Platzhalter aus den Bausteinen bleiben stehen.
+    for platzhalter in ("{{kontakt.name}}", "{{kontakt.telefon}}",
+                        "{{link.ablauf}}", "{{link.geruest}}"):
+        assert platzhalter in anschreiben
+    entwerfer = fall.uebergaben()
+    pruefer = fall.uebergaben(PRUEFER_TEXT)
+    assert entwerfer and pruefer
+    assert "### Bogen de/web" in entwerfer[0]
+    assert "### Bogen en/web" in entwerfer[0]
+    for uebergabe in (*entwerfer, *pruefer):
+        assert VERMERK_KENNUNG not in uebergabe
+        assert "{{link." not in uebergabe
+        for sprache in BAUSTEINE.values():
+            for text in sprache.values():
+                assert text.strip() not in uebergabe
+    (meldung,) = fall.uebergaben(FREIGABE_TEXT)
+    assert "aus dem Bogen de/web" in meldung
+
+    # Das Kontakt-Skript ersetzt sie dort wie bisher.
+    ziel = fall.ordner.parent / "ziel"
+    env = {**fall.env, "XDG_CONFIG_HOME": str(fall.ordner.parent / "leer")}
+    ergebnis = subprocess.run(
+        [sys.executable, str(WURZEL / "kontakt" / "einsetzen.py"),
+         str(fall.ausgabe), "--ziel", str(ziel),
+         "--link", "ablauf=https://example.org/ablauf",
+         "--link", "geruest=https://example.org/geruest"],
+        env=env, capture_output=True, text=True, check=False, timeout=60,
     )
-    assert _abgelegt(fall)[1].endswith(
-        "({{link.geruest}}); Beispiel: https://example.org/vermerk-7q3.\n"
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    (fertig,) = ziel.rglob("anschreiben.md")
+    text = fertig.read_text("utf-8")
+    assert "{{" not in text
+    assert "https://example.org/ablauf" in text
+    assert text.startswith("Demo Beispielname\n")
+
+
+def _sprachordner(tmp_path):
+    """Arbeitsordner mit beispiele/mehrere, ohne ki-dev."""
+    ordner = tmp_path / "mehrere"
+    shutil.copytree(MEHRERE, ordner)
+    return ordner
+
+
+def _lies_und_lege_ab(ordner, antwort, vorher=None):
+    from types import SimpleNamespace
+
+    from bewerbung_ops import ablegen, lesen
+
+    eingelesen = lesen(SimpleNamespace(workdir=ordner, inputs={}))
+    if vorher is not None:
+        vorher()
+    ergebnis = ablegen(SimpleNamespace(
+        workdir=ordner, inputs={**eingelesen, **antwort},
+    ))
+    assert ergebnis["event"] == "done", ergebnis
+    return eingelesen, (ordner / "ausgabe" / "anschreiben.md").read_text(
+        "utf-8"
     )
 
 
-def test_ohne_vermerk_ist_das_anschreiben_bytegleich(fall):
+def test_bogen_ohne_vermerk_ergibt_keinen_vermerk(tmp_path):
+    ordner = _sprachordner(tmp_path)
+    antwort = _sprachantwort("en/web")
+
+    eingelesen, anschreiben = _lies_und_lege_ab(ordner, antwort)
+
+    assert "vermerk" in eingelesen["bausteine"]["en"]
+    assert anschreiben == _mit_bausteinen(antwort)
+    assert "example.org/application-note" not in anschreiben
+    assert anschreiben.startswith(BAUSTEINE["en"]["kopf"])
+    assert anschreiben.endswith(BAUSTEINE["en"]["gruss"])
+
+
+def test_bausteine_nach_dem_einlesen_wirken_nicht(tmp_path):
+    ordner = _sprachordner(tmp_path)
+    datei = ordner / "anschreiben" / "de" / "bausteine" / "vermerk.md"
+    antwort = _sprachantwort("de/web")
+
+    _, anschreiben = _lies_und_lege_ab(
+        ordner, antwort, lambda: datei.write_text("Anders.\n", "utf-8")
+    )
+
+    assert anschreiben.endswith(BAUSTEINE["de"]["vermerk"])
+    assert "Anders" not in anschreiben
+
+
+def test_baustein_ohne_rand_zeilenenden(tmp_path):
+    ordner = _sprachordner(tmp_path)
+    datei = ordner / "anschreiben" / "de" / "bausteine" / "gruss.md"
+    datei.write_text("\n\n  Grüße\n{{kontakt.name}}\r\n\n", "utf-8")
+    antwort = _sprachantwort("de/web")
+
+    _, anschreiben = _lies_und_lege_ab(ordner, antwort)
+
+    assert "\n\n  Grüße\n{{kontakt.name}}\n\n" in anschreiben
+    assert "\n\n\n" not in anschreiben
+
+
+def test_fehlender_baustein_haelt_vor_dem_ersten_aufruf(mehrere):
+    fall = mehrere
+    (fall.ordner / "anschreiben" / "de" / "bausteine" / "kopf.md").unlink()
+
+    status = fall.starte(_sprachantwort("de/web"))
+
+    assert (status["status"], status["state"]) == ("stopped", "einlesen")
+    meldung = json.dumps(status, ensure_ascii=False)
+    assert "anschreiben/de/web.md: Baustein kopf fehlt" in meldung
+    assert fall.uebergaben() == []
+    assert not fall.ausgabe.exists()
+
+
+def test_bisherige_ablage_ist_bytegleich(fall):
     antwort = _antwort()
 
     fall.starte(antwort)
 
     datei = fall.ausgabe / "anschreiben.md"
     assert datei.read_bytes() == _text(antwort).encode("utf-8")
+    assert datei.read_bytes() == zusammensetzen(
+        {"anschreiben": BOGEN}, antwort["anschreiben"]
+    ).encode("utf-8")
 
 
-def test_ohne_bogen_trotz_vermerk_kein_anschreiben(fall):
-    _vermerk_einstellen(fall)
-
-    status = fall.starte(_ohne_bogen())
-
-    assert status["state"] == "freigabe"
-    assert not (fall.ausgabe / "anschreiben.md").exists()
-
-
-def test_vermerk_steht_in_keiner_uebergabe_an_die_rollen(fall):
-    _vermerk_einstellen(fall)
-
-    fall.starte(_antwort())
-
-    entwerfer = fall.uebergaben()
-    pruefer = fall.uebergaben(PRUEFER_TEXT)
-    assert entwerfer and pruefer
-    for uebergabe in (*entwerfer, *pruefer):
-        assert VERMERK_KENNUNG not in uebergabe
-        assert "{{link." not in uebergabe
-    assert VERMERK_KENNUNG in _abgelegt(fall)[1]
-
-
-def test_vermerk_nur_bei_einlesen_und_ablage():
-    ablauf = tomllib.loads(ABLAUF.read_text("utf-8"))
-    assert ablauf["op"]["einlesen"]["output"]["vermerk"] == ["vermerk"]
-    assert "vermerk" in ablauf["op"]["ablage"]["input"]
+def test_bausteine_nur_bei_einlesen_und_ablage():
+    text = ABLAUF.read_text("utf-8")
+    assert "vermerk" not in text
+    ablauf = tomllib.loads(text)
+    for name, op in ablauf["op"].items():
+        ausgabe = op.get("output", {})
+        if name == "einlesen":
+            assert ausgabe["bausteine"] == ["bausteine"]
+        else:
+            assert "bausteine" not in json.dumps(ausgabe), name
+        if name == "ablage":
+            assert "bausteine" in op["input"]
+        else:
+            assert "bausteine" not in op["input"], name
     for zustand in ablauf["state"]:
-        if zustand["id"] not in ("entwurf", "pruefung"):
-            continue
-        (operation,) = zustand["operation"]
-        assert "vermerk" not in operation["input"]
-        assert "vermerk" not in json.dumps(operation["context"])
-        assert "vermerk" not in json.dumps(zustand["answer_schema"])
-    assert "vermerk" not in json.dumps(ablauf["vocabulary"])
+        assert "bausteine" not in json.dumps(zustand), zustand["id"]
+    assert "bausteine" not in json.dumps(ablauf["vocabulary"])
 
 
-@pytest.mark.parametrize(
-    ("text", "genannt"),
-    [
-        ("Siehe {{frei.x}}.", "{{frei.x}}"),
-        ("{{kontakt.name}}", "{{kontakt.name}}"),
-        ("Siehe {{link.ablauf}", "ohne Gegenstück"),
-        (" \n", "leer"),
-    ],
-)
-def test_ungueltiger_vermerk_haelt_vor_dem_ersten_aufruf(fall, text, genannt):
-    _vermerk_einstellen(fall, text)
-
-    status = fall.starte(_antwort())
-
-    assert (status["status"], status["state"]) == ("stopped", "einlesen")
-    meldung = json.dumps(status, ensure_ascii=False)
-    assert "eingabe/vermerk.md" in meldung
-    assert genannt in meldung
-    assert fall.uebergaben() == []
-    assert not fall.ausgabe.exists()
+def test_vorlagen_nennen_bausteine():
+    entwerfer = " ".join(ROLLENTEXT.split())
+    for teil in ("<sprache>/<name>", "de/web", "Sprache der Stelle",
+                 ("{{baustein.kopf}} lässt du stehen; das Programm "
+                  "setzt sie ein")):
+        assert teil in entwerfer, teil
+    pruefer = " ".join(PRUEFER_TEXT.split())
+    assert "{{baustein.kopf}} gilt nicht als unbelegt" in pruefer
 
 
-@pytest.mark.parametrize("danach", ["geaendert", "geloescht"])
-def test_ablage_haengt_den_eingelesenen_vermerk_an(fall, danach):
-    from types import SimpleNamespace
-
-    from bewerbung_ops import ablegen, lesen
-
-    _vermerk_einstellen(fall)
-    eingelesen = lesen(SimpleNamespace(workdir=fall.ordner, inputs={}))
-    # Nach dem Einlesen kann der Entwerfer eingabe/ ändern.
-    datei = fall.ordner / "eingabe" / "vermerk.md"
-    if danach == "geaendert":
-        datei.write_text("Anders {{frei.x}} {{link.neu}}", "utf-8")
-    else:
-        datei.unlink()
-    antwort = _antwort()
-
-    ergebnis = ablegen(SimpleNamespace(
-        workdir=fall.ordner, inputs={**eingelesen, **antwort},
-    ))
-
-    assert ergebnis["event"] == "done"
-    anschreiben = _abgelegt(fall)[1]
-    assert anschreiben.endswith(f"\n\n{VERMERK.strip()}\n")
-    assert "Anders" not in anschreiben
-
-
-def test_vermerk_erst_nach_dem_einlesen_wirkt_nicht(fall):
-    from types import SimpleNamespace
-
-    from bewerbung_ops import ablegen, lesen
-
-    eingelesen = lesen(SimpleNamespace(workdir=fall.ordner, inputs={}))
-    assert eingelesen["vermerk"] is None
-    _vermerk_einstellen(fall)
-    antwort = _antwort()
-
-    ablegen(SimpleNamespace(
-        workdir=fall.ordner, inputs={**eingelesen, **antwort},
-    ))
-
-    datei = fall.ausgabe / "anschreiben.md"
-    assert datei.read_bytes() == _text(antwort).encode("utf-8")
-
-
-def test_readme_beschreibt_den_vermerk():
+def test_readme_beschreibt_bausteine_und_vermerk():
     readme = (WURZEL / "README.md").read_text("utf-8")
-    abschnitt = readme.split("## Vermerk\n")[1].split("\n## ")[0]
+    abschnitt = readme.split("## Bausteine\n")[1].split("\n## ")[0]
     abschnitt = " ".join(abschnitt.split())
-    for teil in ("`vermerk`", "`config.toml`", "{{link.NAME}}", "--link",
-                 "example.org", "Prüfer sieht den Vermerk also nicht",
-                 "config.toml: vermerk: Platzhalter {{frei.x}} ist ungültig",
-                 "Bogen `null`"):
+    for teil in ("{{baustein.NAME}}", "anschreiben/<sprache>/bausteine/",
+                 "{{link.NAME}}", "--link", "Bogen `null`",
+                 "der Prüfer sieht den Vermerk also nicht",
+                 "Baustein `vermerk`", "{{baustein.vermerk}}"):
         assert teil in abschnitt, teil
-    assert "ohne den [Vermerk](#vermerk)" in " ".join(readme.split())
+    boegen = readme.split("## Anschreiben-Bögen\n")[1].split("\n## ")[0]
+    for teil in ("Sprachordner", "`de/`", "`de/web`", "{{baustein.NAME}}"):
+        assert teil in boegen, teil
+    assert "ohne die [Bausteine](#bausteine)" in " ".join(readme.split())
+    assert "vermerk =" not in readme
+    for zeile in readme.splitlines():
+        assert not ("config.toml" in zeile and "vermerk" in zeile), zeile
+
+
+def test_flacher_ordner_ergibt_bytegleich_das_anschreiben(tmp_path):
+    ordner = Path(shutil.copytree(BEISPIELE / "fall", tmp_path / "flach"))
+    (ordner / "anschreiben").mkdir()
+    (ordner / "anschreiben.md").rename(ordner / "anschreiben" / "web.md")
+    (ordner / "anschreiben" / "alt").mkdir()
+    (ordner / "anschreiben" / "alt" / "x.md").write_text("X", "utf-8")
+    antwort = _bogen("web")
+
+    eingelesen, anschreiben = _lies_und_lege_ab(ordner, antwort)
+
+    assert eingelesen["bausteine"] == {}
+    assert anschreiben.encode("utf-8") == zusammensetzen(
+        {"web": BOGEN}, antwort["anschreiben"]
+    ).encode("utf-8")

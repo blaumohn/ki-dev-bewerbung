@@ -213,3 +213,141 @@ def test_falsche_boegen_nennen_die_datei(fall, aendern, genannt):
 
     with pytest.raises(ValueError, match=re.escape(genannt)):
         eingaben_lesen(fall)
+
+
+def test_fremder_unterordner_im_flachen_ordner_wird_uebergangen(fall):
+    ordner = _boegen_ordner(fall, **{"web.md": "W"})
+    (ordner / "alt").mkdir()
+    (ordner / "alt" / "x.md").write_text("{{baustein.kopf}}", "utf-8")
+
+    eingaben = eingaben_lesen(fall)
+
+    assert eingaben["vorlage"] == {"web": "W"}
+    assert eingaben["bausteine"] == {}
+
+
+SPRACHBOEGEN = BEISPIELE / "mehrere" / "anschreiben"
+
+
+def _sprachen(fall):
+    (fall / "anschreiben.md").unlink()
+    return Path(shutil.copytree(SPRACHBOEGEN, fall / "anschreiben"))
+
+
+def test_sprachordner_liefern_boegen_und_bausteine(fall):
+    _sprachen(fall)
+
+    eingaben = eingaben_lesen(fall)
+
+    assert sorted(eingaben["vorlage"]) == ["de/web", "en/web"]
+    assert eingaben["vorlage"]["de/web"] == (
+        SPRACHBOEGEN / "de" / "web.md"
+    ).read_text("utf-8")
+    assert {s: sorted(b) for s, b in eingaben["bausteine"].items()} == {
+        "de": ["gruss", "kopf", "vermerk"],
+        "en": ["gruss", "kopf", "vermerk"],
+    }
+
+
+def _baustein(name, text, sprache="de"):
+    def tun(f):
+        datei = _sprachen(f) / sprache / "bausteine" / name
+        datei.write_text(text, "utf-8")
+    return tun
+
+
+def _bogen(name, text, sprache="de"):
+    def tun(f):
+        (_sprachen(f) / sprache / name).write_text(text, "utf-8")
+    return tun
+
+
+def _anlegen(*teile, datei=None):
+    def tun(f):
+        ordner = _sprachen(f).joinpath(*teile)
+        if datei is None:
+            ordner.mkdir()
+        else:
+            ordner.write_text(datei, "utf-8")
+    return tun
+
+
+def _ohne_boegen(f):
+    for pfad in (_sprachen(f) / "en").glob("*.md"):
+        pfad.unlink()
+
+
+@pytest.mark.parametrize(
+    ("aendern", "genannt"),
+    [
+        (lambda f: (_sprachen(f) / "de" / "bausteine" / "kopf.md").unlink(),
+         "anschreiben/de/web.md: Baustein kopf fehlt"),
+        (_baustein("gruss.md", "Grüße {{frei.name}}"),
+         "anschreiben/de/bausteine/gruss.md: Platzhalter {{frei.name}}"),
+        (_baustein("gruss.md", "{{baustein.kopf}}"),
+         "anschreiben/de/bausteine/gruss.md: Platzhalter {{baustein.kopf}}"),
+        (_baustein("gruss.md", "Grüße {{foo}}"),
+         "anschreiben/de/bausteine/gruss.md: Platzhalter {{foo}}"),
+        (_baustein("gruss.md", "Grüße {{kontakt.name}"),
+         "anschreiben/de/bausteine/gruss.md: Der Baustein enthält doppelte"),
+        (_baustein("gruss.md", "Grüße kontakt.name}}"),
+         "anschreiben/de/bausteine/gruss.md: Der Baustein enthält doppelte"),
+        (_baustein("gruss.md", " \n\n"),
+         "anschreiben/de/bausteine/gruss.md: Der Baustein ist leer"),
+        (_baustein("Kopf.md", "x"), "anschreiben/de/bausteine/Kopf.md"),
+        (_baustein("kopf-2.md", "x"), "anschreiben/de/bausteine/kopf-2.md"),
+        (_bogen("web.md", "{{baustein.Kopf}}"),
+         "anschreiben/de/web.md: Baustein {{baustein.Kopf}} ist ungültig"),
+        (_bogen("web.md", "{{ baustein.kopf }}"),
+         "anschreiben/de/web.md: Baustein {{ baustein.kopf }}"),
+        (_anlegen("web.md", datei="W"),
+         "anschreiben/web.md: Neben Sprachordnern"),
+        (_anlegen("vorlagen"), "anschreiben/vorlagen/ ist kein Sprachordner"),
+        (_anlegen("deu"), "anschreiben/deu/ ist kein Sprachordner"),
+        (_ohne_boegen, "anschreiben/en/ enthält keinen Bogen"),
+        (_anlegen("de", "entwuerfe"),
+         "anschreiben/de/entwuerfe/: Hier ist kein Unterordner erlaubt"),
+        (_anlegen("de", "web.txt", datei="W"),
+         "anschreiben/de/web.txt: Hier sind nur Markdown-Dateien"),
+        (_anlegen("de", "bausteine", "alt"),
+         "anschreiben/de/bausteine/alt/: Hier ist kein Unterordner"),
+        (_baustein("kopf.txt", "x"),
+         "anschreiben/de/bausteine/kopf.txt: Hier sind nur Markdown"),
+    ],
+    ids=["baustein-fehlt", "frei", "baustein-im-baustein", "fremd",
+         "klammer-offen", "klammer-zu", "leer", "name-gross", "name-strich",
+         "bogen-name", "bogen-leerraum", "md-daneben", "anderer-ordner",
+         "drei-buchstaben", "ohne-bogen", "ordner-in-sprache",
+         "datei-in-sprache", "ordner-in-bausteinen", "datei-in-bausteinen"],
+)
+def test_falsche_sprachordner_nennen_die_datei(fall, aendern, genannt):
+    aendern(fall)
+
+    with pytest.raises(ValueError, match=re.escape(genannt)):
+        eingaben_lesen(fall)
+
+
+@pytest.mark.parametrize("flach", [True, False], ids=["datei", "ordner"])
+def test_flacher_bogen_mit_baustein_wird_abgewiesen(fall, flach):
+    text = "{{baustein.kopf}}\n{{frei.a}}"
+    if flach:
+        (fall / "anschreiben.md").write_text(text, "utf-8")
+        genannt = "anschreiben.md: Baustein {{baustein.kopf}} geht nur"
+    else:
+        _boegen_ordner(fall, **{"web.md": text})
+        genannt = "anschreiben/web.md: Baustein {{baustein.kopf}} geht nur"
+
+    with pytest.raises(ValueError, match=re.escape(genannt)):
+        eingaben_lesen(fall)
+
+
+def test_ungenannte_bausteine_sind_erlaubt(fall):
+    ordner = _sprachen(fall)
+    (ordner / "en" / "bausteine" / "frei_nutzbar.md").write_text(
+        "Nur {{link.x}}.", "utf-8"
+    )
+
+    eingaben = eingaben_lesen(fall)
+
+    assert "frei_nutzbar" in eingaben["bausteine"]["en"]
+    assert "{{baustein.vermerk}}" not in eingaben["vorlage"]["en/web"]

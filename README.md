@@ -47,8 +47,8 @@ sonst unter `~/.config/ki-dev-bewerbung/`:
   `beispiele/schemas/lebenslauf.schema.json`, und der Befehl sagt es.
   Ebenso freiwillig nennt `schema = "/absoluter/pfad.json"` ein
   JSON-Schema für die Lebenslauf-Daten, siehe [Schema](#schema).
-  Ebenso freiwillig steht mit `vermerk` ein Text am Ende jedes
-  Anschreibens, siehe [Vermerk](#vermerk).
+  Inhalt wie Kopf, Gruß oder Vermerk des Anschreibens steht nicht hier,
+  sondern in Bausteinen, siehe [Bausteine](#bausteine).
 - `profil.toml`, Pflicht: ein ki-dev-Profil nur mit Rollen,
   `[container]` und `[limits]`. Nimm `beispiele/profil.toml` als Muster.
 
@@ -254,12 +254,31 @@ Das Anschreiben entsteht aus einem **Bogen**: festem Text, den du
 geschrieben und freigegeben hast, mit freien Plätzen für den Teil, der
 von der Bewerbung abhängt. Lege je grobem Bereich einen Bogen in den
 Ordner `anschreiben/`, etwa `anschreiben/web.md` und
-`anschreiben/test.md` (Muster: `beispiele/mehrere/anschreiben/`), oder
-eine Datei `anschreiben.md` als einzigen Bogen (Muster:
-`beispiele/fall/anschreiben.md`). Beides zugleich ist ein Fehler. Der
-Name eines Bogens ist sein Dateiname ohne Endung, im Ordner aus
-Buchstaben, Ziffern, Binde- und Unterstrich; `anschreiben.md` heißt
-`anschreiben`. Im Ordner zählen alle Dateien `*.md`, mindestens eine.
+`anschreiben/test.md`, oder eine Datei `anschreiben.md` als einzigen
+Bogen (Muster: `beispiele/fall/anschreiben.md`). Beides zugleich ist ein
+Fehler. Der Name eines Bogens ist sein Dateiname ohne Endung, im Ordner
+aus Buchstaben, Ziffern, Binde- und Unterstrich; `anschreiben.md` heißt
+`anschreiben`. Im Ordner zählen alle Dateien `*.md`, mindestens eine;
+andere Unterordner übergeht das Programm.
+
+**Sprachordner.** Schreibst du in mehreren Sprachen, lege die Bögen in
+Sprachordner unter `anschreiben/`, benannt mit zwei Kleinbuchstaben wie
+`de/` und `en/` (Muster: `beispiele/mehrere/anschreiben/`). Hat
+`anschreiben/` einen Sprachordner, gilt:
+
+- `anschreiben/<sprache>/*.md` sind die Bögen; ein Bogen heißt
+  `<sprache>/<name>`, etwa `de/web`. Jeder Sprachordner hat mindestens
+  einen Bogen.
+- `anschreiben/<sprache>/bausteine/*.md` sind die Bausteine dieser
+  Sprache, siehe [Bausteine](#bausteine).
+- Eine Datei `*.md` direkt in `anschreiben/` ist ein Fehler; der
+  Startbefehl bricht dann ab, bevor er etwas anlegt. Ein anderer
+  Unterordner neben den Sprachordnern hält den Lauf beim Einlesen.
+- In `anschreiben/<sprache>/` und in `bausteine/` hält jeder andere
+  Unterordner und jede Datei ohne `.md` den Lauf beim Einlesen, etwa
+  `bausteine/kopf.txt`.
+
+Die KI wählt dann einen Bogen in der Sprache der Stelle.
 
 Ein freier Platz heißt `{{frei.NAME}}`, `NAME` aus Kleinbuchstaben,
 Ziffern und Unterstrich:
@@ -275,7 +294,8 @@ Guten Tag,
 Kontakt-Platzhalter wie `{{kontakt.name}}` bleiben im fertigen
 Anschreiben stehen; sie ersetzt erst das Kontakt-Skript. Ein Platz mit
 ungültigem Namen, etwa `{{frei.Bezug}}`, hält den Lauf beim Einlesen
-mit dem Dateinamen.
+mit dem Dateinamen. Ein Bogen in einem Sprachordner bindet Bausteine
+mit `{{baustein.NAME}}` ein.
 
 Die KI sieht alle Bögen. Sie wählt einen und füllt nur seine Plätze:
 `"anschreiben": {"bogen": "web", "plaetze": {"stelle": "…",
@@ -288,45 +308,60 @@ entsteht keine Datei. Mit `"bogen": null` wählt die KI **kein
 Anschreiben**: Dann entsteht keine `anschreiben.md`, eine frühere
 entfällt, und die Freigabe sagt „kein Anschreiben“. Daten schreibt die
 KI im Anschreiben als Monat und Jahr, etwa „April 2021“. Der Prüfer
-liest das Anschreiben, wie es aus Bogen und Plätzen entsteht, ohne den
-[Vermerk](#vermerk).
+liest das Anschreiben, wie es aus Bogen und Plätzen entsteht, ohne die
+[Bausteine](#bausteine).
 
-## Vermerk
+## Bausteine
 
-Mit `vermerk` in `config.toml` endet jedes Anschreiben mit einem Text,
-etwa wie es entstand. Den Text gibst du vor; das Programm fügt ihn an,
-nicht die KI. Ohne das Feld bleibt das Anschreiben, wie es war:
+Text, der in vielen Bögen einer Sprache gleich ist, etwa Kopf und Gruß,
+pflegst du einmal als **Baustein** in
+`anschreiben/<sprache>/bausteine/NAME.md`, `NAME` aus Kleinbuchstaben,
+Ziffern und Unterstrich. Ein Bogen derselben Sprache bindet ihn mit
+`{{baustein.NAME}}` ein, etwa `{{baustein.kopf}}`. Ungenannte Bausteine
+sind erlaubt; ein Bogen nimmt nur, was er nennt. Nur in Bögen in einem
+Sprachordner gibt es Bausteine; in `anschreiben.md` und im Ordner
+`anschreiben/` ohne Sprachordner hält `{{baustein.NAME}}` den Lauf beim
+Einlesen.
 
-```toml
-vermerk = '''
-Entstanden mit einem eigenen Ablauf ({{link.ablauf}}) und einem
-KI-Gerüst ({{link.geruest}}); mehr unter https://example.org/bewerbung.
-'''
+In einem Baustein gelten nur Kontakt-Platzhalter wie `{{kontakt.name}}`
+und Link-Platzhalter `{{link.NAME}}`; sie bleiben im fertigen
+Anschreiben stehen. Beim Einlesen hält der Lauf vor dem ersten Aufruf
+der KI und nennt Datei oder Ordner, wenn ein Baustein leer ist, einen
+anderen Platzhalter wie `{{frei.x}}`, `{{baustein.x}}` oder `{{foo}}`
+enthält, doppelte geschweifte Klammern ohne Gegenstück hat oder einen
+ungültigen Namen trägt; ebenso, wenn ein Bogen einen Baustein nennt,
+den es in seiner Sprache nicht gibt, oder `{{baustein.Kopf}}` schreibt.
+
+Die KI sieht die Bausteine nie: Weder Entwerfer noch Prüfer bekommen
+ihren Text in der Übergabe, die Bögen stehen dort mit
+`{{baustein.NAME}}`. Erst die Ablage setzt sie ein, nach den Plätzen,
+aus den Laufdaten und aus der Sprache des gewählten Bogens, ohne
+Zeilenenden am Rand des Bausteins. Änderungen an Bausteinen nach dem
+Einlesen wirken also nicht.
+
+### Vermerk
+
+Ein Vermerk am Ende des Anschreibens, etwa wie es entstand, ist der
+Baustein `vermerk`. Ob er im Anschreiben steht, entscheidet der Bogen:
+Nur ein Bogen mit `{{baustein.vermerk}}` bekommt ihn. So passt er zu
+technischen Stellen, ohne in jedem Anschreiben zu stehen. Muster:
+`beispiele/mehrere/anschreiben/de/bausteine/vermerk.md`:
+
+```markdown
+Dieses Anschreiben entstand mit einem eigenen Ablauf ({{link.ablauf}})
+und einem KI-Gerüst ({{link.geruest}}); mehr unter
+https://example.org/bewerbung-vermerk.
 ```
 
 Ein Link, der noch nicht feststeht, steht als Platzhalter
-`{{link.NAME}}` da, `NAME` aus Kleinbuchstaben, Ziffern und
-Unterstrich. Andere Platzhalter wie `{{frei.x}}` oder
-`{{kontakt.name}}`, Großbuchstaben im Namen und doppelte geschweifte
-Klammern ohne Gegenstück weist der Startbefehl ab, bevor er etwas
-anlegt, etwa mit `config.toml: vermerk: Platzhalter {{frei.x}} ist
-ungültig`; ebenso einen leeren Vermerk. Die Platzhalter ersetzt später
+`{{link.NAME}}` da. Die Platzhalter ersetzt später
 `kontakt/einsetzen.py` mit `--link`, siehe
-[Kontaktdaten einsetzen](#kontaktdaten-einsetzen).
+[Kontaktdaten einsetzen](#kontaktdaten-einsetzen). Ohne Anschreiben
+(Bogen `null`) gibt es auch keinen Vermerk.
 
-Der Startbefehl legt den Text als `eingabe/vermerk.md` in den
-Arbeitsordner. Beim Einlesen prüft der Ablauf ihn noch einmal und legt
-ihn in die Laufdaten; ein ungültiger Platzhalter hält den Lauf vor dem
-ersten Aufruf der KI an. Die Ablage nimmt den Vermerk nur aus den
-Laufdaten, Änderungen an `eingabe/vermerk.md` nach dem Einlesen wirken
-also nicht. Sie hängt ihn nach einer Leerzeile an das fertige
-`ausgabe/anschreiben.md`, ohne Leerraum am Rand und mit genau einem
-Zeilenende. Ohne Anschreiben (Bogen `null`) gibt es auch keinen
-Vermerk.
-
-Der Vermerk ist keine Aussage über dich: Weder Entwerfer noch Prüfer
-bekommen ihn in ihrer Übergabe, der Prüfer sieht den Vermerk also
-nicht und meldet ihn nicht als unbelegt.
+Der Vermerk ist keine Aussage über dich: Wie jeder Baustein steht er in
+keiner Übergabe, der Prüfer sieht den Vermerk also nicht und meldet ihn
+nicht als unbelegt.
 
 ## Lebenslauf als Markdown
 

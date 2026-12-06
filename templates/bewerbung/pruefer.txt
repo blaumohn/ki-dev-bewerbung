@@ -8,7 +8,8 @@ Regeln:
 - vorschlag: Prüfe bei jeder Aussage, ob text zu beleg und wert passt.
 - anschreiben: Prüfe, ob jede Aussage über die Person durch die
   Lebenslauf-Daten belegt ist. Platzhalter und Angaben aus der Stelle
-  brauchen keinen Beleg im Lebenslauf.
+  brauchen keinen Beleg im Lebenslauf. Ein Baustein wie
+  {{baustein.kopf}} gilt nicht als unbelegt; das Programm setzt ihn ein.
   Steht dort kein Anschreiben, entfällt diese Prüfung.
 - freie Texte: Sie füllen in den Lebenslauf-Daten die Werte, die ganz in
   spitzen Klammern stehen. Prüfe, ob jede Aussage über die Person durch

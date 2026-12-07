@@ -4,6 +4,9 @@ Diese Datei steht für sich: Sie braucht nur Python ab 3.11 und PyYAML,
 mit --schema zusätzlich jsonschema. Führe eine eigene Kopie aus, die du
 vorher gelesen hast.
 
+Eingänge im Ausgabeordner sind anschreiben.md, lebenslauf.yaml und
+email.md; jeder darf fehlen, aber nicht alle.
+
 Die Kontaktdatei hat den Aufbau von kontaktdaten.schema.json der
 Karriere-Vorlage: name, ort, email, telefon, freiwillig linkedin. ort
 darf Text oder eine Sprachkarte sein; eingesetzt wird default oder der
@@ -34,6 +37,7 @@ except ImportError:
 
 ANSCHREIBEN_DATEI = "anschreiben.md"
 LEBENSLAUF_DATEI = "lebenslauf.yaml"
+EMAIL_DATEI = "email.md"
 KONTAKT_DATEI = "kontakt.yaml"
 KONTAKTDATEN_DATEI = "kontaktdaten.yaml"
 SPRACHKARTE = "ort"
@@ -74,7 +78,7 @@ def _argumente():
     parser.add_argument(
         "ausgabeordner",
         metavar="AUSGABEORDNER",
-        help="Ordner mit anschreiben.md und/oder lebenslauf.yaml",
+        help="Ordner mit anschreiben.md, lebenslauf.yaml und/oder email.md",
     )
     parser.add_argument(
         "--ziel",
@@ -213,18 +217,21 @@ def _xdg(variable, ersatz):
 
 
 def _eingang_lesen(ausgabe):
-    """Vorhandene Eingänge: Anschreiben als Text, Lebenslauf als Daten."""
+    """Vorhandene Eingänge: Anschreiben und E-Mail als Text, Lebenslauf
+    als Daten."""
     eingang = {}
-    anschreiben = _datei_lesen(ausgabe / ANSCHREIBEN_DATEI)
-    if anschreiben is not None:
-        eingang[ANSCHREIBEN_DATEI] = anschreiben
+    for name in (ANSCHREIBEN_DATEI, EMAIL_DATEI):
+        text = _datei_lesen(ausgabe / name)
+        if text is not None:
+            eingang[name] = text
     pfad = ausgabe / LEBENSLAUF_DATEI
     lebenslauf = _datei_lesen(pfad)
     if lebenslauf is not None:
         eingang[LEBENSLAUF_DATEI] = _yaml_zuordnung(pfad, lebenslauf)
     if not eingang:
         raise Abbruch(
-            f"In {ausgabe} fehlen {ANSCHREIBEN_DATEI} und {LEBENSLAUF_DATEI}."
+            f"In {ausgabe} fehlen {ANSCHREIBEN_DATEI}, {LEBENSLAUF_DATEI} "
+            f"und {EMAIL_DATEI}."
         )
     return eingang
 

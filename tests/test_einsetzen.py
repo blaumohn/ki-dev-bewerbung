@@ -712,3 +712,60 @@ def test_readme_beschreibt_link_platzhalter():
     abschnitt = readme.split("## Kontaktdaten einsetzen\n")[1].split("\n## ")[0]
     for teil in ("{{link.NAME}}", "--link NAME=URL", "--ueberschreiben"):
         assert teil in abschnitt, teil
+
+
+EMAIL = (
+    "An: jobs@beispielwerk.example\n"
+    "Betreff: Bewerbung als Fachkraft für Lagerlogistik (m/w/d)\n"
+    "\n"
+    "Sehr geehrte Damen und Herren,\n\n"
+    "anbei meine Bewerbung.\n\n"
+    "Mit freundlichen Grüßen\n{{kontakt.name}}\n{{kontakt.telefon}}\n"
+)
+
+
+def test_kontaktdaten_in_email(fall):
+    (fall.ausgabe / "email.md").write_text(EMAIL, "utf-8")
+    ergebnis = fall.lauf()
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    assert sorted(p.name for p in fall.ziel.iterdir()) == sorted(
+        [*DATEIEN, "email.md"]
+    )
+    email = (fall.ziel / "email.md").read_text("utf-8")
+    assert email == EMAIL.replace(
+        "{{kontakt.name}}", KONTAKT["name"]
+    ).replace("{{kontakt.telefon}}", KONTAKT["telefon"])
+    _ohne_kontaktwert(ergebnis)
+
+
+def test_email_allein_reicht(fall):
+    for name in EINGAENGE:
+        (fall.ausgabe / name).unlink()
+    (fall.ausgabe / "email.md").write_text(EMAIL, "utf-8")
+    assert fall.lauf().returncode == 0
+    assert sorted(p.name for p in fall.ziel.iterdir()) == [
+        "email.md",
+        "kontaktdaten.yaml",
+    ]
+    assert "{{" not in (fall.ziel / "email.md").read_text("utf-8")
+
+
+def test_email_ohne_wert_fuer_platzhalter_bricht_ab(fall):
+    (fall.ausgabe / "email.md").write_text(
+        EMAIL + "{{kontakt.fehlt}}\n", "utf-8"
+    )
+    fall.abbruch("{{kontakt.fehlt}}")
+
+
+def test_fehlende_eingaenge_nennen_alle_drei(fall):
+    for name in EINGAENGE:
+        (fall.ausgabe / name).unlink()
+    assert not (fall.ausgabe / "email.md").exists()
+    fall.abbruch(str(fall.ausgabe), "anschreiben.md", "lebenslauf.yaml", "email.md")
+
+
+def test_hilfe_nennt_email(fall):
+    ergebnis = fall.lauf("--help")
+    assert ergebnis.returncode == 0
+    assert "email.md" in ergebnis.stdout
+    assert "email.md" in SKRIPT.read_text("utf-8").split('"""')[1]

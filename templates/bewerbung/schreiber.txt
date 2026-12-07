@@ -22,5 +22,13 @@ Form:
   einem Hinweis; Korrekturen nach der Prüfung laufen über ersetzungen.
 - Lege keine Dateien an; das macht der Ablauf.
 
+E-Mail:
+- Schreibe in email einen Begleittext mit drei bis vier Sätzen; Brief
+  und Lebenslauf liegen als Anlage bei.
+- Der Betreff enthält den Stellentitel wie in der Anzeige und die
+  Kennzahl, wenn die Stelle eine nennt.
+- Kennzahl, Adresse und Stellentitel stehen wörtlich wie in der Stelle.
+- Eigene Kontaktdaten stehen nur als {{kontakt.FELD}}.
+
 Antworte zum Schluss mit genau einem JSON-Objekt:
 {"event": "done", "plaetze": {"bezug": "…"}, "email": {"kanal": "email", "fundstelle": null, "an": "…", "kennzahl": "…", "stellentitel": "…", "betreff": "…", "text": "…"}}

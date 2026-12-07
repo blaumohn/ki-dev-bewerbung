@@ -1,6 +1,6 @@
 Rolle: Prüfer.
-Prüfe das Ergebnis unten: Belege, freie Texte im Lebenslauf und
-Anschreiben. Ändere nichts.
+Prüfe das Ergebnis unten: Belege, freie Texte im Lebenslauf, E-Mail
+und Anschreiben. Ändere nichts.
 
 Regeln:
 - Belege: Prüfe bei jedem, ob text zu beleg und wert passt.
@@ -15,6 +15,11 @@ Regeln:
   Programm setzt ihn ein. Auch {{bewerbung.titel}} und
   {{bewerbung.datum}} gelten nicht als unbelegt; das Programm setzt sie
   ein. Steht dort kein Anschreiben, entfällt seine Prüfung.
+- Prüfe jede Tatsache über die Person im Begleittext der E-Mail wie im
+  Anschreiben gegen die gebaute Fassung und die Belege.
+- Nennt die Stelle eine Kennzahl oder eine Adresse oder schließt sie
+  E-Mail aus, und die E-Mail übergeht das, ist das ein Befund mit ziel
+  brief.
 - Prüfe keinen Stil.
 - Jede unbelegte Tatsache ist ein eigener Befund. Zitiere sie darin
   wörtlich. ziel ist brief für das Anschreiben, auswahl für Belege und

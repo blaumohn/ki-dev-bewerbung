@@ -22,7 +22,7 @@ from .auswahl import (
     eindeutig_pruefen,
     mit_verweisen,
 )
-from .email import email_befunde, email_text
+from .email import AUSGESCHLOSSEN, email_befunde, email_text
 from .pruefung import (
     anschreiben_schreiben,
     befunde,
@@ -622,13 +622,22 @@ def _ersetzung_befunde(turn):
 
 
 def _ergebnis(turn):
-    """Belege, freie Texte und Anschreiben für den Prüfer."""
-    return [
+    """Belege, freie Texte, E-Mail und Anschreiben für den Prüfer.
+
+    Den Abschnitt E-Mail gibt es nur mit Bogen: Ohne Bogen kann aus
+    einem früheren Durchgang noch eine E-Mail in den Laufdaten stehen.
+    Er steht vor dem Anschreiben, das so den Schluss bildet.
+    """
+    zeilen = [
         "", "## Belege", "",
         _als_yaml(turn.data["vorschlag"]["aussagen"]),
         "", "## Freie Texte", "", _als_yaml(turn.data["lebenslauf"]["frei"]),
-        "", "## Anschreiben", "", _gebautes_anschreiben(turn.data),
     ]
+    email = turn.data.get("email")
+    if turn.data["bogen"] is not None and email is not None:
+        zeilen += ["", "## E-Mail", "", _als_yaml(email)]
+    zeilen += ["", "## Anschreiben", "", _gebautes_anschreiben(turn.data)]
+    return zeilen
 
 
 HINWEISREGELN = """\
@@ -659,8 +668,23 @@ def _freigabe_anschreiben(turn):
             "Diesmal gibt es kein Anschreiben: Die Auswahl hat keinen "
             "Bogen gewählt (null)."
         )
-        return [zeile]
-    return [f"Das Anschreiben ist aus dem Bogen {name} gebaut."]
+        return [zeile, KEINE_EMAIL_OHNE_ANSCHREIBEN]
+    return [
+        f"Das Anschreiben ist aus dem Bogen {name} gebaut.",
+        _freigabe_email(turn.data.get("email")),
+    ]
+
+
+KEINE_EMAIL_OHNE_ANSCHREIBEN = "Keine E-Mail: Es gibt kein Anschreiben."
+KEINE_EMAIL_AUSGESCHLOSSEN = "Keine E-Mail: Die Stelle schließt sie aus."
+EMAIL_ABGELEGT = "Die E-Mail liegt in ausgabe/email.md."
+
+
+def _freigabe_email(email):
+    """Zeile zur E-Mail, wenn es einen Bogen gibt."""
+    if email is not None and email["kanal"] == AUSGESCHLOSSEN:
+        return KEINE_EMAIL_AUSGESCHLOSSEN
+    return EMAIL_ABGELEGT
 
 
 PAKETWURZEL = Path(__file__).resolve().parent.parent

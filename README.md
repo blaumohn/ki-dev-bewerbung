@@ -91,10 +91,14 @@ symbolischer Link, bricht der Befehl ab; trage dann den echten Pfad ein.
 Das Profil prüft ki-dev beim Start des Ablaufs. Lehnt es das Profil ab,
 nennt ki-dev den Grund, und der Befehl löscht die neue Bewerbung wieder.
 
-Am Halt liegen `ausgabe/vorschlag.yaml`, `ausgabe/anschreiben.md` und
-`ausgabe/lebenslauf.yaml` im Arbeitsordner; hat die KI keinen Bogen
-gewählt, fehlt `anschreiben.md`, und die Freigabe sagt „kein
-Anschreiben“. Lies alle Dateien und führe
+Am Halt liegen `ausgabe/vorschlag.yaml`, `ausgabe/anschreiben.md`,
+`ausgabe/lebenslauf.yaml` und `ausgabe/email.md` im Arbeitsordner; hat
+die KI keinen Bogen gewählt, fehlt `anschreiben.md`, und die Freigabe
+sagt „kein Anschreiben“. `email.md` ist der Vorschlag für eine
+Bewerbung per E-Mail mit den Zeilen `An:` und `Betreff:` und dem
+Begleittext, siehe [Rollen und Kosten](#rollen-und-kosten). Sie fehlt,
+wenn die Stelle E-Mail ausschließt oder es kein Anschreiben gibt; die
+Freigabe sagt dann, warum. Lies alle Dateien und führe
 dann den Befehl hinter `Fortsetzen:` aus, den `start` gezeigt hat. Er
 geht aus jedem Ordner. Statt `freigeben` geht auch `ablehnen`. Beides
 beendet den Lauf, die Dateien bleiben liegen.
@@ -144,15 +148,38 @@ Das Profil nennt vier Rollen. Jede sieht nur, was sie braucht:
   die Grenze von `--max-zeichen` betrifft vor allem diese Rolle.
 - `schreiber`: Stelle, gewählten Bogen, Belege und gebaute Fassung,
   nach einem Befund der Ablage oder einem Hinweis auch den letzten Brief.
-  Er schreibt die erste Näherung und ist als teure Rolle gedacht. In
+  Er schreibt die erste Näherung und ist als teure Rolle gedacht. Zum
+  Brief gibt er die E-Mail an, siehe unten. In
   seinen Korrekturrunden sieht er nur Stelle, Belege, gebaute Fassung,
-  die Plätze des Briefs und die Befunde und antwortet nur mit
-  Ersetzungen `{"alt": Satz, "neu": Satz}`.
-- `pruefer`: Stelle, gebaute Fassung, Belege, freie Texte und das
-  Anschreiben, jedes Mal in frischer Sitzung; keine Hinweise.
+  die Plätze des Briefs, die E-Mail und die Befunde und antwortet nur
+  mit Ersetzungen `{"alt": Satz, "neu": Satz}` und, wenn ein Befund die
+  E-Mail betrifft, der ganzen neuen E-Mail in `email_neu`.
+- `pruefer`: Stelle, gebaute Fassung, Belege, freie Texte, die E-Mail
+  und das Anschreiben, jedes Mal in frischer Sitzung; keine Hinweise.
+  Ohne Anschreiben sieht er keine E-Mail. Tatsachen über die Person im
+  Begleittext prüft er wie im Anschreiben; übergeht die E-Mail eine
+  Kennzahl, eine Adresse oder einen Ausschluss der Stelle, ist das ein
+  Befund zum Brief.
 - `korrektor`: dasselbe wie der Schreiber in einer Korrekturrunde. Er
   übernimmt nach `korrekturrunden` Runden des Schreibers und darf ein
   günstiges Modell sein.
+
+**E-Mail.** Der Schreiber gibt in `email` die Felder `kanal`
+(`email` oder `ausgeschlossen`), `fundstelle`, `an`, `kennzahl`,
+`stellentitel`, `betreff` und `text` an. Der Text ist ein Begleittext
+mit drei bis vier Sätzen; Brief und Lebenslauf liegen als Anlage bei.
+Der Betreff enthält den Stellentitel wie in der Anzeige und die
+Kennzahl, wenn die Stelle eine nennt. Ohne Adresse in der Stelle ist
+`an` null, und du ergänzt sie. Schließt die Stelle E-Mail aus, ist
+`kanal` `ausgeschlossen`, `fundstelle` der Satz aus der Stelle, und
+alle anderen Felder sind null; dann entsteht keine `email.md`. Vor der
+Ablage prüft das Programm: Stellentitel, Kennzahl, Adresse und
+Fundstelle stehen wörtlich in der Stelle, Folgen von Leerraum zählen
+als ein Leerzeichen; der Betreff enthält Stellentitel und Kennzahl;
+`an` ist eine Adresse mit genau einem `@`; Betreff und An sind
+einzeilig und ohne doppelte geschweifte Klammern; im Text stehen eigene
+Kontaktdaten nur als `{{kontakt.FELD}}`. Jeder Verstoß ist ein Befund
+der Ablage, und es wird nichts geschrieben.
 
 Mit Befund zum Brief zählt der Lauf eine Korrekturrunde. Solange ihre
 Zahl höchstens `korrekturrunden` aus `config.toml` ist, ersetzt der
@@ -566,8 +593,9 @@ hier für Bewerbung 0001:
 python3 ~/bewerbung-skript/einsetzen.py DATENORDNER/bewerbungen/0001/ausgabe
 ```
 
-Das Skript ersetzt die Platzhalter in `anschreiben.md` und
-`lebenslauf.yaml` und legt die Kontaktwerte zusätzlich als
+Das Skript ersetzt die Platzhalter in `anschreiben.md`,
+`lebenslauf.yaml` und `email.md`, soweit sie im Ausgabeordner liegen,
+und legt die Kontaktwerte zusätzlich als
 `kontaktdaten.yaml` daneben; die Karriere-Vorlage liest Kontakt aus
 dieser eigenen Datei. Die fertigen Dateien liegen unter
 `$XDG_DATA_HOME/ki-dev-bewerbung/0001/`, sonst unter

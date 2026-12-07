@@ -489,8 +489,11 @@ template = "freigabe"
 context = [
   { use = "freigabe_anschreiben" }, { use = "freigabe_markdown" },
 ]
+# Die Zeile zur E-Mail richtet sich zuerst nach bogen: Bei bogen null
+# kann noch die E-Mail eines früheren Durchgangs in den Laufdaten stehen.
 [state.operation.input]
 bogen = "auswahl"
+email = { from = "brief", optional = true }
 
 # aendern verlangt einen Hinweis; ki-dev weist die Antwort sonst ab,
 # und der Lauf bleibt am Halt.

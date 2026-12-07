@@ -2,9 +2,11 @@ Das Ergebnis liegt im Arbeitsordner:
 - ausgabe/vorschlag.yaml
 - ausgabe/anschreiben.md
 - ausgabe/lebenslauf.yaml
+- ausgabe/email.md
 
 Bitte lies alle Dateien; ohne Anschreiben fehlt anschreiben.md, siehe
-unten. Ein KI-Prüfer hat Vorschlag, Anschreiben
+unten. email.md fehlt, wenn die Stelle E-Mail ausschließt oder es kein
+Anschreiben gibt. Ein KI-Prüfer hat Vorschlag, Anschreiben, E-Mail
 und die freien Texte im Lebenslauf gegen die gebaute Fassung und die
 Belege gelesen. Er kann Fehler übersehen. Alles
 andere im Lebenslauf hat das Programm aus deinen Daten übernommen.

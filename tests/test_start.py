@@ -45,6 +45,11 @@ ANTWORT = {
 BRIEF = {
     "event": "done",
     "plaetze": {"stelle": "Text.", "bezug": "Text.", "erfahrung": "Text."},
+    "email": {
+        "kanal": "ausgeschlossen", "fundstelle": "in Python weiterentwickeln",
+        "an": None, "kennzahl": None, "stellentitel": None, "betreff": None,
+        "text": None,
+    },
 }
 OHNE_BEFUND = {"event": "done", "befunde": []}
 BEISPIELCONFIG = (WURZEL / "beispiele" / "config.toml").read_text("utf-8")

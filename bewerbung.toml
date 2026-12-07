@@ -86,12 +86,15 @@ output.fassung = ["fassung"]
 output.runde = ["runde"]
 events = ["done", "korrektur", "ohne_brief"]
 
-# Prüft die Plätze, setzt Bausteine und Felder ein und schreibt
-# ausgabe/anschreiben.md.
+# Prüft Plätze und E-Mail, setzt Bausteine und Felder ein und schreibt
+# ausgabe/anschreiben.md und ausgabe/email.md; schließt die Antwort
+# E-Mail aus, löscht sie email.md. email kommt wie plaetze aus brief
+# oder, nach einer Korrekturrunde, aus anwenden.
 [op.brief_ablage]
 do = "brief_ablegen"
 input = [
   "bogen", "plaetze", "vorlage", "bausteine", "sprachen", "bewerbung",
+  "stelle", "email",
 ]
 output.brief_befunde = ["brief_befunde"]
 # Der Bogen des letzten Briefs; wählt die Auswahl danach einen anderen,
@@ -249,11 +252,31 @@ plaetze = { from = "brief", optional = true }
 brief_bogen = { from = "brief_ablage", optional = true }
 
 [state.answer_schema]
-required = ["plaetze"]
+required = ["plaetze", "email"]
 
 [state.answer_schema.properties.plaetze]
 type = "object"
 additionalProperties = { type = "string" }
+
+# Die E-Mail zur Bewerbung: kanal email oder, nur mit wörtlicher
+# Fundstelle aus der Stelle, ausgeschlossen. Ob Adresse, Kennzahl und
+# Stellentitel wörtlich in der Stelle stehen, prüft die Ablage.
+[state.answer_schema.properties.email]
+type = "object"
+required = [
+  "kanal", "fundstelle", "an", "kennzahl", "stellentitel", "betreff",
+  "text",
+]
+additionalProperties = false
+
+[state.answer_schema.properties.email.properties]
+kanal = { enum = ["email", "ausgeschlossen"] }
+fundstelle = { type = ["string", "null"] }
+an = { type = ["string", "null"] }
+kennzahl = { type = ["string", "null"] }
+stellentitel = { type = ["string", "null"] }
+betreff = { type = ["string", "null"] }
+text = { type = ["string", "null"] }
 
 [[state]]
 id = "brief_ablage"
@@ -281,6 +304,7 @@ vorschlag = "auswahl"
 bogen = "auswahl"
 lebenslauf = "auswahl"
 plaetze = { from = "brief", optional = true }
+email = { from = "brief", optional = true }
 
 [state.answer_schema]
 required = ["befunde"]

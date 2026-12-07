@@ -22,10 +22,12 @@ from .auswahl import (
     eindeutig_pruefen,
     mit_verweisen,
 )
+from .email import email_befunde, email_text
 from .pruefung import (
     anschreiben_schreiben,
     befunde,
     eingaben_lesen,
+    email_schreiben,
     hinweise_loeschen,
     hinweise_merken,
     schreiben,
@@ -238,7 +240,13 @@ def auswahl_ablegen(context):
 
 
 def brief_ablegen(context):
-    """Plätze prüfen; nur ohne Befund ``ausgabe/anschreiben.md`` schreiben.
+    """Plätze und E-Mail prüfen; nur ohne Befund ablegen.
+
+    Erst die Plätze, danach die E-Mail gegen die Stelle. Jeder Befund
+    geht in ``brief_befunde`` an den Schreiber, und nichts wird
+    geschrieben. Ohne Befund entstehen ``ausgabe/anschreiben.md`` und
+    ``ausgabe/email.md``; schließt die Antwort E-Mail aus, entfällt
+    ``email.md``, auch die eines früheren Durchgangs.
 
     Die Bausteine setzt die Ablage nur aus den Laufdaten ein, nach den
     Plätzen und aus der Sprache des Bogens; danach die Felder der
@@ -247,7 +255,11 @@ def brief_ablegen(context):
     """
     daten = context.inputs
     boegen, name = daten["vorlage"], daten["bogen"]
-    gefunden = plaetze_befunde(boegen, name, daten["plaetze"])
+    email = daten["email"]
+    gefunden = [
+        *plaetze_befunde(boegen, name, daten["plaetze"]),
+        *email_befunde(daten["stelle"], email),
+    ]
     if gefunden:
         return {
             "event": "korrektur", "brief_befunde": gefunden,
@@ -266,6 +278,7 @@ def brief_ablegen(context):
         anschreiben, _feldwerte(daten, sprache, heute)
     )
     anschreiben_schreiben(context.workdir, anschreiben)
+    email_schreiben(context.workdir, email_text(email))
     return {"event": "done", "brief_befunde": [], "brief_bogen": name}
 
 

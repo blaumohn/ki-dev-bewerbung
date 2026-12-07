@@ -20,6 +20,7 @@ BOGEN_ORDNER = "anschreiben"
 AUSGABE_ORDNER = "ausgabe"
 VORSCHLAG_DATEI = "vorschlag.yaml"
 ANSCHREIBEN_DATEI = "anschreiben.md"
+EMAIL_DATEI = "email.md"
 HINWEISE_DATEI = "hinweise.yaml"
 BAUSTEIN_ORDNER = "bausteine"
 # Ein Sprachordner unter anschreiben/ heißt wie die Sprache, etwa de.
@@ -86,11 +87,23 @@ def anschreiben_schreiben(ordner, anschreiben):
     (ausgabe / ANSCHREIBEN_DATEI).write_text(anschreiben, encoding="utf-8")
 
 
+def email_schreiben(ordner, text):
+    """``ausgabe/email.md`` schreiben, bei ``None`` löschen; prüft nicht."""
+    ausgabe = Path(ordner) / AUSGABE_ORDNER
+    datei = ausgabe / EMAIL_DATEI
+    if text is None:
+        datei.unlink(missing_ok=True)
+        return
+    ausgabe.mkdir(parents=True, exist_ok=True)
+    datei.write_text(text, encoding="utf-8")
+
+
 def schreiben(ordner, vorschlag, anschreiben, lebenslauf):
     """Entwurf unter ``ordner/ausgabe`` ablegen; prüft nicht.
 
     Ohne Anschreiben (``None``) entfällt ``anschreiben.md``, auch die
-    eines früheren Entwurfs.
+    eines früheren Entwurfs. Eine alte ``email.md`` entfällt immer; die
+    E-Mail schreibt erst die Ablage des Briefs neu.
     """
     ausgabe = Path(ordner) / AUSGABE_ORDNER
     ausgabe.mkdir(parents=True, exist_ok=True)
@@ -105,6 +118,7 @@ def schreiben(ordner, vorschlag, anschreiben, lebenslauf):
         datei.unlink(missing_ok=True)
     else:
         datei.write_text(anschreiben, encoding="utf-8")
+    email_schreiben(ordner, None)
 
 
 def hinweise_loeschen(ordner):

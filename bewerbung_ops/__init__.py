@@ -347,26 +347,44 @@ def _korrekturrolle(runde, korrekturrunden):
     return "ueberarbeiten" if runde <= korrekturrunden else "nachbessern"
 
 
+KEINE_AENDERUNG = (
+    "Die Runde ändert nichts: ersetzungen ist leer und email_neu null."
+)
+
+
 def anwenden(context):
-    """Die Ersetzungen der Korrekturrunde auf die Plätze anwenden.
+    """Die Ersetzungen der Korrekturrunde anwenden, die E-Mail übernehmen.
 
     Jedes ``alt`` steht genau einmal wörtlich in genau einem Platz, kein
     ``neu`` enthält doppelte geschweifte Klammern, und kein Platz wird
-    leer. Sonst gibt es Befunde, die Plätze bleiben unverändert, und der
-    Lauf geht ohne neue Runde an die Rolle der Runde zurück. Ohne Befund
-    ersetzt es nur ``alt`` durch ``neu``; alles andere bleibt
-    wortgleich.
+    leer. Sind ``ersetzungen`` leer und ist ``email_neu`` ``None``,
+    ändert die Runde nichts. In beiden Fällen gibt es Befunde, Plätze
+    und E-Mail bleiben unverändert, und der Lauf geht ohne neue Runde an
+    die Rolle der Runde zurück.
+
+    Ohne Befund ersetzt es nur ``alt`` durch ``neu``; alles andere
+    bleibt wortgleich. ``email`` ist danach ``email_neu``, wenn die
+    Runde eines liefert, sonst die geltende E-Mail; ``email_neu`` prüft
+    erst die Ablage des Briefs.
     """
     daten = context.inputs
-    plaetze = daten["plaetze"]
-    gefunden, ersetzt = ersetzen(plaetze, daten["ersetzungen"])
+    plaetze, email = daten["plaetze"], daten["email"]
+    email_neu = daten["email_neu"]
+    if not daten["ersetzungen"] and email_neu is None:
+        gefunden, ersetzt = [KEINE_AENDERUNG], plaetze
+    else:
+        gefunden, ersetzt = ersetzen(plaetze, daten["ersetzungen"])
     if gefunden:
         ereignis = _korrekturrolle(daten["runde"], daten["korrekturrunden"])
         return {
-            "event": ereignis, "plaetze": plaetze,
+            "event": ereignis, "plaetze": plaetze, "email": email,
             "ersetzung_befunde": gefunden,
         }
-    return {"event": "done", "plaetze": ersetzt, "ersetzung_befunde": []}
+    return {
+        "event": "done", "plaetze": ersetzt,
+        "email": email if email_neu is None else email_neu,
+        "ersetzung_befunde": [],
+    }
 
 
 def ersetzen(plaetze, ersetzungen):
@@ -551,22 +569,42 @@ def _fassung(turn):
     ]
 
 
-def _letzter_brief(turn):
-    """Die Plätze des letzten Briefs, nach einem Befund oder Hinweis.
+def _letzter_sichtbar(turn):
+    """Der letzte Brief ist sichtbar, nach einem Befund oder Hinweis.
 
     Nach einem Befund zum Brief nur zum gleichen Bogen, auch wenn
     Hinweise vorliegen: Wählt die Auswahl im Mischfall einen anderen
     Bogen, schreibt der Schreiber frisch. Nach einem Hinweis ohne solchen
     Befund auch zu einem anderen Bogen.
     """
-    plaetze = turn.data.get("plaetze")
     if turn.data.get("brief_befunde"):
-        sichtbar = _gleicher_bogen(turn)
-    else:
-        sichtbar = bool(turn.data.get("hinweise"))
-    if not plaetze or not sichtbar:
+        return _gleicher_bogen(turn)
+    return bool(turn.data.get("hinweise"))
+
+
+def _letzter_brief(turn):
+    """Die Plätze des letzten Briefs, wenn er sichtbar ist."""
+    plaetze = turn.data.get("plaetze")
+    if not plaetze or not _letzter_sichtbar(turn):
         return []
     return ["", "## Dein letzter Brief: plaetze", "", _als_yaml(plaetze)]
+
+
+ZUSTAND_BRIEF = "brief"
+
+
+def _email(turn):
+    """Die geltende E-Mail des Briefs als YAML.
+
+    In einer Korrekturrunde immer; im Zustand ``brief`` nur, wenn der
+    letzte Brief sichtbar ist, wie dort seine Plätze.
+    """
+    email = turn.data.get("email")
+    if email is None:
+        return []
+    if turn.state == ZUSTAND_BRIEF and not _letzter_sichtbar(turn):
+        return []
+    return ["", "## E-Mail des Briefs: email", "", _als_yaml(email)]
 
 
 def _plaetze(turn):
@@ -663,6 +701,7 @@ BLOCKS = {
     "brief_befunde": _brief_befunde,
     "letzter_brief": _letzter_brief,
     "plaetze": _plaetze,
+    "email": _email,
     "ersetzung_befunde": _ersetzung_befunde,
     "ergebnis": _ergebnis,
     "hinweis": _hinweis,

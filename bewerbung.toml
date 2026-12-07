@@ -26,7 +26,7 @@ operations = [
 context = [
   "stelle", "lebenslauf", "vorlage", "auswahl_befunde", "letzte_auswahl",
   "bogen", "belege", "fassung", "brief_befunde", "letzter_brief",
-  "plaetze", "ersetzung_befunde", "ergebnis", "hinweis",
+  "plaetze", "email", "ersetzung_befunde", "ergebnis", "hinweis",
   "freigabe_anschreiben", "freigabe_markdown",
 ]
 
@@ -122,13 +122,21 @@ output.brief_befunde = ["brief_befunde"]
 output.runde = ["runde"]
 events = ["ok", "zur_auswahl", "ueberarbeiten", "nachbessern"]
 
-# Wendet die Ersetzungen der Korrekturrunde auf die Plätze an. Ein
-# Fehler ist ein Befund, die Plätze bleiben unverändert, und es geht
-# ohne neue Runde an die Rolle der Runde zurück.
+# Wendet die Ersetzungen der Korrekturrunde auf die Plätze an und gibt
+# die geltende E-Mail weiter: email_neu, wenn die Runde eine liefert,
+# sonst email aus brief oder dem letzten anwenden. email_neu ist in
+# jeder Runde Pflicht, ein älteres überschreibt also nie die E-Mail
+# eines späteren Briefs. Ein Fehler oder eine Runde ohne Ersetzung und
+# ohne email_neu ist ein Befund: Plätze und E-Mail bleiben unverändert,
+# und es geht ohne neue Runde an die Rolle der Runde zurück.
 [op.anwenden]
 do = "anwenden"
-input = ["plaetze", "ersetzungen", "runde", "korrekturrunden"]
+input = [
+  "plaetze", "ersetzungen", "email", "email_neu", "runde",
+  "korrekturrunden",
+]
 output.plaetze = ["plaetze"]
+output.email = ["email"]
 output.ersetzung_befunde = ["ersetzung_befunde"]
 events = ["done", "ueberarbeiten", "nachbessern"]
 
@@ -232,7 +240,7 @@ template = "schreiber"
 context = [
   { use = "stelle" }, { use = "bogen" }, { use = "belege" },
   { use = "fassung" }, { use = "brief_befunde" },
-  { use = "letzter_brief" }, { use = "hinweis" },
+  { use = "letzter_brief" }, { use = "email" }, { use = "hinweis" },
 ]
 [state.operation.input]
 stelle = "einlesen"
@@ -247,8 +255,10 @@ hinweise = { from = "hinweise", optional = true }
 # Prüfung über die Auswahl zu einem anderen Bogen, schreibt der
 # Schreiber frisch, auch mit Hinweisen. Nach einem Hinweis ohne solchen
 # Befund sieht er den letzten Brief auch zu einem anderen Bogen.
-# Nach einer Korrekturrunde sind es die Plätze aus anwenden.
+# Nach einer Korrekturrunde sind es die Plätze aus anwenden. Die
+# letzte E-Mail zeigt der Block email unter denselben Bedingungen.
 plaetze = { from = "brief", optional = true }
+email = { from = "brief", optional = true }
 brief_bogen = { from = "brief_ablage", optional = true }
 
 [state.answer_schema]
@@ -338,7 +348,7 @@ role = "schreiber"
 template = "korrektur"
 context = [
   { use = "stelle" }, { use = "belege" }, { use = "fassung" },
-  { use = "plaetze" }, { use = "brief_befunde" },
+  { use = "plaetze" }, { use = "email" }, { use = "brief_befunde" },
   { use = "ersetzung_befunde" },
 ]
 [state.operation.input]
@@ -347,16 +357,19 @@ vorschlag = "auswahl"
 bogen = "auswahl"
 fassung = "auswahl_ablage"
 plaetze = "brief"
+email = "brief"
 brief_befunde = "auswertung"
 brief_bogen = "brief_ablage"
 ersetzung_befunde = { from = "anwenden", optional = true }
 
 [state.answer_schema]
-required = ["ersetzungen"]
+required = ["ersetzungen", "email_neu"]
 
+# Leer nur, wenn die Runde allein die E-Mail ändert; leer und
+# email_neu null ist ein Befund von anwenden.
 [state.answer_schema.properties.ersetzungen]
 type = "array"
-minItems = 1
+minItems = 0
 
 # alt steht wörtlich und genau einmal in den Plätzen; ob es stimmt,
 # prüft anwenden.
@@ -368,6 +381,26 @@ additionalProperties = false
 [state.answer_schema.properties.ersetzungen.items.properties]
 alt = { type = "string", minLength = 1 }
 neu = { type = "string" }
+
+# Die ganze neue E-Mail, Schema wie email im Zustand brief, oder null:
+# Die E-Mail bleibt unverändert. Pflicht, damit keine E-Mail einer
+# früheren Runde stehen bleibt.
+[state.answer_schema.properties.email_neu]
+type = ["object", "null"]
+required = [
+  "kanal", "fundstelle", "an", "kennzahl", "stellentitel", "betreff",
+  "text",
+]
+additionalProperties = false
+
+[state.answer_schema.properties.email_neu.properties]
+kanal = { enum = ["email", "ausgeschlossen"] }
+fundstelle = { type = ["string", "null"] }
+an = { type = ["string", "null"] }
+kennzahl = { type = ["string", "null"] }
+stellentitel = { type = ["string", "null"] }
+betreff = { type = ["string", "null"] }
+text = { type = ["string", "null"] }
 
 [[state]]
 id = "nachbesserung"
@@ -381,7 +414,7 @@ role = "korrektor"
 template = "korrektur"
 context = [
   { use = "stelle" }, { use = "belege" }, { use = "fassung" },
-  { use = "plaetze" }, { use = "brief_befunde" },
+  { use = "plaetze" }, { use = "email" }, { use = "brief_befunde" },
   { use = "ersetzung_befunde" },
 ]
 [state.operation.input]
@@ -390,16 +423,19 @@ vorschlag = "auswahl"
 bogen = "auswahl"
 fassung = "auswahl_ablage"
 plaetze = "brief"
+email = "brief"
 brief_befunde = "auswertung"
 brief_bogen = "brief_ablage"
 ersetzung_befunde = { from = "anwenden", optional = true }
 
 [state.answer_schema]
-required = ["ersetzungen"]
+required = ["ersetzungen", "email_neu"]
 
+# Leer nur, wenn die Runde allein die E-Mail ändert; leer und
+# email_neu null ist ein Befund von anwenden.
 [state.answer_schema.properties.ersetzungen]
 type = "array"
-minItems = 1
+minItems = 0
 
 # alt steht wörtlich und genau einmal in den Plätzen; ob es stimmt,
 # prüft anwenden.
@@ -411,6 +447,26 @@ additionalProperties = false
 [state.answer_schema.properties.ersetzungen.items.properties]
 alt = { type = "string", minLength = 1 }
 neu = { type = "string" }
+
+# Die ganze neue E-Mail, Schema wie email im Zustand brief, oder null:
+# Die E-Mail bleibt unverändert. Pflicht, damit keine E-Mail einer
+# früheren Runde stehen bleibt.
+[state.answer_schema.properties.email_neu]
+type = ["object", "null"]
+required = [
+  "kanal", "fundstelle", "an", "kennzahl", "stellentitel", "betreff",
+  "text",
+]
+additionalProperties = false
+
+[state.answer_schema.properties.email_neu.properties]
+kanal = { enum = ["email", "ausgeschlossen"] }
+fundstelle = { type = ["string", "null"] }
+an = { type = ["string", "null"] }
+kennzahl = { type = ["string", "null"] }
+stellentitel = { type = ["string", "null"] }
+betreff = { type = ["string", "null"] }
+text = { type = ["string", "null"] }
 
 [[state]]
 id = "anwenden"

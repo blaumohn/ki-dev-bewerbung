@@ -2,16 +2,20 @@ Rolle: Korrektur des Briefs.
 
 Auftrag: Ändere nur die Sätze, die die Befunde unten beanstanden, sodass jeder Befund behoben ist.
 Schreibe den Brief nicht neu und erfinde nichts; Tatsachen über die Person nimmst du nur aus der gebauten Fassung und den Belegen.
-Antworte nur mit Ersetzungen.
+Antworte nur mit Ersetzungen und email_neu.
 
 Form:
 - alt ist ein beanstandeter Satz, wörtlich so, wie er genau einmal in
   den Plätzen unten steht; neu ersetzt ihn. Alles andere bleibt
   wortgleich.
 - neu enthält keine doppelten geschweiften Klammern.
+- Betrifft ein Befund die E-Mail, gib sie in email_neu ganz neu an,
+  mit allen Feldern wie in der E-Mail unten. Sonst ist email_neu null.
+  Ändert die Runde nur die E-Mail, bleibt ersetzungen leer.
 - Stehen unten Befunde zu deinen letzten Ersetzungen, ist keine davon
-  angewandt; gib alle Ersetzungen neu an.
+  angewandt und auch email_neu nicht; gib alle Ersetzungen und
+  email_neu neu an.
 - Lege keine Dateien an; das macht der Ablauf.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:
-{"event": "done", "ersetzungen": [{"alt": "…", "neu": "…"}]}
+{"event": "done", "ersetzungen": [{"alt": "…", "neu": "…"}], "email_neu": null}

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+import tomllib
 import yaml
 
 from bewerbung.daten import BEISPIELSCHEMA
@@ -81,3 +82,27 @@ def test_lebenslauf_der_beispiele_ohne_kontaktplatzhalter():
 def test_beispielschema_ist_das_der_karriere_vorlage():
     assert BEISPIELSCHEMA == SCHEMAS / "lebenslauf.schema.json"
     assert BEISPIELSCHEMA.is_file()
+
+
+def test_muster_profil_hat_vier_rollen_mit_kommentar(tmp_path):
+    from ki_dev.runner.profile import load_profile
+
+    from bewerbung import start
+
+    text = (BEISPIELE / "profil.toml").read_text("utf-8")
+    rollen = ("auswaehler", "schreiber", "pruefer", "korrektor")
+    for rolle in rollen:
+        davor = text.partition(f"\n[{rolle}]\n")[0].rpartition("\n\n")[2]
+        assert davor.startswith("# "), rolle
+        assert "sieht" in davor, rolle
+    assert "teuer" in text
+    assert "günstig" in text
+    ziel = tmp_path / "profil.toml"
+    ziel.write_text(start._profil(text, tmp_path, tmp_path, "0001"), "utf-8")
+    profil = load_profile(ziel)
+    assert set(rollen) <= set(tomllib.loads(text))
+    assert profil.container == {}
+    # Eine Runde ohne Befund (3), eine Korrekturrunde (2), ein Hinweis (3)
+    # und Reserve für zwei Fehlschläge (je 1).
+    assert tomllib.loads(text)["limits"]["max_agent_calls"] == 3 + 2 + 3 + 2
+    assert "8 + 2 = 10" in text

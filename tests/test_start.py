@@ -19,6 +19,7 @@ from bewerbung import start
 from bewerbung.daten import (
     Orte,
     StartFehler,
+    bewerbung_schreiben,
     eingaben_kopieren,
     eingaben_pruefen,
     orte_lesen,
@@ -57,7 +58,11 @@ def _rolle(name, *antworten):
     return f'[{name}]\nexecutor = "mock"\nanswers = {texte}\n'
 
 
-PRUEFER = _rolle("schreiber", BRIEF) + _rolle("pruefer", OHNE_BEFUND)
+# Der Prüfer steht zuletzt: Ein angehängtes Feld gilt für ihn.
+PRUEFER = (
+    _rolle("schreiber", BRIEF) + _rolle("korrektor")
+    + _rolle("pruefer", OHNE_BEFUND)
+)
 PROFIL = _rolle("auswaehler", ANTWORT) + PRUEFER
 
 
@@ -583,7 +588,8 @@ def test_fassung_gegen_schema_haelt_vor_dem_ersten_aufruf(anwender, stufe):
     assert sorted(
         str(p.relative_to(arbeit)) for p in (arbeit / "eingabe").rglob("*")
     ) == [
-        "eingabe/bewerbung.json", "eingabe/schema", "eingabe/schema.txt",
+        "eingabe/ablauf.json", "eingabe/bewerbung.json", "eingabe/schema",
+        "eingabe/schema.txt",
         "eingabe/schema/common.schema.json",
         "eingabe/schema/lebenslauf.schema.json", "eingabe/sprachen.json",
     ]
@@ -700,7 +706,7 @@ def test_ohne_schema_nur_sprachen_und_titel_unter_eingabe(anwender):
     assert ergebnis.returncode == 0, ergebnis.stderr
     arbeit = anwender.daten / "bewerbungen" / "0001"
     assert sorted(p.name for p in (arbeit / "eingabe").iterdir()) == [
-        "bewerbung.json", "sprachen.json",
+        "ablauf.json", "bewerbung.json", "sprachen.json",
     ]
 
 
@@ -744,3 +750,70 @@ def test_config_ohne_sprachen_ergibt_keine(tmp_path, monkeypatch):
     config.write_text(f'daten = "{tmp_path}"\n', "utf-8")
 
     assert orte_lesen().sprachen == {}
+
+
+def _runden(wert):
+    """Config mit Datenordner und ``korrekturrunden = wert``."""
+    return lambda a: a.schreibe(
+        "config.toml",
+        f'daten = "{a.daten}"\nkorrekturrunden = {wert}\n'
+        f"{BEISPIELCONFIG}".replace("\nkorrekturrunden = 1\n", "\n"),
+    )
+
+
+@pytest.mark.parametrize("wert", ["-1", "1.5", '"1"', "true"])
+def test_ungueltige_korrekturrunden_brechen_vor_dem_anlegen_ab(
+    anwender, wert
+):
+    _runden(wert)(anwender)
+    vorher = anwender.stand(anwender.wurzel)
+
+    ergebnis = anwender.starte()
+
+    assert ergebnis.returncode == 1
+    assert "korrekturrunden ist keine ganze Zahl ab 0" in ergebnis.stderr
+    assert "config.toml" in ergebnis.stderr
+    assert "Traceback" not in ergebnis.stderr
+    assert anwender.stand(anwender.wurzel) == vorher
+
+
+@pytest.mark.parametrize(
+    ("zeile", "erwartet"),
+    [("korrekturrunden = 3\n", 3), ("korrekturrunden = 0\n", 0), ("", 1)],
+    ids=["drei", "null", "vorgabe"],
+)
+def test_korrekturrunden_aus_der_config(tmp_path, monkeypatch, zeile,
+                                        erwartet):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    config = tmp_path / "ki-dev-bewerbung" / "config.toml"
+    config.parent.mkdir()
+    config.write_text(f'daten = "{tmp_path}"\n{zeile}', "utf-8")
+
+    orte = orte_lesen()
+    bewerbung_schreiben({}, "T", tmp_path, orte.korrekturrunden)
+
+    assert orte.korrekturrunden == erwartet
+    ablauf = tmp_path / "eingabe" / "ablauf.json"
+    assert json.loads(ablauf.read_text("utf-8")) == {
+        "korrekturrunden": erwartet,
+    }
+
+
+def test_ohne_config_gelten_die_korrekturrunden_der_beispiele(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+
+    assert orte_lesen().korrekturrunden == tomllib.loads(BEISPIELCONFIG)[
+        "korrekturrunden"
+    ] == 1
+
+
+def test_start_schreibt_korrekturrunden_nach_eingabe(anwender):
+    _runden(2)(anwender)
+
+    ergebnis = anwender.starte()
+
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    ablauf = anwender.daten / "bewerbungen" / "0001" / "eingabe" / "ablauf.json"
+    assert json.loads(ablauf.read_text("utf-8")) == {"korrekturrunden": 2}

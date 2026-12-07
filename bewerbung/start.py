@@ -118,8 +118,10 @@ def starten(orte, stelle, titel, max_zeichen):
         if orte.schema is not None:
             with _schritt("Schema kopieren"):
                 schema_kopieren(orte.schema, schemadateien, arbeit)
-        with _schritt("Sprachen und Titel schreiben"):
-            bewerbung_schreiben(orte.sprachen, titel, arbeit)
+        with _schritt("Sprachen, Titel und Korrekturrunden schreiben"):
+            bewerbung_schreiben(
+                orte.sprachen, titel, arbeit, orte.korrekturrunden
+            )
         with _schritt("Profil schreiben"):
             _ordner_merken(profil.parent, angelegt)
             with profil.open("x", encoding="utf-8") as datei:

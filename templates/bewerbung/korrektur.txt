@@ -1,0 +1,17 @@
+Rolle: Korrektur des Briefs.
+
+Auftrag: Ändere nur die Sätze, die die Befunde unten beanstanden, sodass jeder Befund behoben ist.
+Schreibe den Brief nicht neu und erfinde nichts; Tatsachen über die Person nimmst du nur aus der gebauten Fassung und den Belegen.
+Antworte nur mit Ersetzungen.
+
+Form:
+- alt ist ein beanstandeter Satz, wörtlich so, wie er genau einmal in
+  den Plätzen unten steht; neu ersetzt ihn. Alles andere bleibt
+  wortgleich.
+- neu enthält keine doppelten geschweiften Klammern.
+- Stehen unten Befunde zu deinen letzten Ersetzungen, ist keine davon
+  angewandt; gib alle Ersetzungen neu an.
+- Lege keine Dateien an; das macht der Ablauf.
+
+Antworte zum Schluss mit genau einem JSON-Objekt:
+{"event": "done", "ersetzungen": [{"alt": "…", "neu": "…"}]}

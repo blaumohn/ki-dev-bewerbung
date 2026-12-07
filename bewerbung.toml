@@ -2,9 +2,11 @@
 # Bewerbung in zwei Schritten: Die Auswahl sieht alle Fassungen und Bögen
 # und wählt Lebenslauf, Bogen und Belege; der Schreiber sieht nur die
 # gebaute Fassung, die Belege und den gewählten Bogen und füllt die
-# Plätze. Ein Prüfer liest das Ergebnis gegen Fassung und Belege. Danach
-# hält der Lauf, bis der Mensch freigibt, ablehnt oder mit einem Hinweis
-# eine Änderung verlangt.
+# Plätze. Ein Prüfer liest das Ergebnis gegen Fassung und Belege. Seine
+# Befunde zum Brief behebt eine Korrekturrunde mit gezielten Ersetzungen:
+# erst der Schreiber, nach korrekturrunden Runden der günstigere
+# Korrektor. Danach hält der Lauf, bis der Mensch freigibt, ablehnt oder
+# mit einem Hinweis eine Änderung verlangt.
 name = "bewerbung"
 ops = "./bewerbung_ops"
 start = "einlesen"
@@ -14,16 +16,18 @@ final = ["finished"]
 kinds = ["work", "wait", "final"]
 events = [
   "eingelesen", "done", "ok", "korrektur", "ohne_brief", "zur_auswahl",
-  "freigeben", "ablehnen", "aendern", "gemerkt",
+  "ueberarbeiten", "nachbessern", "freigeben", "ablehnen", "aendern",
+  "gemerkt",
 ]
 operations = [
-  "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "merken",
-  "turn", "ask",
+  "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
+  "merken", "turn", "ask",
 ]
 context = [
   "stelle", "lebenslauf", "vorlage", "auswahl_befunde", "letzte_auswahl",
   "bogen", "belege", "fassung", "brief_befunde", "letzter_brief",
-  "ergebnis", "hinweis", "freigabe_anschreiben", "freigabe_markdown",
+  "plaetze", "ersetzung_befunde", "ergebnis", "hinweis",
+  "freigabe_anschreiben", "freigabe_markdown",
 ]
 
 [roles.auswaehler]
@@ -31,6 +35,12 @@ beads = "none"
 worktree = "write"
 
 [roles.schreiber]
+beads = "none"
+worktree = "write"
+
+# Der Korrektor ändert nach korrekturrunden Runden des Schreibers nur
+# die beanstandeten Sätze; hier genügt ein günstigeres Modell.
+[roles.korrektor]
 beads = "none"
 worktree = "write"
 
@@ -56,6 +66,9 @@ output.bausteine = ["bausteine"]
 # {{bewerbung.*}} ein.
 output.sprachen = ["sprachen"]
 output.bewerbung = ["bewerbung"]
+# Aus eingabe/ablauf.json vom Startbefehl, fehlt sie: 1. Nach so vielen
+# Korrekturrunden des Schreibers übernimmt der Korrektor.
+output.korrekturrunden = ["korrekturrunden"]
 success = "eingelesen"
 
 # Prüft Belege, Auswahl, Schema und Bogen, baut die Fassung und legt
@@ -69,6 +82,8 @@ input = [
 ]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.fassung = ["fassung"]
+# Der Zähler der Korrekturrunden beginnt mit jeder Auswahl bei 0.
+output.runde = ["runde"]
 events = ["done", "korrektur", "ohne_brief"]
 
 # Prüft die Plätze, setzt Bausteine und Felder ein und schreibt
@@ -92,14 +107,27 @@ input = ["hinweis"]
 output.hinweise = ["hinweise"]
 success = "gemerkt"
 
-# Wohin es nach der Prüfung geht, folgt allein aus den Befunden und
-# ihrem Ziel; ohne Bogen gilt jeder Befund als zur Auswahl.
+# Wohin es nach der Prüfung geht, folgt aus den Befunden, ihrem Ziel und
+# dem Zähler; ohne Bogen gilt jeder Befund als zur Auswahl. Ein Befund
+# zum Brief zählt eine Runde: bis korrekturrunden an den Schreiber
+# (ueberarbeiten), danach an den Korrektor (nachbessern).
 [op.auswerten]
 do = "auswerten"
-input = ["befunde", "bogen"]
+input = ["befunde", "bogen", "runde", "korrekturrunden"]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.brief_befunde = ["brief_befunde"]
-events = ["ok", "zur_auswahl", "korrektur"]
+output.runde = ["runde"]
+events = ["ok", "zur_auswahl", "ueberarbeiten", "nachbessern"]
+
+# Wendet die Ersetzungen der Korrekturrunde auf die Plätze an. Ein
+# Fehler ist ein Befund, die Plätze bleiben unverändert, und es geht
+# ohne neue Runde an die Rolle der Runde zurück.
+[op.anwenden]
+do = "anwenden"
+input = ["plaetze", "ersetzungen", "runde", "korrekturrunden"]
+output.plaetze = ["plaetze"]
+output.ersetzung_befunde = ["ersetzung_befunde"]
+events = ["done", "ueberarbeiten", "nachbessern"]
 
 [[state]]
 id = "einlesen"
@@ -216,6 +244,7 @@ hinweise = { from = "hinweise", optional = true }
 # Prüfung über die Auswahl zu einem anderen Bogen, schreibt der
 # Schreiber frisch, auch mit Hinweisen. Nach einem Hinweis ohne solchen
 # Befund sieht er den letzten Brief auch zu einem anderen Bogen.
+# Nach einer Korrekturrunde sind es die Plätze aus anwenden.
 plaetze = { from = "brief", optional = true }
 brief_bogen = { from = "brief_ablage", optional = true }
 
@@ -272,6 +301,97 @@ befund = { type = "string", minLength = 1 }
 id = "auswertung"
 kind = "work"
 operation = [{ do = "auswerten", repeatable = true }]
+
+[[state]]
+id = "ueberarbeitung"
+kind = "work"
+actor = "Schreiber"
+
+# Korrekturrunde des Schreibers: nur die beanstandeten Sätze.
+[[state.operation]]
+do = "turn"
+role = "schreiber"
+template = "korrektur"
+context = [
+  { use = "stelle" }, { use = "belege" }, { use = "fassung" },
+  { use = "plaetze" }, { use = "brief_befunde" },
+  { use = "ersetzung_befunde" },
+]
+[state.operation.input]
+stelle = "einlesen"
+vorschlag = "auswahl"
+bogen = "auswahl"
+fassung = "auswahl_ablage"
+plaetze = "brief"
+brief_befunde = "auswertung"
+brief_bogen = "brief_ablage"
+ersetzung_befunde = { from = "anwenden", optional = true }
+
+[state.answer_schema]
+required = ["ersetzungen"]
+
+[state.answer_schema.properties.ersetzungen]
+type = "array"
+minItems = 1
+
+# alt steht wörtlich und genau einmal in den Plätzen; ob es stimmt,
+# prüft anwenden.
+[state.answer_schema.properties.ersetzungen.items]
+type = "object"
+required = ["alt", "neu"]
+additionalProperties = false
+
+[state.answer_schema.properties.ersetzungen.items.properties]
+alt = { type = "string", minLength = 1 }
+neu = { type = "string" }
+
+[[state]]
+id = "nachbesserung"
+kind = "work"
+actor = "Korrektor"
+
+# Nach korrekturrunden Runden: der Korrektor, ebenso gezielt.
+[[state.operation]]
+do = "turn"
+role = "korrektor"
+template = "korrektur"
+context = [
+  { use = "stelle" }, { use = "belege" }, { use = "fassung" },
+  { use = "plaetze" }, { use = "brief_befunde" },
+  { use = "ersetzung_befunde" },
+]
+[state.operation.input]
+stelle = "einlesen"
+vorschlag = "auswahl"
+bogen = "auswahl"
+fassung = "auswahl_ablage"
+plaetze = "brief"
+brief_befunde = "auswertung"
+brief_bogen = "brief_ablage"
+ersetzung_befunde = { from = "anwenden", optional = true }
+
+[state.answer_schema]
+required = ["ersetzungen"]
+
+[state.answer_schema.properties.ersetzungen]
+type = "array"
+minItems = 1
+
+# alt steht wörtlich und genau einmal in den Plätzen; ob es stimmt,
+# prüft anwenden.
+[state.answer_schema.properties.ersetzungen.items]
+type = "object"
+required = ["alt", "neu"]
+additionalProperties = false
+
+[state.answer_schema.properties.ersetzungen.items.properties]
+alt = { type = "string", minLength = 1 }
+neu = { type = "string" }
+
+[[state]]
+id = "anwenden"
+kind = "work"
+operation = [{ do = "anwenden", repeatable = true }]
 
 [[state]]
 id = "hinweise"
@@ -371,9 +491,45 @@ hint = "Befunde an die Auswahl"
 
 [[transition]]
 source = "auswertung"
-event = "korrektur"
-target = "brief"
-hint = "Befunde an den Schreiber"
+event = "ueberarbeiten"
+target = "ueberarbeitung"
+hint = "Befunde an den Schreiber, nur Ersetzungen"
+
+[[transition]]
+source = "auswertung"
+event = "nachbessern"
+target = "nachbesserung"
+hint = "Befunde an den Korrektor, nur Ersetzungen"
+
+[[transition]]
+source = "ueberarbeitung"
+event = "done"
+target = "anwenden"
+
+[[transition]]
+source = "nachbesserung"
+event = "done"
+target = "anwenden"
+
+# Die ersetzten Plätze gehen durch die Ablage des Briefs zur Prüfung.
+[[transition]]
+source = "anwenden"
+event = "done"
+target = "brief_ablage"
+
+# Ein Ersetzungsfehler zählt keine Runde; die Schleife endet sonst nur
+# an max_agent_calls.
+[[transition]]
+source = "anwenden"
+event = "ueberarbeiten"
+target = "ueberarbeitung"
+hint = "Ersetzungsfehler an den Schreiber"
+
+[[transition]]
+source = "anwenden"
+event = "nachbessern"
+target = "nachbesserung"
+hint = "Ersetzungsfehler an den Korrektor"
 
 [[transition]]
 source = "freigabe"

@@ -58,10 +58,14 @@ def lesen(context):
     Sprachordner dort keinen Eintrag, oder nennt ein Bogen oder einer
     seiner Bausteine ``{{bewerbung.titel}}`` ohne ``bewerbung.json``,
     hält der Lauf ebenso.
+
+    ``korrekturrunden`` kommt aus ``eingabe/ablauf.json``, fehlt sie:
+    1. Ein Wert, der keine ganze Zahl ab 0 ist, hält den Lauf.
     """
     eingaben = eingaben_lesen(context.workdir)
     sprachen = _sprachen_lesen(context.workdir)
     bewerbung = _bewerbung_lesen(context.workdir)
+    korrekturrunden = _korrekturrunden_lesen(context.workdir)
     _felder_pruefen(eingaben, sprachen, bewerbung)
     schema = buendel_lesen(context.workdir)
     geprueft = None if schema is None else pruefer(schema)
@@ -78,12 +82,24 @@ def lesen(context):
     return {
         **eingaben, "lebenslauf_daten": daten, "lebenslauf_schema": schema,
         "sprachen": sprachen, "bewerbung": bewerbung,
+        "korrekturrunden": korrekturrunden,
     }
 
 
 EINGABE_ORDNER = "eingabe"
 SPRACHEN_DATEI = f"{EINGABE_ORDNER}/sprachen.json"
 BEWERBUNG_DATEI = f"{EINGABE_ORDNER}/bewerbung.json"
+ABLAUF_DATEI = f"{EINGABE_ORDNER}/ablauf.json"
+KORREKTURRUNDEN = 1
+
+
+def runden_pruefen(wert):
+    """``wert`` ist eine ganze Zahl ab 0; sonst ``ValueError``."""
+    if isinstance(wert, bool) or not isinstance(wert, int) or wert < 0:
+        raise ValueError(
+            f"korrekturrunden ist keine ganze Zahl ab 0: {wert!r}"
+        )
+    return wert
 
 
 def _json_lesen(ordner, name):
@@ -97,6 +113,21 @@ def _json_lesen(ordner, name):
         raise ValueError(f"{name} nicht lesbar: {fehler}") from fehler
     except ValueError as fehler:
         raise ValueError(f"{name} ist kein gültiges JSON: {fehler}") from fehler
+
+
+def _korrekturrunden_lesen(ordner):
+    ablauf = _json_lesen(ordner, ABLAUF_DATEI)
+    if ablauf is None:
+        return KORREKTURRUNDEN
+    if not isinstance(ablauf, dict) or "korrekturrunden" not in ablauf:
+        raise ValueError(f"{ABLAUF_DATEI}: korrekturrunden fehlt.")
+    fremd = sorted(set(ablauf) - {"korrekturrunden"})
+    if fremd:
+        raise ValueError(f"{ABLAUF_DATEI}: unbekanntes Feld {fremd[0]}.")
+    try:
+        return runden_pruefen(ablauf["korrekturrunden"])
+    except ValueError as fehler:
+        raise ValueError(f"{ABLAUF_DATEI}: {fehler}") from fehler
 
 
 def _sprachen_lesen(ordner):
@@ -167,7 +198,8 @@ def auswahl_ablegen(context):
     Die gebaute Fassung geht als ``fassung`` an Schreiber und Prüfer.
     Ein altes ``ausgabe/anschreiben.md`` entfällt; ohne Bogen
     (``ohne_brief``) gibt es keinen Brief, sonst schreibt ihn der
-    Schreiber neu.
+    Schreiber neu. Der Zähler der Korrekturrunden (``runde``) beginnt
+    wieder bei 0.
     """
     daten = context.inputs
     schema = daten["lebenslauf_schema"]
@@ -195,11 +227,14 @@ def auswahl_ablegen(context):
     if gefunden:
         return {
             "event": "korrektur", "auswahl_befunde": gefunden,
-            "fassung": None,
+            "fassung": None, "runde": 0,
         }
     schreiben(context.workdir, daten["vorschlag"], None, gebaut)
     ereignis = "ohne_brief" if daten["bogen"] is None else "done"
-    return {"event": ereignis, "auswahl_befunde": [], "fassung": gebaut}
+    return {
+        "event": ereignis, "auswahl_befunde": [], "fassung": gebaut,
+        "runde": 0,
+    }
 
 
 def brief_ablegen(context):
@@ -266,9 +301,12 @@ def merken(context):
 def auswerten(context):
     """Nach den Befunden des Prüfers entscheiden: ohne Befund ``ok``.
 
-    Ein Befund zur Auswahl geht an die Auswahl, ohne Bogen jeder Befund;
-    sonst gehen die Befunde zum Brief an den Schreiber.
+    Ein Befund zur Auswahl geht an die Auswahl, ohne Bogen jeder Befund.
+    Sonst zählen Befunde zum Brief eine Runde hoch: Solange ``runde``
+    höchstens ``korrekturrunden`` ist, ändert der Schreiber gezielt
+    (``ueberarbeiten``), danach der Korrektor (``nachbessern``).
     """
+    runde = context.inputs["runde"]
     gefunden = context.inputs["befunde"]
     ohne_bogen = context.inputs["bogen"] is None
     zur_auswahl = [
@@ -281,13 +319,81 @@ def auswerten(context):
     if zur_auswahl:
         ereignis = "zur_auswahl"
     elif zum_brief:
-        ereignis = "korrektur"
+        runde += 1
+        ereignis = _korrekturrolle(runde, context.inputs["korrekturrunden"])
     else:
         ereignis = "ok"
     return {
         "event": ereignis, "auswahl_befunde": zur_auswahl,
-        "brief_befunde": zum_brief,
+        "brief_befunde": zum_brief, "runde": runde,
     }
+
+
+def _korrekturrolle(runde, korrekturrunden):
+    """Ereignis zur Rolle der Runde: Schreiber oder Korrektor."""
+    return "ueberarbeiten" if runde <= korrekturrunden else "nachbessern"
+
+
+def anwenden(context):
+    """Die Ersetzungen der Korrekturrunde auf die Plätze anwenden.
+
+    Jedes ``alt`` steht genau einmal wörtlich in genau einem Platz, kein
+    ``neu`` enthält doppelte geschweifte Klammern, und kein Platz wird
+    leer. Sonst gibt es Befunde, die Plätze bleiben unverändert, und der
+    Lauf geht ohne neue Runde an die Rolle der Runde zurück. Ohne Befund
+    ersetzt es nur ``alt`` durch ``neu``; alles andere bleibt
+    wortgleich.
+    """
+    daten = context.inputs
+    plaetze = daten["plaetze"]
+    gefunden, ersetzt = ersetzen(plaetze, daten["ersetzungen"])
+    if gefunden:
+        ereignis = _korrekturrolle(daten["runde"], daten["korrekturrunden"])
+        return {
+            "event": ereignis, "plaetze": plaetze,
+            "ersetzung_befunde": gefunden,
+        }
+    return {"event": "done", "plaetze": ersetzt, "ersetzung_befunde": []}
+
+
+def ersetzen(plaetze, ersetzungen):
+    """Befunde und die ersetzten Plätze; mit Befund ``plaetze``."""
+    gefunden = []
+    for nummer, ersetzung in enumerate(ersetzungen, 1):
+        alt, neu = ersetzung["alt"], ersetzung["neu"]
+        anzahl = sum(text.count(alt) for text in plaetze.values())
+        if anzahl != 1:
+            gefunden.append(
+                f"Ersetzung {nummer}: alt steht {anzahl}-mal statt genau "
+                f"einmal wörtlich in den Plätzen: {alt}"
+            )
+        if "{{" in neu or "}}" in neu:
+            gefunden.append(
+                f"Ersetzung {nummer}: neu enthält doppelte geschweifte "
+                "Klammern."
+            )
+    if gefunden:
+        return gefunden, plaetze
+    ersetzt = dict(plaetze)
+    for nummer, ersetzung in enumerate(ersetzungen, 1):
+        alt, neu = ersetzung["alt"], ersetzung["neu"]
+        treffer = [p for p, text in ersetzt.items() if alt in text]
+        if len(treffer) != 1 or ersetzt[treffer[0]].count(alt) != 1:
+            # Eine frühere Ersetzung hat alt geändert oder verdoppelt.
+            gefunden.append(
+                f"Ersetzung {nummer}: alt überschneidet sich mit einer "
+                f"anderen Ersetzung: {alt}"
+            )
+            continue
+        ersetzt[treffer[0]] = ersetzt[treffer[0]].replace(alt, neu, 1)
+    gefunden += [
+        f"Nach den Ersetzungen wäre Platz {platz} leer."
+        for platz, text in ersetzt.items()
+        if not text.strip()
+    ]
+    if gefunden:
+        return gefunden, plaetze
+    return [], ersetzt
 
 
 def _fassung_pruefen(pruefer, daten, dateiname):
@@ -450,6 +556,20 @@ def _letzter_brief(turn):
     return ["", "## Dein letzter Brief: plaetze", "", _als_yaml(plaetze)]
 
 
+def _plaetze(turn):
+    """Die gefüllten Plätze des Briefs, wie sie gerade gelten."""
+    return [
+        "", "## Plätze des Briefs", "", _als_yaml(turn.data["plaetze"]),
+    ]
+
+
+def _ersetzung_befunde(turn):
+    return _befundliste(
+        "## Befunde zu deinen letzten Ersetzungen",
+        turn.data.get("ersetzung_befunde"),
+    )
+
+
 def _ergebnis(turn):
     """Belege, freie Texte und Anschreiben für den Prüfer."""
     return [
@@ -529,6 +649,8 @@ BLOCKS = {
     "fassung": _fassung,
     "brief_befunde": _brief_befunde,
     "letzter_brief": _letzter_brief,
+    "plaetze": _plaetze,
+    "ersetzung_befunde": _ersetzung_befunde,
     "ergebnis": _ergebnis,
     "hinweis": _hinweis,
     "freigabe_anschreiben": _freigabe_anschreiben,

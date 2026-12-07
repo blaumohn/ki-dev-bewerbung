@@ -4,6 +4,12 @@
 # daten = "/absoluter/pfad/zum/datenordner"
 # schema = "/absoluter/pfad/lebenslauf.schema.json"
 
+# Korrekturrunden des Schreibers nach Befunden des Prüfers zum Brief;
+# danach ändert der günstigere Korrektor die beanstandeten Sätze. Eine
+# ganze Zahl ab 0, ohne Angabe 1; 0 gibt jeden Befund gleich an den
+# Korrektor.
+korrekturrunden = 1
+
 # Je Sprachordner unter anschreiben/ ein Eintrag: die Namen der Monate,
 # Januar zuerst, und das Muster des Datums für {{bewerbung.datum}} mit
 # den Feldern {tag} (ohne führende Null), {monat} und {jahr}.

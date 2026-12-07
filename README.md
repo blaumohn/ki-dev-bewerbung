@@ -5,15 +5,18 @@ Lebenslauf-Daten und Anschreiben-Bögen entstehen ein Vorschlag,
 ein Anschreiben und eine angepasste Lebenslauf-Fassung.
 Eine Rolle `auswaehler` wählt aus allen Fassungen Lebenslauf, Bogen und
 höchstens fünf Belege; eine eigene Rolle `schreiber` schreibt mit kleinem
-Kontext den Brief. Ein dritter Agent prüft das Ergebnis nur lesend, dann
-gibt der Mensch frei.
+Kontext den Brief. Ein dritter Agent prüft das Ergebnis nur lesend.
+Befunde zum Brief beheben Korrekturrunden mit gezielten Ersetzungen,
+später durch die günstigere Rolle `korrektor`; dann gibt der Mensch
+frei.
 
 **Stand: Entwurf.** Der Ablauf trennt Auswahl und Brief: Die Auswahl
 sieht Stelle, alle Fassungen und alle Bögen; das Programm prüft Belege
 und Auswahl und baut die Fassung. Der Schreiber sieht nur Stelle,
 gebaute Fassung, Belege und gewählten Bogen und füllt die Plätze. Der
-Prüfer liest das Ergebnis gegen gebaute Fassung und Belege, dann hält
-der Lauf zur Freigabe. Die Arbeit steht in
+Prüfer liest das Ergebnis gegen gebaute Fassung und Belege. Befunde zum
+Brief gehen in Korrekturrunden, die nur die beanstandeten Sätze
+ersetzen; ohne Befund hält der Lauf zur Freigabe. Die Arbeit steht in
 den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
 
 ## Gedanke
@@ -60,6 +63,10 @@ sonst unter `~/.config/ki-dev-bewerbung/`:
   Tabellen `[sprachen.XX]` legen die Sprachen der Sprachordner und ihr
   Datum fest, siehe [Felder der Bewerbung](#felder-der-bewerbung);
   ohne `config.toml` gelten die aus `beispiele/config.toml`.
+  `korrekturrunden = 1` legt fest, wie viele Korrekturrunden der
+  Schreiber übernimmt, bevor der Korrektor folgt; eine ganze Zahl ab 0,
+  ohne Angabe 1, siehe [Rollen und Kosten](#rollen-und-kosten). Ein
+  anderer Wert bricht den Befehl ab, bevor er etwas anlegt.
   Inhalt wie Kopf, Gruß oder Vermerk des Anschreibens steht nicht hier,
   sondern in Bausteinen, siehe [Bausteine](#bausteine).
 - `profil.toml`, Pflicht: ein ki-dev-Profil nur mit Rollen,
@@ -119,11 +126,60 @@ Antwort; `--max-zeichen` muss dafür Platz lassen.
 
 **Runden.** Jede Runde kostet Aufrufe der KI. Ihre Zahl im ganzen Lauf
 begrenzt `max_agent_calls` unter `[limits]` im Profil, damit auch die
-Zahl der Runden; `beispiele/profil.toml` setzt 12, ohne Angabe gilt die
-Vorgabe von ki-dev (6). Ist die Grenze erreicht, hält der Lauf. Erhöhe
+Zahl der Runden; `beispiele/profil.toml` setzt 10, ohne Angabe gilt die
+Vorgabe von ki-dev (6). Was eine Runde kostet, steht unter
+[Rollen und Kosten](#rollen-und-kosten). Ist die Grenze erreicht, hält
+der Lauf. Erhöhe
 sie dann in `profile/0001.toml` und setze mit
 `--profile DATENORDNER/profile/0001.toml` fort. Für neue Bewerbungen
 erhöhst du sie in deinem `profil.toml`.
+
+## Rollen und Kosten
+
+Das Profil nennt vier Rollen. Jede sieht nur, was sie braucht:
+
+- `auswaehler`: Stelle, alle Lebenslauf-Fassungen mit ihren Verweisen
+  und alle Anschreiben-Bögen, dazu Befunde zur letzten Auswahl und nach
+  einem Hinweis die letzte Auswahl. Das ist der größte Kontext im Lauf;
+  die Grenze von `--max-zeichen` betrifft vor allem diese Rolle.
+- `schreiber`: Stelle, gewählten Bogen, Belege und gebaute Fassung,
+  nach einem Befund der Ablage oder einem Hinweis auch den letzten Brief.
+  Er schreibt die erste Näherung und ist als teure Rolle gedacht. In
+  seinen Korrekturrunden sieht er nur Stelle, Belege, gebaute Fassung,
+  die Plätze des Briefs und die Befunde und antwortet nur mit
+  Ersetzungen `{"alt": Satz, "neu": Satz}`.
+- `pruefer`: Stelle, gebaute Fassung, Belege, freie Texte und das
+  Anschreiben, jedes Mal in frischer Sitzung; keine Hinweise.
+- `korrektor`: dasselbe wie der Schreiber in einer Korrekturrunde. Er
+  übernimmt nach `korrekturrunden` Runden des Schreibers und darf ein
+  günstiges Modell sein.
+
+Mit Befund zum Brief zählt der Lauf eine Korrekturrunde. Solange ihre
+Zahl höchstens `korrekturrunden` aus `config.toml` ist, ersetzt der
+Schreiber die beanstandeten Sätze, danach der Korrektor; jede neue
+Auswahl beginnt wieder bei 0. Das Programm ersetzt nur die Sätze aus
+`alt`; alles andere bleibt wortgleich. Jedes `alt` muss genau einmal
+wörtlich in genau einem Platz stehen, und kein `neu` enthält doppelte
+geschweifte Klammern. Sonst bleiben die Plätze unverändert, und die
+Rolle der Runde bekommt den Befund. Ein Ersetzungsfehler zählt keine
+Runde; wiederholt sich der Fehler, endet die Schleife erst an
+`max_agent_calls`.
+
+Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
+
+- eine Runde ohne Befund: 3 (Auswahl, Schreiber, Prüfer);
+- jede Korrekturrunde: 2 (Schreiber oder Korrektor, Prüfer);
+- jeder Befund zur Auswahl: 3 (Auswahl, Schreiber, Prüfer);
+- jeder Hinweis mit `aendern`: wieder 3, dazu seine Korrekturrunden;
+- jeder Befund der Ablage und jeder Ersetzungsfehler: 1 für die Rolle,
+  die nachbessert.
+
+Ein Lauf mit einer Korrekturrunde und einem Hinweis braucht also
+3 + 2 + 3 = 8 Aufrufe. `beispiele/profil.toml` setzt 10 und lässt so
+Reserve für zwei Fehlschläge, etwa einen Ersetzungsfehler und einen
+Befund der Ablage. Der
+Schreiber ist teuer und wird selten gerufen; wer mehr Korrekturrunden
+zulässt, braucht eine höhere Grenze.
 
 ## Schema
 

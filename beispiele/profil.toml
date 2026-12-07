@@ -4,25 +4,42 @@
 # Die Rollen laufen im Container und sehen nur ihren Arbeitsordner.
 [container]
 
-# Die Auswahl sieht alle Fassungen und Bögen.
+# Die Auswahl sieht Stelle, alle Fassungen und alle Bögen, den größten
+# Kontext im Lauf; ein Aufruf je Runde und je Befund zur Auswahl.
 [auswaehler]
 executor = "claude"
 model = "MODELL"
 effort = "medium"
 
-# Der Schreiber sieht wenig Kontext und schreibt den Brief; hier lohnt
-# das stärkste Modell (vorgesehen: Fable).
+# Der Schreiber sieht nur Stelle, gewählten Bogen, Belege und gebaute
+# Fassung. Er ist teuer (vorgesehen: Fable) und wird selten gerufen:
+# für die erste Näherung, nach einem Hinweis und in den ersten
+# korrekturrunden Korrekturrunden.
 [schreiber]
 executor = "claude"
 model = "MODELL"
 effort = "medium"
 
+# Der Prüfer sieht Stelle, gebaute Fassung, Belege, freie Texte und
+# Anschreiben; ein Aufruf nach jedem Brief und jeder Korrekturrunde.
 [pruefer]
 executor = "claude"
 model = "MODELL"
 effort = "medium"
 
-# Jede Runde mit aendern kostet Aufrufe der KI; die Grenze gilt für den
-# ganzen Lauf und begrenzt so die Zahl der Runden. Vorgabe von ki-dev: 6.
+# Der Korrektor sieht Stelle, Belege, gebaute Fassung, die Plätze und die
+# Befunde zum Brief und ändert nur beanstandete Sätze. Er ist günstig und
+# übernimmt nach korrekturrunden Runden des Schreibers.
+[korrektor]
+executor = "claude"
+model = "MODELL"
+effort = "low"
+
+# Jeder Aufruf einer Rolle zählt; die Grenze gilt für den ganzen Lauf.
+# Ohne Befund kostet eine Runde 3 Aufrufe (Auswahl, Schreiber, Prüfer),
+# jede Korrekturrunde 2 mehr (Schreiber oder Korrektor, Prüfer), jeder
+# Fehlschlag (Ersetzungsfehler, Befund der Ablage) 1. Ein Lauf mit einer
+# Korrekturrunde und einem Hinweis braucht 3 + 2 + 3 = 8; mit Reserve
+# für zwei Fehlschläge 8 + 2 = 10. Vorgabe von ki-dev: 6.
 [limits]
-max_agent_calls = 12
+max_agent_calls = 10

@@ -30,6 +30,8 @@ class Orte:
     schema: Path | None = None
     # Einträge aus [sprachen.XX] in config.toml, geprüft.
     sprachen: dict = field(default_factory=dict)
+    # Korrekturrunden des Schreibers, danach übernimmt der Korrektor.
+    korrekturrunden: int = 1
 
     @property
     def profil(self):
@@ -117,6 +119,7 @@ def orte_lesen():
         return Orte(
             config, BEISPIELORDNER, config_fehlt=True, schema=BEISPIELSCHEMA,
             sprachen=_sprachen(BEISPIELCONFIG, beispiel),
+            korrekturrunden=_korrekturrunden(BEISPIELCONFIG, beispiel),
         )
     if config.is_symlink():
         raise StartFehler(link_meldung(config))
@@ -127,21 +130,24 @@ def orte_lesen():
             "Baustein vermerk in anschreiben/<sprache>/bausteine/vermerk.md "
             "und nenne ihn im Bogen mit {{baustein.vermerk}}"
         )
-    fremd = sorted(set(inhalt) - {"daten", "schema", "sprachen"})
+    fremd = sorted(
+        set(inhalt) - {"daten", "schema", "sprachen", "korrekturrunden"}
+    )
     if fremd:
         raise StartFehler(f"{config}: unbekanntes Feld {fremd[0]}")
     sprachen = _sprachen(config, inhalt)
+    runden = _korrekturrunden(config, inhalt)
     schema = None
     if "schema" in inhalt:
         schema = _absolut(config, inhalt, "schema")
         if not schema.is_file():
             raise StartFehler(f"{config}: schema: keine Datei: {schema}")
     if "daten" not in inhalt:
-        return Orte(config, BEISPIELORDNER, False, schema, sprachen)
+        return Orte(config, BEISPIELORDNER, False, schema, sprachen, runden)
     daten = _absolut(config, inhalt, "daten")
     if not daten.is_dir():
         raise StartFehler(f"{config}: daten: kein Ordner: {daten}")
-    return Orte(config, daten, False, schema, sprachen)
+    return Orte(config, daten, False, schema, sprachen, runden)
 
 
 def _sprachen(config, inhalt):
@@ -154,6 +160,16 @@ def _sprachen(config, inhalt):
     except ValueError as fehler:
         raise StartFehler(f"{config}: {fehler}") from fehler
     return sprachen
+
+
+def _korrekturrunden(config, inhalt):
+    """``korrekturrunden``, geprüft; ohne Angabe 1."""
+    from bewerbung_ops import KORREKTURRUNDEN, runden_pruefen
+
+    try:
+        return runden_pruefen(inhalt.get("korrekturrunden", KORREKTURRUNDEN))
+    except ValueError as fehler:
+        raise StartFehler(f"{config}: {fehler}") from fehler
 
 
 def _absolut(config, inhalt, feld):
@@ -313,13 +329,15 @@ def schema_kopieren(schema, namen, ziel):
     (eingabe / "schema.txt").write_text(f"{schema.name}\n", "utf-8")
 
 
-def bewerbung_schreiben(sprachen, titel, ziel):
-    """``ziel/eingabe/sprachen.json`` und ``ziel/eingabe/bewerbung.json``
-    mit dem Titel."""
+def bewerbung_schreiben(sprachen, titel, ziel, korrekturrunden=1):
+    """``ziel/eingabe/sprachen.json``, ``ziel/eingabe/bewerbung.json``
+    mit dem Titel und ``ziel/eingabe/ablauf.json`` mit den
+    Korrekturrunden."""
     eingabe = ziel / "eingabe"
     eingabe.mkdir(exist_ok=True)
     for name, inhalt in (
         ("sprachen.json", sprachen), ("bewerbung.json", {"titel": titel}),
+        ("ablauf.json", {"korrekturrunden": korrekturrunden}),
     ):
         text = json.dumps(inhalt, ensure_ascii=False, indent=2)
         (eingabe / name).write_text(f"{text}\n", "utf-8")

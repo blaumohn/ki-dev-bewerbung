@@ -37,6 +37,7 @@ VORLAGEN = WURZEL / "templates" / "bewerbung"
 ROLLENTEXT = (VORLAGEN / "auswahl.txt").read_text("utf-8")
 SCHREIBER_TEXT = (VORLAGEN / "schreiber.txt").read_text("utf-8")
 PRUEFER_TEXT = (VORLAGEN / "pruefer.txt").read_text("utf-8")
+KORREKTUR_TEXT = (VORLAGEN / "korrektur.txt").read_text("utf-8")
 
 
 def _pruefung(*befunde):
@@ -80,8 +81,9 @@ class Fall:
         return json.loads(ergebnis.stdout)
 
     def starte(self, *antworten, schreiber=None, pruefer=(OHNE_BEFUND,),
-               ordner=None):
-        """Lauf mit den Antworten von Auswahl, Schreiber und Prüfer.
+               korrektor=(), ordner=None):
+        """Lauf mit den Antworten von Auswahl, Schreiber, Prüfer und
+        Korrektor.
 
         Eine Antwort aus ``_antwort`` trägt die Plätze ihres Briefs mit;
         ohne ``schreiber`` füllt der Schreiber jedes Mal die Plätze der
@@ -100,7 +102,7 @@ class Fall:
             ] * len(antworten) if mit_bogen else []
         rollen = {
             "auswaehler": auswahl, "schreiber": schreiber,
-            "pruefer": pruefer,
+            "pruefer": pruefer, "korrektor": korrektor,
         }
         profil.write_text(_profil(self.ordner, rollen), "utf-8")
         return self.rufe(
@@ -1728,14 +1730,18 @@ def test_auswahl_und_brief_sind_eigene_zustaende_und_rollen():
     assert rollen["auswahl"] == "auswaehler"
     assert rollen["brief"] == "schreiber"
     assert rollen["pruefung"] == "pruefer"
-    assert set(ablauf["roles"]) == {"auswaehler", "schreiber", "pruefer"}
+    assert rollen["ueberarbeitung"] == "schreiber"
+    assert rollen["nachbesserung"] == "korrektor"
+    assert set(ablauf["roles"]) == {
+        "auswaehler", "schreiber", "pruefer", "korrektor",
+    }
     assert ablauf["roles"]["pruefer"] == {
         "beads": "none", "worktree": "read", "purpose": "review",
     }
     assert "entwurf" not in rollen
     assert not (VORLAGEN / "entwerfer.txt").exists()
     profil = tomllib.loads((BEISPIELE / "profil.toml").read_text("utf-8"))
-    assert {"auswaehler", "schreiber", "pruefer"} <= set(profil)
+    assert {"auswaehler", "schreiber", "pruefer", "korrektor"} <= set(profil)
 
 
 def test_schreiber_sieht_nur_gewaehlten_bogen_und_gebaute_fassung(mehrere):
@@ -1844,26 +1850,103 @@ def test_ohne_bogen_befund_zum_brief_geht_zur_auswahl(fall):
     assert ("auswertung", "zur_auswahl", "auswahl") in _wege(fall)
 
 
-def test_befund_zum_brief_geht_an_den_schreiber_mit_letztem_brief(fall):
-    erster, zweiter = _brief(text="Leitete zehn Teams."), _brief(text="Gut.")
+ERSTER_BRIEF = {
+    "stelle": "Entwicklerin.",
+    "bezug": "Ich leitete zehn Teams. Ich mag Python.",
+    "erfahrung": "Ich baute Dienste. Ich prüfe gern.",
+}
+UNBELEGT = "Ich leitete zehn Teams."
+ZWEITER_SATZ = "Ich prüfe gern."
+
+
+def _ersetzung(*paare):
+    return {
+        "event": "done",
+        "ersetzungen": [{"alt": alt, "neu": neu} for alt, neu in paare],
+    }
+
+
+def _brief_text(plaetze):
+    return zusammensetzen(BOEGEN, {"bogen": "anschreiben", "plaetze": plaetze})
+
+
+def test_befund_zum_brief_geht_in_korrekturrunde_des_schreibers(fall):
+    befund = f"Unbelegt: „{UNBELEGT}“"
 
     status = fall.starte(
-        _antwort(), schreiber=(erster, zweiter),
-        pruefer=(_befund("brief", "„Leitete zehn Teams“ fehlt."),
-                 OHNE_BEFUND),
+        _antwort(),
+        schreiber=(
+            _brief(ERSTER_BRIEF),
+            _ersetzung((UNBELEGT, "Ich arbeite gern im Team.")),
+        ),
+        pruefer=(_befund("brief", befund), OHNE_BEFUND),
+    )
+
+    assert (status["status"], status["state"]) == (
+        "awaiting_input", "freigabe",
+    )
+    wege = _wege(fall)
+    for weg in (
+        ("auswertung", "ueberarbeiten", "ueberarbeitung"),
+        ("ueberarbeitung", "done", "anwenden"),
+        ("anwenden", "done", "brief_ablage"),
+    ):
+        assert weg in wege, weg
+    assert "nachbesserung" not in [w[0] for w in wege]
+    assert ("auswertung", "korrektur", "brief") not in wege
+    # Nur der beanstandete Satz ist ersetzt; der Rest bleibt wortgleich.
+    erwartet = {
+        **ERSTER_BRIEF, "bezug": "Ich arbeite gern im Team. Ich mag Python.",
+    }
+    assert _abgelegt(fall)[1] == _brief_text(erwartet)
+    (brief,) = fall.uebergaben(SCHREIBER_TEXT)
+    (korrektur,) = fall.uebergaben(KORREKTUR_TEXT)
+    assert "## Plätze des Briefs" not in brief
+    assert f"## Befunde zum letzten Brief\n\n- {befund}" in korrektur
+    plaetze = korrektur.partition("## Plätze des Briefs")[2]
+    assert yaml.safe_load(plaetze.partition("\n## ")[0]) == ERSTER_BRIEF
+    for teil in ("## Stelle", "## Belege", "## Lebenslauf (gebaute Fassung)"):
+        assert teil in korrektur, teil
+    for teil in ("## Bogen", "## Hinweis", "## Lebenslauf-Daten"):
+        assert teil not in korrektur, teil
+    vorher, nachher = fall.uebergaben(PRUEFER_TEXT)
+    assert UNBELEGT in vorher
+    assert UNBELEGT not in nachher
+    assert "Ich arbeite gern im Team. Ich mag Python." in nachher
+    assert len(fall.uebergaben()) == 1
+
+
+def test_nach_korrekturrunden_ruft_der_lauf_den_korrektor(fall):
+    neu_eins, neu_zwei = "Ich arbeite gern im Team.", "Ich prüfe genau."
+
+    status = fall.starte(
+        _antwort(),
+        schreiber=(_brief(ERSTER_BRIEF), _ersetzung((UNBELEGT, neu_eins))),
+        korrektor=(_ersetzung((ZWEITER_SATZ, neu_zwei)),),
+        pruefer=(
+            _befund("brief", "Erster."), _befund("brief", "Zweiter."),
+            OHNE_BEFUND,
+        ),
     )
 
     assert status["state"] == "freigabe"
-    assert len(fall.uebergaben()) == 1
-    vorher, nachher = fall.uebergaben(SCHREIBER_TEXT)
-    assert "## Dein letzter Brief" not in vorher
-    rest = nachher.removeprefix(vorher.rstrip())
-    assert "## Befunde zum letzten Brief\n\n- „Leitete zehn Teams“ fehlt." \
-        in rest
-    assert "Leitete zehn Teams." in rest.partition("## Dein letzter Brief")[2]
-    assert len(fall.uebergaben(PRUEFER_TEXT)) == 2
-    assert "Gut." in _abgelegt(fall)[1]
-    assert "Leitete" not in _abgelegt(fall)[1]
+    wege = _wege(fall)
+    assert ("auswertung", "ueberarbeiten", "ueberarbeitung") in wege
+    assert ("auswertung", "nachbessern", "nachbesserung") in wege
+    assert ("nachbesserung", "done", "anwenden") in wege
+    assert [w[0] for w in wege].count("ueberarbeitung") == 1
+    assert len(fall.uebergaben(SCHREIBER_TEXT)) == 1
+    _, nachbesserung = fall.uebergaben(KORREKTUR_TEXT)
+    assert "- Zweiter." in nachbesserung
+    assert neu_eins in nachbesserung.partition("## Plätze des Briefs")[2]
+    # Der Korrektor ersetzt nur den beanstandeten Satz.
+    erwartet = {
+        **ERSTER_BRIEF,
+        "bezug": f"{neu_eins} Ich mag Python.",
+        "erfahrung": f"Ich baute Dienste. {neu_zwei}",
+    }
+    assert _abgelegt(fall)[1] == _brief_text(erwartet)
+    assert len(fall.uebergaben(PRUEFER_TEXT)) == 3
 
 
 def test_freigabe_erst_nach_pruefung_ohne_befund(fall):
@@ -1871,12 +1954,114 @@ def test_freigabe_erst_nach_pruefung_ohne_befund(fall):
 
     # Ohne dritte Prüferantwort hält der mock-Executor in pruefung.
     status = fall.starte(
-        _antwort(), schreiber=(_brief(),) * 3, pruefer=pruefungen
+        _antwort(),
+        schreiber=(_brief(ERSTER_BRIEF), _ersetzung((UNBELEGT, "Neu."))),
+        korrektor=(_ersetzung((ZWEITER_SATZ, "Neu zwei.")),),
+        pruefer=pruefungen,
     )
 
     assert status["state"] == "pruefung"
-    assert len(fall.uebergaben(SCHREIBER_TEXT)) == 3
+    assert len(fall.uebergaben(SCHREIBER_TEXT)) == 1
+    assert len(fall.uebergaben(KORREKTUR_TEXT)) == 2
     assert len(fall.uebergaben()) == 1
+
+
+@pytest.mark.parametrize(
+    ("ersetzung", "befund"),
+    [
+        ((("Ich leitete elf Teams.", "x"),), "alt steht 0-mal"),
+        ((("Ich ", "x"),), "alt steht 4-mal"),
+        (((UNBELEGT, "{{kontakt.fax}}"),), "doppelte geschweifte Klammern"),
+        (((UNBELEGT, "Neu."), (UNBELEGT, "Neu.")),
+         "überschneidet sich"),
+    ],
+    ids=["fehlt", "mehrfach", "klammern", "doppelt"],
+)
+def test_ersetzungsfehler_geht_ohne_neue_runde_zurueck(fall, ersetzung,
+                                                      befund):
+    # Ohne dritte Antwort des Schreibers hält der mock-Executor; mit
+    # gezählter Runde stünde er in nachbesserung (korrekturrunden 1).
+    status = fall.starte(
+        _antwort(),
+        schreiber=(_brief(ERSTER_BRIEF), _ersetzung(*ersetzung)),
+        pruefer=(_befund("brief", "Erster."),),
+    )
+
+    assert status["state"] == "ueberarbeitung"
+    assert ("anwenden", "ueberarbeiten", "ueberarbeitung") in _wege(fall)
+    assert "nachbesserung" not in [w[0] for w in _wege(fall)]
+    assert _abgelegt(fall)[1] == _brief_text(ERSTER_BRIEF)
+    erste, zweite = fall.uebergaben(KORREKTUR_TEXT)
+    assert "## Befunde zu deinen letzten Ersetzungen" not in erste
+    fehler = zweite.partition("## Befunde zu deinen letzten Ersetzungen")[2]
+    assert befund in fehler
+    assert "- Erster." in zweite
+    assert UNBELEGT in zweite.partition("## Plätze des Briefs")[2]
+    assert len(fall.uebergaben(PRUEFER_TEXT)) == 1
+
+
+def test_ersetzungsfehler_des_korrektors_geht_an_den_korrektor(fall):
+    # korrekturrunden 0: Der erste Befund geht gleich an den Korrektor.
+    (fall.ordner / "eingabe").mkdir()
+    (fall.ordner / "eingabe" / "ablauf.json").write_text(
+        '{"korrekturrunden": 0}', "utf-8"
+    )
+
+    # Ohne zweite Antwort des Korrektors hält der mock-Executor.
+    status = fall.starte(
+        _antwort(), schreiber=(_brief(ERSTER_BRIEF),),
+        korrektor=(_ersetzung(("Ich leitete elf Teams.", "x")),),
+        pruefer=(_befund("brief", "Erster."),),
+    )
+
+    assert status["state"] == "nachbesserung"
+    wege = _wege(fall)
+    assert ("auswertung", "nachbessern", "nachbesserung") in wege
+    assert ("anwenden", "nachbessern", "nachbesserung") in wege
+    assert "ueberarbeitung" not in [w[0] for w in wege]
+    assert _abgelegt(fall)[1] == _brief_text(ERSTER_BRIEF)
+    erste, zweite = fall.uebergaben(KORREKTUR_TEXT)
+    assert "## Befunde zu deinen letzten Ersetzungen" not in erste
+    fehler = zweite.partition("## Befunde zu deinen letzten Ersetzungen")[2]
+    assert "alt steht 0-mal" in fehler
+    assert "- Erster." in zweite
+    assert len(fall.uebergaben(PRUEFER_TEXT)) == 1
+
+
+def test_ersetzungsfehler_zaehlt_keine_runde(fall):
+    status = fall.starte(
+        _antwort(),
+        schreiber=(
+            _brief(ERSTER_BRIEF), _ersetzung(("Fehlt.", "x")),
+            _ersetzung((UNBELEGT, "Neu.")),
+        ),
+        pruefer=(_befund("brief", "Erster."), OHNE_BEFUND),
+    )
+
+    assert status["state"] == "freigabe"
+    assert [w[0] for w in _wege(fall)].count("ueberarbeitung") == 2
+    assert "nachbesserung" not in [w[0] for w in _wege(fall)]
+    assert len(fall.uebergaben(PRUEFER_TEXT)) == 2
+    erwartet = {**ERSTER_BRIEF, "bezug": "Neu. Ich mag Python."}
+    assert _abgelegt(fall)[1] == _brief_text(erwartet)
+
+
+@pytest.mark.parametrize(
+    "inhalt",
+    ['{"korrekturrunden": -1}', '{"korrekturrunden": 1.5}',
+     '{"korrekturrunden": true}', '{"korrekturrunden": "1"}', "{}",
+     '{"korrekturrunden": 1, "x": 2}', "kein json"],
+    ids=["negativ", "bruch", "wahr", "text", "fehlt", "fremd", "kein-json"],
+)
+def test_ungueltige_ablauf_json_haelt_vor_dem_ersten_aufruf(fall, inhalt):
+    (fall.ordner / "eingabe").mkdir()
+    (fall.ordner / "eingabe" / "ablauf.json").write_text(inhalt, "utf-8")
+
+    status = fall.starte(_antwort())
+
+    assert (status["status"], status["state"]) == ("stopped", "einlesen")
+    assert "eingabe/ablauf.json" in json.dumps(status, ensure_ascii=False)
+    assert fall.uebergaben() == []
 
 
 def test_befund_zur_auswahl_geht_nicht_zum_schreiber(fall):
@@ -1894,7 +2079,8 @@ def test_befund_zur_auswahl_geht_nicht_zum_schreiber(fall):
         assert befund not in uebergabe
         assert "## Befunde zum letzten Brief" not in uebergabe
     assert ("auswertung", "zur_auswahl", "auswahl") in _wege(fall)
-    assert ("auswertung", "korrektur", "brief") not in _wege(fall)
+    assert ("auswertung", "ueberarbeiten", "ueberarbeitung") \
+        not in _wege(fall)
 
 
 @pytest.mark.parametrize(
@@ -2131,3 +2317,125 @@ def test_mischfall_nach_hinweis_schreibt_frisch_zum_anderen_bogen(mehrere):
     ):
         assert text not in nach_mischfall, text
     assert "Neu." in (fall.ausgabe / "anschreiben.md").read_text("utf-8")
+
+
+def test_korrekturtext_verlangt_nur_beanstandete_saetze_und_ersetzungen():
+    auftrag = " ".join(_abschnitt(KORREKTUR_TEXT, "Auftrag:").split())
+    saetze = [s for s in re.split(r"(?<=[.!?])\s+", auftrag) if s.strip()]
+    text = " ".join(KORREKTUR_TEXT.split())
+
+    assert 1 <= len(saetze) <= 3
+    for teil in ("Ändere nur die Sätze, die die Befunde unten beanstanden",
+                 "Schreibe den Brief nicht neu", "erfinde nichts",
+                 "Antworte nur mit Ersetzungen."):
+        assert teil in auftrag, teil
+    assert '{"event": "done", "ersetzungen": [{"alt": "…", "neu": "…"}]}' \
+        in text
+    assert "plaetze" not in text
+    assert set(re.findall(r'"(\w+)":', text)) == {
+        "event", "ersetzungen", "alt", "neu",
+    }
+    ablauf = tomllib.loads(ABLAUF.read_text("utf-8"))
+    for zustand in ablauf["state"]:
+        if zustand["id"] in ("ueberarbeitung", "nachbesserung"):
+            assert zustand["operation"][0]["template"] == "korrektur"
+            assert zustand["answer_schema"]["required"] == ["ersetzungen"]
+            assert zustand["answer_schema"]["properties"]["ersetzungen"][
+                "minItems"] == 1
+    schreiber = " ".join(SCHREIBER_TEXT.split())
+    assert ("Den ganzen Brief schreibst du nur in der ersten Näherung und "
+            "nach einem Hinweis; Korrekturen nach der Prüfung laufen über "
+            "ersetzungen.") in schreiber
+
+
+@dataclass
+class _Kontext:
+    inputs: dict
+    workdir: Path = Path()
+
+
+@pytest.mark.parametrize(
+    ("runde", "korrekturrunden", "ereignis"),
+    [(0, 1, "ueberarbeiten"), (1, 1, "nachbessern"),
+     (0, 0, "nachbessern"), (1, 2, "ueberarbeiten")],
+)
+def test_auswertung_zaehlt_runden_bis_zum_korrektor(
+    runde, korrekturrunden, ereignis,
+):
+    from bewerbung_ops import auswerten
+
+    ergebnis = auswerten(_Kontext({
+        "befunde": [{"ziel": "brief", "befund": "B."}],
+        "bogen": "anschreiben", "runde": runde,
+        "korrekturrunden": korrekturrunden,
+    }))
+
+    assert (ergebnis["event"], ergebnis["runde"]) == (ereignis, runde + 1)
+
+
+@pytest.mark.parametrize(
+    ("befunde", "ereignis"),
+    [([], "ok"), ([{"ziel": "auswahl", "befund": "A."}], "zur_auswahl")],
+)
+def test_auswertung_ohne_befund_zum_brief_zaehlt_nicht(befunde, ereignis):
+    from bewerbung_ops import auswerten
+
+    ergebnis = auswerten(_Kontext({
+        "befunde": befunde, "bogen": "anschreiben", "runde": 1,
+        "korrekturrunden": 1,
+    }))
+
+    assert (ergebnis["event"], ergebnis["runde"]) == (ereignis, 1)
+
+
+def test_anwenden_ersetzt_nur_alt_und_laesst_den_rest_wortgleich():
+    from bewerbung_ops import anwenden
+
+    ergebnis = anwenden(_Kontext({
+        "plaetze": ERSTER_BRIEF, "runde": 1, "korrekturrunden": 1,
+        "ersetzungen": [
+            {"alt": UNBELEGT, "neu": "Ich half Teams."},
+            {"alt": "gern.", "neu": "genau."},
+        ],
+    }))
+
+    assert ergebnis == {
+        "event": "done", "ersetzung_befunde": [],
+        "plaetze": {
+            **ERSTER_BRIEF,
+            "bezug": "Ich half Teams. Ich mag Python.",
+            "erfahrung": "Ich baute Dienste. Ich prüfe genau.",
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("runde", "ereignis"), [(1, "ueberarbeiten"), (2, "nachbessern")],
+)
+def test_anwenden_mit_fehler_laesst_plaetze_und_runde(runde, ereignis):
+    from bewerbung_ops import anwenden
+
+    ergebnis = anwenden(_Kontext({
+        "plaetze": ERSTER_BRIEF, "runde": runde, "korrekturrunden": 1,
+        "ersetzungen": [
+            {"alt": UNBELEGT, "neu": "Gut."},
+            {"alt": "Entwicklerin.", "neu": ""},
+        ],
+    }))
+
+    assert ergebnis["event"] == ereignis
+    assert ergebnis["plaetze"] == ERSTER_BRIEF
+    assert "runde" not in ergebnis
+    assert ergebnis["ersetzung_befunde"] == [
+        "Nach den Ersetzungen wäre Platz stelle leer.",
+    ]
+
+
+def test_readme_beschreibt_vier_rollen_und_kosten():
+    readme = " ".join((WURZEL / "README.md").read_text("utf-8").split())
+    rollen = readme.partition("## Rollen und Kosten")[2].partition(" ## ")[0]
+
+    for teil in ("`auswaehler`", "`schreiber`", "`pruefer`", "`korrektor`",
+                 "`--max-zeichen`", "`korrekturrunden`", "`max_agent_calls`",
+                 "Ein Ersetzungsfehler zählt keine Runde"):
+        assert teil in rollen, teil

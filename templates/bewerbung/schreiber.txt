@@ -18,6 +18,8 @@ Form:
 - Schreibe Daten als Monat und Jahr, etwa April 2021.
 - Stehen unten Befunde, schreibe deinen letzten Brief so neu, dass jeder
   davon behoben ist.
+- Den ganzen Brief schreibst du nur in der ersten Näherung und nach
+  einem Hinweis; Korrekturen nach der Prüfung laufen über ersetzungen.
 - Lege keine Dateien an; das macht der Ablauf.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:

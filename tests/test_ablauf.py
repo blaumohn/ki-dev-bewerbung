@@ -3073,3 +3073,111 @@ def test_readme_beschreibt_email_md_pruefungen_und_einsetzen():
     assert "stehen wörtlich in der Stelle" in readme
     assert ("Das Skript ersetzt die Platzhalter in `anschreiben.md`, "
             "`lebenslauf.yaml` und `email.md`") in readme
+
+
+# Korrekturrunde ohne neue E-Mail (bewerbung-wml.44)
+
+ERSETZUNG_NULL = (UNBELEGT, "Ich arbeite gern im Team.")
+PRUEFERFOLGE = (_befund("brief", "Erster."), OHNE_BEFUND)
+
+
+def test_ueberarbeitung_mit_email_neu_null_laesst_ausgeschlossene_email_aus(
+        fall):
+    status = fall.starte(
+        _antwort(),
+        schreiber=(_brief(ERSTER_BRIEF), _ersetzung(ERSETZUNG_NULL)),
+        pruefer=PRUEFERFOLGE,
+    )
+
+    assert status["state"] == "freigabe"
+    assert ("anwenden", "done", "brief_ablage") in _wege(fall)
+    assert not _email_md(fall).exists()
+    assert "Ich arbeite gern im Team." in _abgelegt(fall)[1]
+
+
+def test_ueberarbeitung_mit_email_neu_null_behaelt_die_email_md(fall):
+    _stelle_mit_adresse(fall.ordner)
+
+    status = fall.starte(
+        _antwort(),
+        schreiber=(
+            _brief(ERSTER_BRIEF, email=MIT_EMAIL),
+            _ersetzung(ERSETZUNG_NULL),
+        ),
+        pruefer=PRUEFERFOLGE,
+    )
+
+    assert status["state"] == "freigabe"
+    assert _email_md(fall).read_text("utf-8") == _email_text(MIT_EMAIL)
+
+
+def test_ueberarbeitung_mit_neuer_email_legt_sie_ab(fall):
+    _stelle_mit_adresse(fall.ordner)
+
+    status = fall.starte(
+        _antwort(),
+        schreiber=(
+            _brief(ERSTER_BRIEF, email=MIT_EMAIL),
+            _ersetzung(ERSETZUNG_NULL, email_neu=ZWEITE_EMAIL),
+        ),
+        pruefer=PRUEFERFOLGE,
+    )
+
+    assert status["state"] == "freigabe"
+    assert _email_md(fall).read_text("utf-8") == _email_text(ZWEITE_EMAIL)
+
+
+def test_korrektor_mit_email_neu_null_behaelt_die_email_der_runde_davor(fall):
+    _stelle_mit_adresse(fall.ordner)
+
+    status = fall.starte(
+        _antwort(),
+        schreiber=(
+            _brief(ERSTER_BRIEF, email=MIT_EMAIL),
+            _ersetzung(ERSETZUNG_NULL, email_neu=ZWEITE_EMAIL),
+        ),
+        korrektor=(_ersetzung((ZWEITER_SATZ, "Ich prüfe genau.")),),
+        pruefer=(
+            _befund("brief", "Erster."), _befund("brief", "Zweiter."),
+            OHNE_BEFUND,
+        ),
+    )
+
+    assert status["state"] == "freigabe"
+    assert ("nachbesserung", "done", "anwenden") in _wege(fall)
+    assert _email_md(fall).read_text("utf-8") == _email_text(ZWEITE_EMAIL)
+
+
+@pytest.mark.parametrize("rolle", ["schreiber", "korrektor"])
+def test_antwort_ohne_email_neu_lehnt_die_antwortpruefung_ab(fall, rolle):
+    ohne = _ersetzung(ERSETZUNG_NULL)
+    del ohne["email_neu"]
+    runden = {
+        "schreiber": {
+            "schreiber": (_brief(ERSTER_BRIEF), ohne),
+            "pruefer": PRUEFERFOLGE,
+        },
+        "korrektor": {
+            "schreiber": (_brief(ERSTER_BRIEF), _ersetzung(ERSETZUNG_NULL)),
+            "korrektor": (ohne,),
+            "pruefer": (
+                _befund("brief", "Erster."), _befund("brief", "Zweiter."),
+                OHNE_BEFUND,
+            ),
+        },
+    }[rolle]
+
+    status = fall.starte(_antwort(), **runden)
+
+    assert status["state"] == (
+        "ueberarbeitung" if rolle == "schreiber" else "nachbesserung"
+    )
+    abgelehnt = [
+        zeile for zeile in _ereignisse(fall)
+        if zeile["event"] == "protocol_error"
+    ]
+    assert "email_neu" in abgelehnt[0]["reason"]
+    # Die abgelehnte Antwort erreicht anwenden nicht.
+    assert [w[0] for w in _wege(fall)].count("anwenden") == (
+        0 if rolle == "schreiber" else 1
+    )

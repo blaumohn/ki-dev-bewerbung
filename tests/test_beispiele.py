@@ -1,10 +1,10 @@
 """Die Beispiele haben den Aufbau der Karriere-Vorlage."""
 
 import json
+import tomllib
 from pathlib import Path
 
 import pytest
-import tomllib
 import yaml
 
 from bewerbung.daten import BEISPIELSCHEMA

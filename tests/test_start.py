@@ -9,10 +9,10 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
-import tomllib
 from ki_dev.runner.profile import load_profile
 
 from bewerbung import start

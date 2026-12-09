@@ -5,10 +5,12 @@ import os
 import re
 import shlex
 import shutil
-import subprocess
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+
+from plumbum import local
+from plumbum.commands.processes import ProcessExecutionError, ProcessTimedOut
 
 from .daten import (
     WURZEL,
@@ -27,6 +29,10 @@ PROGRAMME = ("ki-dev", "bd", "git")
 VOM_BEFEHL_GESETZT = ("workdir", "access_profile", "finalization")
 FREIE_TABELLEN = ("container", "limits")
 ZWEIG = "refs/heads/main"
+# Zeitgrenze in Sekunden für jeden Aufruf von Programme.rufe (git, bd und
+# ki-dev workdir init); sie laufen ohne Rückfrage und enden von selbst.
+AUFRUF_ZEITGRENZE_S = 300
+MELDUNG_ZEILEN = 5
 FREIGEBEN = json.dumps({"event": "freigeben"})
 AENDERN = json.dumps(
     {"event": "aendern", "hinweis": "Anschreiben kürzer, drei Absätze."},
@@ -52,32 +58,89 @@ class Programme:
         return cls(pfade, _umgebung(pfade["git"]))
 
     def rufe(self, name, *argumente, ordner=None, **env):
-        """Ausgabe des Programms; ein Fehler nennt seine Meldung."""
-        ergebnis = subprocess.run(
-            [self.pfade[name], *argumente], cwd=ordner,
-            env={**self.env, **env}, capture_output=True, text=True,
-            errors="replace", check=False, stdin=subprocess.DEVNULL,
+        """Ausgabe des Programms; ein Fehler nennt Art und Ende der Meldung."""
+        return _ausgabe_lesen(
+            name, self.pfade[name], argumente, ordner, {**self.env, **env}
         )
-        if ergebnis.returncode != 0:
-            meldung = (ergebnis.stderr or ergebnis.stdout).strip()
-            raise StartFehler(meldung or f"Exitcode {ergebnis.returncode}")
-        return ergebnis.stdout
 
 
 def _umgebung(git):
     """Umgebung ohne Verweise auf ein anderes Repo oder anderes Beads.
 
-    Namen und E-Mail für Git (GIT_AUTHOR_…) bleiben.
+    Namen und E-Mail für Git (GIT_AUTHOR_…) bleiben. Scheitert git, ist
+    die Liste der Verweise unbekannt; das ist ein Fehler.
     """
-    ausgabe = subprocess.run(
-        [git, "rev-parse", "--local-env-vars"],
-        capture_output=True, text=True, check=False,
-    ).stdout
+    ausgabe = _ausgabe_lesen(
+        "git", git, ("rev-parse", "--local-env-vars"), None, dict(os.environ)
+    )
     return {
         name: wert for name, wert in os.environ.items()
         if name not in ausgabe.split()
         and not name.startswith(("BEADS_", "BD_"))
     }
+
+
+def _ausgabe_lesen(name, pfad, argumente, ordner, env):
+    """stdout eines Programms mit Exitcode 0 innerhalb der Zeitgrenze.
+
+    Startfehler, Zeitüberschreitung und Exitcode melden sich getrennt.
+    """
+    befehl = local[pfad][list(argumente)]
+    try:
+        with _nur_umgebung(env), open(os.devnull, encoding="utf-8") as leer:
+            _, ausgabe, _ = befehl.run(
+                retcode=0, timeout=AUFRUF_ZEITGRENZE_S, cwd=ordner, stdin=leer
+            )
+    except ProcessTimedOut as fehler:
+        raise StartFehler(
+            f"{name} überschreitet die Zeitgrenze von "
+            f"{AUFRUF_ZEITGRENZE_S} s"
+        ) from fehler
+    except ProcessExecutionError as fehler:
+        raise StartFehler(
+            _exit_meldung(name, fehler.retcode, fehler.stderr)
+        ) from fehler
+    except OSError as fehler:
+        raise StartFehler(_start_meldung(name, fehler)) from fehler
+    return ausgabe
+
+
+def _start_meldung(name, fehler):
+    return f"{name} startet nicht: {fehler.strerror or type(fehler).__name__}"
+
+
+def _exit_meldung(name, code, stderr):
+    """Exitcode und die letzten Zeilen von stderr."""
+    ende = "\n".join(str(stderr).strip().splitlines()[-MELDUNG_ZEILEN:])
+    meldung = f"{name} endet mit Exitcode {code}"
+    return f"{meldung}: {ende}" if ende else meldung
+
+
+@contextmanager
+def _nur_umgebung(env):
+    """Plumbum ergänzt sonst die eigene Umgebung; hier gilt nur ``env``."""
+    with local.env():
+        local.env.clear()
+        local.env.update(env)
+        yield
+
+
+def _ablauf_starten(programme, argumente):
+    """Exitcode von ki-dev; bei einem Signal 128 plus Signalnummer.
+
+    Ein-/Ausgabe und Arbeitsordner sind die des Befehls: Der Lauf hält
+    beim Menschen. Darum gibt es hier bewusst keine Zeitgrenze.
+    """
+    befehl = local[programme.pfade["ki-dev"]][list(argumente)]
+    try:
+        with _nur_umgebung(programme.env), befehl.popen(
+            stdin=None, stdout=None, stderr=None, cwd=os.getcwd()
+        ) as prozess:
+            code = prozess.wait()
+    except OSError as fehler:
+        raise StartFehler(_start_meldung("ki-dev", fehler)) from fehler
+    # Ein Signal meldet Plumbum als negative Zahl.
+    return code if code >= 0 else 128 - code
 
 
 def starten(orte, stelle, titel, max_zeichen):
@@ -129,7 +192,8 @@ def starten(orte, stelle, titel, max_zeichen):
                 datei.write(
                     _profil(profiltext, arbeit, basis, nummer)
                 )
-    ablauf = [programme.pfade["ki-dev"], "-f", str(ABLAUF)]
+    programm = programme.pfade["ki-dev"]
+    ablauf = ["-f", str(ABLAUF)]
     laeufe = ["--runs-dir", str(orte.laeufe)]
     start = [
         *ablauf, "start", bead, "--profile", str(profil),
@@ -142,12 +206,12 @@ def starten(orte, stelle, titel, max_zeichen):
         f"Arbeitsordner: {arbeit}",
         f"Profil dieser Bewerbung: {profil}",
         f"Läufe: {orte.laeufe}",
-        f"Start: {shlex.join(start)}",
-        f"Fortsetzen: {shlex.join(weiter)}",
-        f"Ändern: {shlex.join(aendern)}",
+        f"Start: {shlex.join([programm, *start])}",
+        f"Fortsetzen: {shlex.join([programm, *weiter])}",
+        f"Ändern: {shlex.join([programm, *aendern])}",
         sep="\n", flush=True,
     )
-    code = subprocess.run(start, env=programme.env, check=False).returncode
+    code = _ablauf_starten(programme, start)
     if code != 0 and not (orte.laeufe / nummer).exists():
         # ki-dev lehnt ab, bevor ein Lauf entsteht, etwa am Profil; seine
         # Meldung steht schon darüber. Ein Lauf dagegen bleibt mit allem.
@@ -156,8 +220,7 @@ def starten(orte, stelle, titel, max_zeichen):
                 f"Exitcode {code}, kein Lauf angelegt; Meldung von ki-dev "
                 "siehe oben"
             )
-    # Ein Signal meldet subprocess als negative Zahl.
-    return code if code >= 0 else 128 - code
+    return code
 
 
 def _basis_anlegen(programme, basis, titel, max_zeichen):

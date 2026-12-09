@@ -4,10 +4,9 @@ import json
 import os
 import re
 import shutil
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
-
-import tomllib
 
 WURZEL = Path(__file__).resolve().parent.parent
 BEISPIELORDNER = WURZEL / "beispiele" / "fall"

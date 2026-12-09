@@ -34,8 +34,16 @@ den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
 
 ## Start
 
-Der Befehl braucht Python ab 3.11 mit PyYAML sowie ki-dev, `bd` und
-`git` im PATH. Starte ihn im Ordner dieses Repos:
+Der Befehl braucht Python ab 3.11 mit PyYAML und Plumbum
+(`python3 -m pip install plumbum`; `pyproject.toml` deklariert es) sowie
+ki-dev, `bd` und `git` im PATH. Er startet sie über Plumbum. `git`,
+`bd` und `ki-dev workdir init` haben eine Zeitgrenze von 300 Sekunden;
+den Ablauf selbst begrenzt nichts, weil er beliebig lange beim Menschen
+hält. Ein Programm, das nicht startet, die Zeit überschreitet oder mit
+Exitcode ungleich 0 endet, bricht den Befehl mit einer Meldung ab, die
+das nennt und höchstens die letzten Zeilen von stderr zeigt. Scheitert
+`git rev-parse --local-env-vars`, bricht der Befehl ebenfalls ab. Starte
+ihn im Ordner dieses Repos:
 
 ```sh
 python -m bewerbung start STELLE --titel "Titel der Bewerbung"

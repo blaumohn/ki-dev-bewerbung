@@ -7,12 +7,12 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tomllib
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
 import pytest
-import tomllib
 import yaml
 
 from bewerbung_ops.anschreiben import (

@@ -6,7 +6,9 @@ import pytest
 import yaml
 
 from bewerbung_ops.anschreiben import plaetze, zusammensetzen
-from bewerbung_ops.pruefung import befunde, eingaben_lesen, schreiben
+from bewerbung_ops.evidence import befunde
+from bewerbung_ops.reading import eingaben_lesen
+from bewerbung_ops.store import schreiben
 
 BEISPIELE = Path(__file__).resolve().parent.parent / "beispiele"
 FALL = BEISPIELE / "fall"

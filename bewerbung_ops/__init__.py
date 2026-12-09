@@ -14,16 +14,10 @@ from .auswahl import (
     bauen_mit_werten,
 )
 from .email import email_befunde, email_text
+from .evidence import befunde
 
 # Op der Datei bewerbung.toml; liegt in inputs, die Anbindung sucht sie hier.
 from .inputs import lesen as lesen
-from .pruefung import (
-    anschreiben_schreiben,
-    befunde,
-    email_schreiben,
-    hinweise_merken,
-    schreiben,
-)
 from .schema import (
     beschreiben,
     eingestellt,
@@ -31,6 +25,12 @@ from .schema import (
     verstoesse,
 )
 from .sprachen import datum
+from .store import (
+    anschreiben_schreiben,
+    email_schreiben,
+    hinweise_merken,
+    schreiben,
+)
 
 
 def auswahl_ablegen(context):

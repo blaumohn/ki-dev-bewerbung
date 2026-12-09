@@ -15,9 +15,10 @@ from jsonschema import Draft202012Validator, validators
 
 from .anschreiben import felder, genannte_bausteine
 from .auswahl import eindeutig_pruefen
-from .pruefung import SPRACHE, eingaben_lesen, hinweise_loeschen
+from .reading import SPRACHE, eingaben_lesen
 from .schema import beschreiben, buendel_lesen, pruefer, verstoesse
 from .sprachen import DATUMSFELDER
+from .store import hinweise_loeschen
 
 
 def lesen(context):

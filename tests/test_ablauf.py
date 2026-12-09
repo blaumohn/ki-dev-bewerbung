@@ -21,7 +21,7 @@ from bewerbung_ops.anschreiben import (
     zusammensetzen,
 )
 from bewerbung_ops.anschreiben import plaetze as plaetze_von
-from bewerbung_ops.pruefung import hinweise_loeschen, hinweise_merken
+from bewerbung_ops.store import hinweise_loeschen, hinweise_merken
 
 WURZEL = Path(__file__).resolve().parent.parent
 ABLAUF = WURZEL / "bewerbung.toml"

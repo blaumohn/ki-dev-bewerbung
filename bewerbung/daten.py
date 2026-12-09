@@ -252,7 +252,7 @@ def _ordner_pruefen(ordner, endung, art, sprachen=False):
 
 
 def _sprachordner(ordner):
-    from bewerbung_ops.pruefung import SPRACHE
+    from bewerbung_ops.reading import SPRACHE
 
     return any(
         p.is_dir() and SPRACHE.fullmatch(p.name) for p in ordner.iterdir()

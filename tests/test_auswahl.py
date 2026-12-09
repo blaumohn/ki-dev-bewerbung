@@ -9,7 +9,7 @@ from bewerbung_ops.auswahl import (
     eindeutig_pruefen,
     mit_verweisen,
 )
-from bewerbung_ops.pruefung import schreiben
+from bewerbung_ops.store import schreiben
 
 FALL = Path(__file__).resolve().parent.parent / "beispiele" / "fall"
 PLATZ = "lebenslauf:motivation"

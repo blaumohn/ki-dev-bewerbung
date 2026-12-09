@@ -106,7 +106,8 @@ Arbeitsordner und legt an:
 - `profile/0001.toml`: Profil dieser Bewerbung
 - `laeufe/`: Daten der Läufe
 - `confirmed/0001.yaml`: erst, wenn du in einer Rückfrage etwas bestätigst,
-  siehe **Rückfrage** unten
+  siehe **Rückfrage** unten; was dort von früheren Bewerbungen liegt,
+  gilt in neuen Läufen als belegt
 
 Ist eine Eingabe, `config.toml`, `profil.toml` oder der Datenordner ein
 symbolischer Link, bricht der Befehl ab; trage dann den echten Pfad ein.
@@ -180,6 +181,18 @@ legt sie je Bewerbung in `DATENORDNER/confirmed/NNNN.yaml` ab, einer Liste
 von Einträgen mit `text`. Den Pfad nennt `eingabe/ablauf.json` als
 `confirmed_file`. Ist eine vorhandene Datei dort ungültig, bricht der Lauf
 mit Datei und Feldpfad ab und lässt die Datei unverändert.
+
+Neue Läufe nutzen das Bestätigte früherer Bewerbungen: `start` kopiert
+jede Datei `DATENORDNER/confirmed/*.yaml` nach `eingabe/confirmed/` des
+Arbeitsordners. Der erste Schritt des Laufs liest sie nach Dateinamen
+sortiert; jeder Text gilt von Anfang an als belegt, für Auswahl,
+Schreiber, Prüfer und Korrektor, und kommt in der Liste nur einmal vor.
+Bestätigst du im neuen Lauf weitere Aussagen, sehen spätere Übergaben beide
+zusammen. Ohne den Ordner `confirmed/` läuft alles wie bisher. Ist eine
+Datei ungültig (kein YAML, keine Liste, Eintrag ohne `text`, leerer Text,
+unbekanntes Feld), hält der Lauf vor dem ersten Aufruf der KI und nennt
+Datei und Feldpfad, nie den Wert. Ein symbolischer Link in `confirmed/`
+bricht `start` ab, bevor es etwas anlegt.
 
 **Runden.** Jede Runde kostet Aufrufe der KI. Ihre Zahl im ganzen Lauf
 begrenzt `max_agent_calls` unter `[limits]` im Profil, damit auch die

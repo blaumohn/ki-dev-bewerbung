@@ -11,14 +11,14 @@ import json
 from datetime import date
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, validators
-
 from .anschreiben import felder, genannte_bausteine
 from .auswahl import eindeutig_pruefen
+from .confirmation import read_confirmed_dir
 from .reading import SPRACHE, eingaben_lesen
 from .schema import beschreiben, buendel_lesen, pruefer, verstoesse
 from .sprachen import DATUMSFELDER
 from .store import hinweise_loeschen
+from .validierung import pruefen
 
 
 def lesen(context):
@@ -44,13 +44,20 @@ def lesen(context):
     ``eingabe/ablauf.json``; die Datei schreibt der Startbefehl immer,
     ihr Fehlen hält den Lauf. Ein Wert, der keine ganze Zahl ab 0 ist,
     oder ein ``confirmed_file`` ohne absoluten Pfad hält den Lauf ebenso.
-    ``confirmed_claims`` beginnt leer; die Antworten des Menschen im Lauf
-    füllen die Liste.
+    ``confirmed_claims`` sind die Texte aus ``eingabe/confirmed/*.yaml``
+    (Dateien früherer Bewerbungen, nach Namen sortiert, jeder Text einmal);
+    ohne den Ordner ist die Liste leer. Jede Datei wird gegen
+    ``CONFIRMED_SCHEMA`` geprüft, ein Verstoß hält den Lauf. Die Antworten
+    des Menschen im Lauf ergänzen die Liste.
     """
     eingaben = eingaben_lesen(context.workdir)
     sprachen = _sprachen_lesen(context.workdir)
     bewerbung = _bewerbung_lesen(context.workdir)
     ablauf = _ablauf_lesen(context.workdir)
+    confirmed = read_confirmed_dir(
+        Path(context.workdir) / EINGABE_ORDNER / "confirmed",
+        f"{EINGABE_ORDNER}/confirmed",
+    )
     _felder_pruefen(eingaben, sprachen, bewerbung)
     schema = buendel_lesen(context.workdir)
     geprueft = None if schema is None else pruefer(schema)
@@ -68,7 +75,8 @@ def lesen(context):
         **eingaben, "lebenslauf_daten": daten, "lebenslauf_schema": schema,
         "sprachen": sprachen, "bewerbung": bewerbung,
         "korrekturrunden": ablauf["korrekturrunden"],
-        "confirmed_file": ablauf["confirmed_file"], "confirmed_claims": [],
+        "confirmed_file": ablauf["confirmed_file"],
+        "confirmed_claims": confirmed,
     }
 
 
@@ -187,53 +195,6 @@ def sprachen_pruefen(sprachen):
     """Jeder Eintrag ist gültig; sonst ``ValueError`` mit Sprache und Feld."""
     pruefen(SPRACHEN_SCHEMA, sprachen, "sprachen")
 
-
-def pruefen(schema, daten, wurzel=""):
-    """``daten`` erfüllen ``schema``; sonst ``ValueError`` mit Feldpfaden.
-
-    ``wurzel`` ist der Name der Daten selbst und beginnt jeden Feldpfad.
-    Die Meldungen enthalten keine Werte, nur Feldpfad und Vertrag.
-    """
-    fehler = sorted(
-        _VALIDATOR(schema).iter_errors(daten),
-        key=lambda f: ([str(t) for t in f.absolute_path], f.validator),
-    )
-    # Fehlen mehrere Pflichtfelder, nennt jeder Fehler alle: einmal zeigen.
-    meldungen = list(dict.fromkeys(
-        m for f in fehler for m in _meldungen(f, wurzel)
-    ))
-    if meldungen:
-        raise ValueError("; ".join(meldungen))
-
-
-def _meldungen(fehler, wurzel):
-    """Meldungen eines Validator-Fehlers: ``Feldpfad: Vertrag``."""
-    pfad = [wurzel, *map(str, fehler.absolute_path)]
-    if fehler.validator == "required":
-        namen = [n for n in fehler.validator_value if n not in fehler.instance]
-        return [_zeile([*pfad, name], "fehlt") for name in namen]
-    if fehler.validator == "additionalProperties":
-        bekannt = fehler.schema.get("properties", {})
-        namen = sorted(set(fehler.instance) - set(bekannt))
-        return [_zeile([*pfad, name], "unbekanntes Feld") for name in namen]
-    if "propertyNames" in fehler.schema_path:
-        pfad.append(str(fehler.instance))
-    return [_zeile(pfad, fehler.schema.get("description", "ungültiger Wert"))]
-
-
-def _zeile(pfad, vertrag):
-    feldpfad = ".".join(teil for teil in pfad if teil)
-    return f"{feldpfad}: {vertrag}" if feldpfad else vertrag
-
-
-# ``integer`` ist nur ein ``int``: Der Startbefehl und der alte Leser
-# wiesen ``1.0`` ab, Draft 2020-12 nennt es eine ganze Zahl.
-_VALIDATOR = validators.extend(
-    Draft202012Validator,
-    type_checker=Draft202012Validator.TYPE_CHECKER.redefine(
-        "integer", lambda _, wert: type(wert) is int
-    ),
-)
 
 EINGABE_ORDNER = "eingabe"
 SPRACHEN_DATEI = f"{EINGABE_ORDNER}/sprachen.json"

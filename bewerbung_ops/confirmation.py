@@ -3,15 +3,17 @@
 Der Prüfer meldet unbelegte Aussagen, der Mensch nennt die Nummern, die er
 bestätigt. Jede nicht genannte Aussage gilt als gestrichen und geht als
 Befund an die Rolle, die sie geschrieben hat. Bestätigte Texte liegen in
-der Datei, die ``eingabe/ablauf.json`` als ``confirmed_file`` nennt.
+der Datei, die ``eingabe/ablauf.json`` als ``confirmed_file`` nennt;
+die Dateien früherer Bewerbungen liest ``read_confirmed_dir``.
 """
 
+import os
 from pathlib import Path
 
 import yaml
 
-from .inputs import pruefen
 from .routing import route
+from .validierung import pruefen
 
 CONFIRMED_SCHEMA = {
     "type": "array", "description": "Liste erwartet",
@@ -122,22 +124,42 @@ def append_confirmed(path, texts):
         temp.unlink(missing_ok=True)
 
 
-def _read_confirmed(path):
+def read_confirmed_dir(folder, label):
+    """Alle Texte aus ``folder/*.yaml``, nach Dateinamen sortiert.
+
+    Jede Datei wird geprüft; jeder Text kommt nur einmal vor, in
+    Lesereihenfolge. Ohne Ordner ist die Liste leer: noch nichts
+    bestätigt. Meldungen nennen ``label/DATEI``, nie einen Wert.
+    """
+    if not os.path.lexists(folder):
+        return []
+    if not folder.is_dir():
+        raise ValueError(f"{label} ist kein Ordner")
+    texts = []
+    for path in sorted(folder.glob("*.yaml")):
+        entries = _read_confirmed(path, f"{label}/{path.name}")
+        texts.extend(entry["text"] for entry in entries)
+    return list(dict.fromkeys(texts))
+
+
+def _read_confirmed(path, name=None):
     """Einträge der Datei; ohne Datei leer, ungültig ist ein Fehler.
 
-    Die Meldungen nennen Datei und Feldpfad, nie einen Wert; bei YAML-
-    und Zeichenfehlern fehlt darum auch die Meldung der Bibliothek.
+    Die Meldungen nennen die Datei (``name``, sonst ``path``) und den
+    Feldpfad, nie einen Wert; bei YAML- und Zeichenfehlern fehlt darum
+    auch die Meldung der Bibliothek.
     """
+    name = name or path
     if not path.exists() and not path.is_symlink():
         return []
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
     except OSError as error:
-        raise ValueError(f"{path} nicht lesbar: {error.strerror}") from error
+        raise ValueError(f"{name} nicht lesbar: {error.strerror}") from error
     except (UnicodeDecodeError, yaml.YAMLError):
-        raise ValueError(f"{path} ist kein gültiges YAML") from None
+        raise ValueError(f"{name} ist kein gültiges YAML") from None
     try:
         pruefen(CONFIRMED_SCHEMA, data, "confirmed")
     except ValueError as error:
-        raise ValueError(f"{path}: {error}") from error
+        raise ValueError(f"{name}: {error}") from error
     return data

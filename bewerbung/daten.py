@@ -12,8 +12,8 @@ from bewerbung_ops.inputs import (
     KORREKTURRUNDEN,
     KORREKTURRUNDEN_REGEL,
     SPRACHEN_SCHEMA,
-    pruefen,
 )
+from bewerbung_ops.validierung import pruefen
 
 WURZEL = Path(__file__).resolve().parent.parent
 BEISPIELORDNER = WURZEL / "beispiele" / "fall"
@@ -212,7 +212,9 @@ def eingaben_pruefen(stelle, daten):
     """Quellen je Zielname; ein Fehler nennt die Datei.
 
     Lebenslauf und Anschreiben-Bögen sind je eine Datei oder ein Ordner;
-    Bögen dürfen in Sprachordnern wie ``anschreiben/de/`` liegen.
+    Bögen dürfen in Sprachordnern wie ``anschreiben/de/`` liegen. Dazu
+    kommt jede Datei ``confirmed/*.yaml``; sie landet unter
+    ``eingabe/confirmed/``. Fehlt der Ordner, kommt nichts dazu.
     """
     _datei_pruefen(stelle)
     lebenslauf = _datei_oder_ordner(daten, "lebenslauf", "yaml", "YAML")
@@ -221,7 +223,22 @@ def eingaben_pruefen(stelle, daten):
         "stelle.md": stelle,
         lebenslauf.name: lebenslauf,
         boegen.name: boegen,
+        **_bestaetigte_dateien(daten / "confirmed"),
     }
+
+
+def _bestaetigte_dateien(ordner):
+    """Zielname und Quelle je ``confirmed/*.yaml``; kein Ordner: leer."""
+    if not os.path.lexists(ordner):
+        return {}
+    if ordner.is_symlink():
+        raise StartFehler(f"{ordner} ist ein symbolischer Link")
+    if not ordner.is_dir():
+        raise StartFehler(f"{ordner} ist kein Ordner")
+    dateien = sorted(ordner.glob("*.yaml"))
+    for datei in dateien:
+        _datei_pruefen(datei)
+    return {f"eingabe/confirmed/{datei.name}": datei for datei in dateien}
 
 
 def _datei_oder_ordner(daten, name, endung, art):
@@ -285,6 +302,7 @@ def eingaben_kopieren(quellen, ziel):
         if quelle.is_dir():
             shutil.copytree(quelle, ziel / name, symlinks=True)
         else:
+            (ziel / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(quelle, ziel / name)
 
 

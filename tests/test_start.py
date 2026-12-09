@@ -462,7 +462,7 @@ def _md_neben_sprachordnern(anwender):
          "sprachen.de.datum"),
         (_sprachen(f'monate = {ZWOELF}\ndatum = "{{{{tag}}}}"'),
          "sprachen.de.datum"),
-        (_sprachen('datum = "{tag}"'), "sprachen.de.monate fehlt"),
+        (_sprachen('datum = "{tag}"'), "sprachen.de.monate: fehlt"),
         (_sprachen(f'monate = {ZWOELF}\ndatum = "{{tag}}"\nx = 1'),
          "sprachen.de.x"),
         (_sprachen(f'monate = {ZWOELF}\ndatum = "{{tag}}"', "deu"),
@@ -776,7 +776,7 @@ def test_ungueltige_korrekturrunden_brechen_vor_dem_anlegen_ab(
     ergebnis = anwender.starte()
 
     assert ergebnis.returncode == 1
-    assert "korrekturrunden ist keine ganze Zahl ab 0" in ergebnis.stderr
+    assert "korrekturrunden: ganze Zahl ab 0 erwartet" in ergebnis.stderr
     assert "config.toml" in ergebnis.stderr
     assert "Traceback" not in ergebnis.stderr
     assert anwender.stand(anwender.wurzel) == vorher

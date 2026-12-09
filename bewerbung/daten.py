@@ -151,7 +151,7 @@ def orte_lesen():
 
 def _sprachen(config, inhalt):
     """Die Einträge ``[sprachen.XX]``, geprüft; ohne leer."""
-    from bewerbung_ops.sprachen import sprachen_pruefen
+    from bewerbung_ops.inputs import sprachen_pruefen
 
     sprachen = inhalt.get("sprachen", {})
     try:
@@ -163,7 +163,7 @@ def _sprachen(config, inhalt):
 
 def _korrekturrunden(config, inhalt):
     """``korrekturrunden``, geprüft; ohne Angabe 1."""
-    from bewerbung_ops import KORREKTURRUNDEN, runden_pruefen
+    from bewerbung_ops.inputs import KORREKTURRUNDEN, runden_pruefen
 
     try:
         return runden_pruefen(inhalt.get("korrekturrunden", KORREKTURRUNDEN))

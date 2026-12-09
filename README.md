@@ -34,8 +34,9 @@ den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
 
 ## Start
 
-Der Befehl braucht Python ab 3.11 mit PyYAML und Plumbum
-(`python3 -m pip install plumbum`; `pyproject.toml` deklariert es) sowie
+Der Befehl braucht Python ab 3.11 mit PyYAML, Plumbum und jsonschema
+(`python3 -m pip install plumbum jsonschema`; `pyproject.toml`
+deklariert beide) sowie
 ki-dev, `bd` und `git` im PATH. Er startet sie über Plumbum. `git`,
 `bd` und `ki-dev workdir init` haben eine Zeitgrenze von 300 Sekunden;
 den Ablauf selbst begrenzt nichts, weil er beliebig lange beim Menschen
@@ -508,9 +509,17 @@ eine andere geschweifte Klammer in `datum`, etwa `{tag:02}` oder
 `{woche}`, bricht den Startbefehl ab, bevor er etwas anlegt; die
 Meldung nennt Sprache und Feld, etwa `sprachen.de.monate`.
 
-Der Startbefehl schreibt die Sprachen nach `eingabe/sprachen.json` und
-den Titel nach `eingabe/bewerbung.json` im Arbeitsordner. Das Einlesen
-liest beide in die Laufdaten; nur die Ablage setzt die Felder ein,
+Der Startbefehl schreibt die Sprachen nach `eingabe/sprachen.json`, den
+Titel nach `eingabe/bewerbung.json` und die Korrekturrunden nach
+`eingabe/ablauf.json` im Arbeitsordner. Das Einlesen liest sie in die
+Laufdaten und prüft jede Datei gegen ein JSON Schema; die Meldung nennt
+Datei und Feldpfad, etwa `eingabe/ablauf.json: korrekturrunden: ganze
+Zahl ab 0 erwartet`, nie den Wert. Ein unbekanntes Feld ist ein Fehler.
+`eingabe/ablauf.json` fehlt nie: Der Startbefehl schreibt sie immer, und
+es gibt keine älteren Arbeitsordner ohne sie, die weiterlaufen sollen.
+Fehlt sie doch, hält der Lauf mit einer Meldung; einen Ersatz mit
+`korrekturrunden = 1` gibt es nicht. Das Einlesen liest `sprachen` und
+`bewerbung` in die Laufdaten; nur die Ablage setzt die Felder ein,
 nach Plätzen und Bausteinen, in einem Durchgang. Danach steht kein
 `{{bewerbung.titel}}` oder `{{bewerbung.datum}}` mehr in
 `ausgabe/anschreiben.md`. Auswahl, Schreiber und Prüfer sehen die Felder

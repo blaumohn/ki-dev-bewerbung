@@ -13,8 +13,10 @@ Ohne ``$schema`` gilt 2020-12; ein unbekanntes ``$schema`` ist ein
 Fehler. ``$ref`` zählen nur an Stellen, die selbst Schema sind, nicht
 in Datenwerten wie ``const``, ``enum``, ``examples`` oder ``default``.
 
-``jsonschema`` und ``referencing`` werden erst geladen, wenn es ein
-Schema gibt: Ohne Schema laufen die Ablauffunktionen wie bisher.
+``jsonschema`` ist Pflicht: Das Einlesen der Eingabedateien
+(``inputs``) lädt es beim Import des Pakets, auch ohne Schema für den
+Lebenslauf. Nur ``referencing`` und die Bündelung hier folgen erst,
+wenn es ein Schema gibt.
 """
 
 import json

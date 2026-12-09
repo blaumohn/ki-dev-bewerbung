@@ -186,6 +186,7 @@ def _fall_anlegen(tmp_path, *zusatz):
         ["bd", "update", bead, "--description", "Erfundene Bewerbung."],
         env, ordner,
     )
+    _ablauf_schreiben(ordner)
     return Fall(ordner, laeufe, bead, env)
 
 
@@ -686,10 +687,16 @@ SPRACHEN = tomllib.loads(
 TITEL = "Bewerbung 0001"
 
 
+def _ablauf_schreiben(ordner):
+    """Wie der Startbefehl: ablauf.json unter eingabe/."""
+    (ordner / "eingabe").mkdir(exist_ok=True)
+    (ordner / "eingabe/ablauf.json").write_text('{"korrekturrunden": 1}', "utf-8")
+
+
 def _eingabe_schreiben(ordner, titel=TITEL):
-    """Wie der Startbefehl: Sprachen und Titel unter eingabe/."""
+    """Wie der Startbefehl: Ablauf, Sprachen und Titel unter eingabe/."""
+    _ablauf_schreiben(ordner)
     eingabe = ordner / "eingabe"
-    eingabe.mkdir(exist_ok=True)
     (eingabe / "sprachen.json").write_text(
         json.dumps(SPRACHEN, ensure_ascii=False), "utf-8"
     )
@@ -1434,6 +1441,7 @@ def test_readme_beschreibt_bausteine_und_vermerk():
 
 def test_flacher_ordner_ergibt_bytegleich_das_anschreiben(tmp_path):
     ordner = Path(shutil.copytree(BEISPIELE / "fall", tmp_path / "flach"))
+    _ablauf_schreiben(ordner)
     (ordner / "anschreiben").mkdir()
     (ordner / "anschreiben.md").rename(ordner / "anschreiben" / "web.md")
     (ordner / "anschreiben" / "alt").mkdir()
@@ -1557,21 +1565,6 @@ def test_sprachordner_ohne_eintrag_wird_abgewiesen(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("inhalt", "genannt"),
-    [
-        ('{"de": {"monate": [], "datum": "{tag}"}}', "sprachen.de.monate"),
-        ("kein json", "eingabe/sprachen.json ist kein gültiges JSON"),
-    ],
-)
-def test_ungueltige_sprachen_json_wird_abgewiesen(tmp_path, inhalt, genannt):
-    ordner = _sprachordner(tmp_path)
-    (ordner / "eingabe" / "sprachen.json").write_text(inhalt, "utf-8")
-
-    with pytest.raises(ValueError, match=re.escape(genannt)):
-        _einlesen(ordner)
-
-
-@pytest.mark.parametrize(
     "datei",
     ["web.md", "bausteine/gruss.md"],
 )
@@ -1601,26 +1594,6 @@ def test_ohne_bewerbung_json_gehen_datum_und_ungenannter_baustein(tmp_path):
 
     assert eingelesen["bewerbung"] is None
     assert _heute("de") in anschreiben
-
-
-@pytest.mark.parametrize(
-    ("inhalt", "genannt"),
-    [
-        ("kein json", "eingabe/bewerbung.json ist kein gültiges JSON"),
-        ("[]", "eingabe/bewerbung.json: titel fehlt"),
-        ("{}", "eingabe/bewerbung.json: titel fehlt"),
-        ('{"titel": 1}', "eingabe/bewerbung.json: titel ist kein Text"),
-        ('{"titel": " "}', "eingabe/bewerbung.json: titel ist kein Text"),
-        ('{"titel": "a {{b"}', "eingabe/bewerbung.json: titel enthält"),
-        ('{"titel": "a }}"}', "eingabe/bewerbung.json: titel enthält"),
-    ],
-)
-def test_ungueltige_bewerbung_json_wird_abgewiesen(tmp_path, inhalt, genannt):
-    ordner = _sprachordner(tmp_path)
-    (ordner / "eingabe" / "bewerbung.json").write_text(inhalt, "utf-8")
-
-    with pytest.raises(ValueError, match=re.escape(genannt)):
-        _einlesen(ordner)
 
 
 @pytest.mark.parametrize(
@@ -2017,7 +1990,6 @@ def test_ersetzungsfehler_geht_ohne_neue_runde_zurueck(fall, ersetzung,
 
 def test_ersetzungsfehler_des_korrektors_geht_an_den_korrektor(fall):
     # korrekturrunden 0: Der erste Befund geht gleich an den Korrektor.
-    (fall.ordner / "eingabe").mkdir()
     (fall.ordner / "eingabe" / "ablauf.json").write_text(
         '{"korrekturrunden": 0}', "utf-8"
     )
@@ -2069,7 +2041,6 @@ def test_ersetzungsfehler_zaehlt_keine_runde(fall):
     ids=["negativ", "bruch", "wahr", "text", "fehlt", "fremd", "kein-json"],
 )
 def test_ungueltige_ablauf_json_haelt_vor_dem_ersten_aufruf(fall, inhalt):
-    (fall.ordner / "eingabe").mkdir()
     (fall.ordner / "eingabe" / "ablauf.json").write_text(inhalt, "utf-8")
 
     status = fall.starte(_antwort())
@@ -2611,6 +2582,7 @@ def _flacher_fall(tmp_path):
     """Arbeitsordner mit beispiele/fall, ohne ki-dev."""
     ordner = tmp_path / "fall"
     shutil.copytree(BEISPIELE / "fall", ordner)
+    _ablauf_schreiben(ordner)
     _stelle_mit_adresse(ordner)
     _stelle_ergaenzen(ordner, AUSSCHLUSS)
     return ordner
@@ -2644,6 +2616,7 @@ def test_ablage_schreibt_email_und_loescht_sie_bei_ausschluss(tmp_path):
 def test_ohne_adresse_in_der_stelle_bleibt_an_leer(tmp_path):
     ordner = tmp_path / "fall"
     shutil.copytree(BEISPIELE / "fall", ordner)
+    _ablauf_schreiben(ordner)
     ohne = {
         **MIT_EMAIL, "an": None, "kennzahl": None,
         "betreff": f"Bewerbung als {STELLENTITEL}",

@@ -8,11 +8,38 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from bewerbung_ops.inputs import (
+    KORREKTURRUNDEN,
+    KORREKTURRUNDEN_REGEL,
+    SPRACHEN_SCHEMA,
+    pruefen,
+)
+
 WURZEL = Path(__file__).resolve().parent.parent
 BEISPIELORDNER = WURZEL / "beispiele" / "fall"
 BEISPIELSCHEMA = WURZEL / "beispiele" / "schemas" / "lebenslauf.schema.json"
 BEISPIELCONFIG = WURZEL / "beispiele" / "config.toml"
 NUMMER = re.compile(r"[0-9]{4}")
+
+_PFAD = {"type": "string", "minLength": 1,
+         "description": "nicht leerer Text erwartet"}
+
+# Vertrag der config.toml; ``daten`` ist Pflicht, sonst landeten Bewerbungen
+# still im Beispielordner. Sprachen und Korrekturrunden haben ihre Regel
+# in bewerbung_ops.inputs, dieselbe wie für die Dateien des Laufs.
+CONFIG_SCHEMA = {
+    "type": "object", "description": "Tabelle erwartet",
+    "required": ["daten"], "additionalProperties": False,
+    "properties": {
+        "daten": _PFAD, "schema": _PFAD,
+        "sprachen": SPRACHEN_SCHEMA,
+        "korrekturrunden": KORREKTURRUNDEN_REGEL,
+    },
+}
+
+# Die Beispielkonfiguration nennt keinen Datenordner: Ohne config.toml
+# gilt der Beispielordner.
+BEISPIEL_SCHEMA = {**CONFIG_SCHEMA, "required": []}
 
 
 class StartFehler(Exception):
@@ -112,68 +139,58 @@ def toml_lesen(pfad):
 
 
 def orte_lesen():
+    """Orte aus ``config.toml``; fehlt sie ganz, gilt das Beispiel."""
     config = config_ordner() / "config.toml"
     if not os.path.lexists(config):
         _, beispiel = toml_lesen(BEISPIELCONFIG)
+        _config_pruefen(BEISPIELCONFIG, beispiel, BEISPIEL_SCHEMA)
         return Orte(
             config, BEISPIELORDNER, config_fehlt=True, schema=BEISPIELSCHEMA,
-            sprachen=_sprachen(BEISPIELCONFIG, beispiel),
-            korrekturrunden=_korrekturrunden(BEISPIELCONFIG, beispiel),
+            sprachen=beispiel.get("sprachen", {}),
+            korrekturrunden=beispiel.get("korrekturrunden", KORREKTURRUNDEN),
         )
     if config.is_symlink():
         raise StartFehler(link_meldung(config))
     _, inhalt = toml_lesen(config)
+    _vermerk_pruefen(config, inhalt)
+    _config_pruefen(config, inhalt)
+    schema = None
+    if "schema" in inhalt:
+        schema = _absolut(config, inhalt, "schema")
+        if not schema.is_file():
+            raise StartFehler(f"{config}: schema: keine Datei: {schema}")
+    daten = _absolut(config, inhalt, "daten")
+    if not daten.is_dir():
+        raise StartFehler(f"{config}: daten: kein Ordner: {daten}")
+    return Orte(
+        config, daten, False, schema,
+        sprachen=inhalt.get("sprachen", {}),
+        korrekturrunden=inhalt.get("korrekturrunden", KORREKTURRUNDEN),
+    )
+
+
+def _vermerk_pruefen(config, inhalt):
+    """Das gestrichene Feld ``vermerk`` weist auf den Baustein hin."""
     if "vermerk" in inhalt:
         raise StartFehler(
             f"{config}: Feld vermerk gibt es nicht mehr; lege den Text als "
             "Baustein vermerk in anschreiben/<sprache>/bausteine/vermerk.md "
             "und nenne ihn im Bogen mit {{baustein.vermerk}}"
         )
-    fremd = sorted(
-        set(inhalt) - {"daten", "schema", "sprachen", "korrekturrunden"}
-    )
-    if fremd:
-        raise StartFehler(f"{config}: unbekanntes Feld {fremd[0]}")
-    sprachen = _sprachen(config, inhalt)
-    runden = _korrekturrunden(config, inhalt)
-    schema = None
-    if "schema" in inhalt:
-        schema = _absolut(config, inhalt, "schema")
-        if not schema.is_file():
-            raise StartFehler(f"{config}: schema: keine Datei: {schema}")
-    if "daten" not in inhalt:
-        return Orte(config, BEISPIELORDNER, False, schema, sprachen, runden)
-    daten = _absolut(config, inhalt, "daten")
-    if not daten.is_dir():
-        raise StartFehler(f"{config}: daten: kein Ordner: {daten}")
-    return Orte(config, daten, False, schema, sprachen, runden)
 
 
-def _sprachen(config, inhalt):
-    """Die Einträge ``[sprachen.XX]``, geprüft; ohne leer."""
-    from bewerbung_ops.inputs import sprachen_pruefen
-
-    sprachen = inhalt.get("sprachen", {})
+def _config_pruefen(config, inhalt, schema=CONFIG_SCHEMA):
+    """Typen, Grenzen und erlaubte Felder gegen ``schema``."""
     try:
-        sprachen_pruefen(sprachen)
-    except ValueError as fehler:
-        raise StartFehler(f"{config}: {fehler}") from fehler
-    return sprachen
-
-
-def _korrekturrunden(config, inhalt):
-    """``korrekturrunden``, geprüft; ohne Angabe 1."""
-    from bewerbung_ops.inputs import KORREKTURRUNDEN, runden_pruefen
-
-    try:
-        return runden_pruefen(inhalt.get("korrekturrunden", KORREKTURRUNDEN))
+        pruefen(schema, inhalt)
     except ValueError as fehler:
         raise StartFehler(f"{config}: {fehler}") from fehler
 
 
 def _absolut(config, inhalt, feld):
+    """Pfad des Feldes: absolut und kein symbolischer Link."""
     wert = inhalt[feld]
-    if not isinstance(wert, str) or not os.path.isabs(wert):
+    if not os.path.isabs(wert):
         raise StartFehler(f"{config}: {feld} braucht einen absoluten Pfad")
     pfad = Path(wert)
     if pfad.is_symlink():

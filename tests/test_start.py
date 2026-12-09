@@ -387,7 +387,7 @@ def _profil(text):
 
 
 def _config(text):
-    return lambda a: a.schreibe("config.toml", text)
+    return lambda a: a.schreibe("config.toml", text.replace("@D", str(a.daten)))
 
 
 def _vermerk(toml):
@@ -447,9 +447,9 @@ def _md_neben_sprachordnern(anwender):
         (_config("kein toml"), "config.toml"),
         (_config('daten = "relativ"\n'), "daten"),
         (_config('daten = "/fehlt/ganz"\n'), "/fehlt/ganz"),
-        (_config('dateien = "/x"\n'), "dateien"),
-        (_config('schema = "relativ.json"\n'), "schema"),
-        (_config('schema = "/fehlt/s.json"\n'), "/fehlt/s.json"),
+        (_config('daten = "@D"\ndateien = "/x"\n'), "dateien"),
+        (_config('daten = "@D"\nschema = "relativ.json"\n'), "schema"),
+        (_config('daten = "@D"\nschema = "/fehlt/s.json"\n'), "/fehlt/s.json"),
         (_vermerk('"Gebaut mit {{link.ablauf}}."'),
          "anschreiben/<sprache>/bausteine/vermerk.md"),
         (_vermerk('"x"'), "{{baustein.vermerk}}"),
@@ -473,7 +473,7 @@ def _md_neben_sprachordnern(anwender):
          "sprachen.de.monate"),
         (_sprachen(f'monate = {ZWOELF}\ndatum = ""'), "sprachen.de.datum"),
         (_sprachen(f'monate = {ZWOELF}\ndatum = "  "'), "sprachen.de.datum"),
-        (_config('sprachen = "de"\n'), "sprachen"),
+        (_config('daten = "@D"\nsprachen = "de"\n'), "sprachen"),
     ],
 )
 def test_fehler_vor_dem_anlegen(anwender, aendern, genannt):

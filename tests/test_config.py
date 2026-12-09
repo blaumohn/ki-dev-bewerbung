@@ -1,0 +1,127 @@
+"""``orte_lesen`` prüft ``config.toml`` mit einem JSON Schema."""
+
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from bewerbung.daten import Orte, StartFehler, orte_lesen
+
+WURZEL = Path(__file__).resolve().parent.parent
+FALL = WURZEL / "beispiele" / "fall"
+BEISPIELCONFIG = (WURZEL / "beispiele" / "config.toml").read_text("utf-8")
+SPRACHEN = tomllib.loads(BEISPIELCONFIG)["sprachen"]
+
+
+def _config_lesen(tmp_path, monkeypatch, text):
+    """``orte_lesen`` mit einer config.toml in einem temporären Ordner."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    config = tmp_path / "ki-dev-bewerbung" / "config.toml"
+    config.parent.mkdir()
+    config.write_text(text, "utf-8")
+    return config
+
+
+def test_gueltige_config_ergibt_ihre_orte(tmp_path, monkeypatch):
+    daten = tmp_path / "daten"
+    daten.mkdir()
+    schema = tmp_path / "lebenslauf.schema.json"
+    schema.write_text("{}", "utf-8")
+    config = _config_lesen(
+        tmp_path, monkeypatch,
+        f'daten = "{daten}"\nschema = "{schema}"\nkorrekturrunden = 2\n'
+        f"{BEISPIELCONFIG}".replace("\nkorrekturrunden = 1\n", "\n"),
+    )
+
+    orte = orte_lesen()
+
+    assert orte == Orte(
+        config, daten, False, schema, SPRACHEN, korrekturrunden=2
+    )
+
+
+def test_fehlt_config_ganz_gilt_die_beispielkonfiguration(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+
+    orte = orte_lesen()
+
+    assert orte.config_fehlt
+    assert orte.daten == FALL
+    assert orte.schema == WURZEL / "beispiele" / "schemas" / (
+        "lebenslauf.schema.json"
+    )
+    assert orte.sprachen == SPRACHEN
+    assert orte.korrekturrunden == 1
+
+
+def test_negative_korrekturrunden_nennen_feld_ohne_wert(
+    tmp_path, monkeypatch
+):
+    config = _config_lesen(
+        tmp_path, monkeypatch, f'daten = "{tmp_path}"\nkorrekturrunden = -1\n'
+    )
+
+    with pytest.raises(StartFehler) as fehler:
+        orte_lesen()
+
+    meldung = str(fehler.value)
+    assert meldung.startswith(f"{config}: ")
+    # Der Pfad des Testordners darf "-1" enthalten, der Rest nicht.
+    assert meldung.removeprefix(f"{config}: ") == (
+        "korrekturrunden: ganze Zahl ab 0 erwartet"
+    )
+
+
+def test_unbekanntes_feld_in_config_wird_genannt(tmp_path, monkeypatch):
+    _config_lesen(
+        tmp_path, monkeypatch, f'daten = "{tmp_path}"\ndateien = "/x"\n'
+    )
+
+    with pytest.raises(StartFehler, match="dateien: unbekanntes Feld"):
+        orte_lesen()
+
+
+def test_relativer_pfad_in_daten_wird_genannt(tmp_path, monkeypatch):
+    _config_lesen(tmp_path, monkeypatch, 'daten = "relativ/geheim"\n')
+
+    with pytest.raises(StartFehler, match="daten braucht") as fehler:
+        orte_lesen()
+
+    assert "geheim" not in str(fehler.value)
+
+
+@pytest.mark.parametrize("zeile", ["daten = 5", 'daten = ""', "schema = true"])
+def test_pfadfeld_ohne_nicht_leeren_text_ist_ein_fehler(
+    tmp_path, monkeypatch, zeile
+):
+    _config_lesen(tmp_path, monkeypatch, f"{zeile}\n")
+
+    with pytest.raises(StartFehler, match="nicht leerer Text erwartet"):
+        orte_lesen()
+
+
+def test_ungueltiger_inhalt_wird_nicht_durch_das_beispiel_ersetzt(
+    tmp_path, monkeypatch
+):
+    _config_lesen(
+        tmp_path, monkeypatch, f'daten = "{tmp_path}"\nsprachen = 3\n'
+    )
+
+    with pytest.raises(StartFehler, match="sprachen: Tabelle erwartet"):
+        orte_lesen()
+
+
+@pytest.mark.parametrize(
+    "text", ["", "korrekturrunden = 1\n"], ids=["leer", "ohne_daten"]
+)
+def test_config_ohne_daten_ist_ein_sichtbarer_fehler(
+    tmp_path, monkeypatch, text
+):
+    config = _config_lesen(tmp_path, monkeypatch, text)
+
+    with pytest.raises(StartFehler) as fehler:
+        orte_lesen()
+
+    assert str(fehler.value) == f"{config}: daten: fehlt"

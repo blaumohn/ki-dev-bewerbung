@@ -65,7 +65,9 @@ Deine Einstellungen liegen unter `$XDG_CONFIG_HOME/ki-dev-bewerbung/`,
 sonst unter `~/.config/ki-dev-bewerbung/`:
 
 - `config.toml`, freiwillig: `daten = "/absoluter/pfad"` nennt deinen
-  Datenordner. Ohne sie gilt `beispiele/fall` mit dem Schema
+  Datenordner und ist Pflicht, sobald es die Datei gibt; fehlt `daten`,
+  bricht der Befehl mit `daten: fehlt` ab. Ohne die ganze Datei gilt
+  `beispiele/fall` mit dem Schema
   `beispiele/schemas/lebenslauf.schema.json`, und der Befehl sagt es.
   Ebenso freiwillig nennt `schema = "/absoluter/pfad.json"` ein
   JSON-Schema für die Lebenslauf-Daten, siehe [Schema](#schema).
@@ -76,6 +78,14 @@ sonst unter `~/.config/ki-dev-bewerbung/`:
   Schreiber übernimmt, bevor der Korrektor folgt; eine ganze Zahl ab 0,
   ohne Angabe 1, siehe [Rollen und Kosten](#rollen-und-kosten). Ein
   anderer Wert bricht den Befehl ab, bevor er etwas anlegt.
+  Der Befehl prüft `config.toml` mit einem JSON Schema (jsonschema); die
+  Felder sind `daten`, `schema`, `sprachen` und `korrekturrunden`. Ein
+  unbekanntes Feld, ein falscher Typ, ein leerer Text oder ein relativer
+  Pfad bricht ihn ab, und die Meldung nennt `config.toml` und den
+  Feldpfad, etwa `config.toml: korrekturrunden: ganze Zahl ab 0
+  erwartet`, nie den Wert. Fehlt `config.toml` ganz, gilt die
+  Beispielkonfiguration `beispiele/config.toml`; das ist der einzige
+  Ersatz, ein ungültiger Inhalt wird nie durch sie ersetzt.
   Inhalt wie Kopf, Gruß oder Vermerk des Anschreibens steht nicht hier,
   sondern in Bausteinen, siehe [Bausteine](#bausteine).
 - `profil.toml`, Pflicht: ein ki-dev-Profil nur mit Rollen,

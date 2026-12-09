@@ -15,6 +15,8 @@ Form:
 - Stehen unten Befunde zu deinen letzten Ersetzungen, ist keine davon
   angewandt und auch email_neu nicht; gib alle Ersetzungen und
   email_neu neu an.
+- Unter "Vom Menschen bestätigte Angaben" stehende Angaben darfst du wie
+  Belege nutzen; sie gelten als belegt.
 - Lege keine Dateien an; das macht der Ablauf.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:

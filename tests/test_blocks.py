@@ -61,7 +61,8 @@ import bewerbung_ops.blocks as blocks
 from types import SimpleNamespace
 
 ergebnis = bewerbung_ops.auswerten(SimpleNamespace(inputs={{
-    "befunde": [], "bogen": "anschreiben", "runde": 0, "korrekturrunden": 1,
+    "befunde": [], "unsupported": [], "bogen": "anschreiben", "runde": 0,
+    "korrekturrunden": 1,
 }}))
 assert ergebnis["event"] == "ok", ergebnis
 turn = SimpleNamespace(data={{"stelle": "Text"}}, state="x")
@@ -107,6 +108,38 @@ def test_blocks_importiert_das_paket_nicht_zurueck():
 
 def _turn(**data):
     return SimpleNamespace(data=data, state="pruefung")
+
+
+def test_unsupported_claims_nummeriert_mit_ort_und_eingerueckt():
+    zeilen = blocks.BLOCKS["unsupported_claims"](_turn(unsupported=[
+        {"target": "brief", "quote": "Erste\n## Zeile"},
+        {"target": "auswahl", "quote": "Zweite."},
+    ]))
+
+    assert "\n".join(zeilen) == (
+        "\n## Unbelegte Aussagen\n\n1. Anschreiben oder E-Mail:\n\n"
+        "    Erste\n    ## Zeile\n\n2. Belege oder freie Texte:\n\n"
+        "    Zweite."
+    )
+
+
+def test_confirmed_claims_nur_mit_bestaetigten_angaben():
+    block = blocks.BLOCKS["confirmed_claims"]
+
+    assert block(_turn(confirmed_claims=[])) == []
+    assert "\n".join(block(_turn(confirmed_claims=["A.", "B."]))) == (
+        "\n## Vom Menschen bestätigte Angaben; sie gelten als belegt\n\n"
+        "    A.\n\n    B."
+    )
+
+
+def test_confirmation_findings_zeigen_die_meldung():
+    block = blocks.BLOCKS["confirmation_findings"]
+
+    assert block(_turn()) == []
+    assert block(_turn(confirmation_findings=["Nummer 3."]))[-1] == (
+        "- Nummer 3."
+    )
 
 
 def _ergebnis_daten(**mehr):

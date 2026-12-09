@@ -58,8 +58,15 @@ PRUEFER_TEXT = (VORLAGEN / "pruefer.txt").read_text("utf-8")
 KORREKTUR_TEXT = (VORLAGEN / "korrektur.txt").read_text("utf-8")
 
 
-def _pruefung(*befunde):
-    return {"event": "done", "befunde": list(befunde)}
+def _pruefung(*befunde, unsupported=()):
+    return {
+        "event": "done", "befunde": list(befunde),
+        "unsupported": list(unsupported),
+    }
+
+
+def _unsupported(target, quote):
+    return {"target": target, "quote": quote}
 
 
 OHNE_BEFUND = _pruefung()
@@ -91,6 +98,11 @@ class Fall:
     @property
     def ausgabe(self):
         return self.ordner / "ausgabe"
+
+    @property
+    def confirmed_file(self):
+        """Wie der Startbefehl: die Datei dieser Bewerbung im Datenordner."""
+        return self.ordner.parent / "confirmed" / "0001.yaml"
 
     @property
     def laufordner(self):
@@ -344,7 +356,11 @@ def _gefundene_kontaktwerte(*ordner):
     ]
 
 
-def _ablauf_schreiben(ordner):
+def _ablauf_schreiben(ordner, korrekturrunden=1):
     """Wie der Startbefehl: ablauf.json unter eingabe/."""
     (ordner / "eingabe").mkdir(exist_ok=True)
-    (ordner / "eingabe/ablauf.json").write_text('{"korrekturrunden": 1}', "utf-8")
+    ablauf = {
+        "korrekturrunden": korrekturrunden,
+        "confirmed_file": str(ordner.parent / "confirmed" / "0001.yaml"),
+    }
+    (ordner / "eingabe/ablauf.json").write_text(json.dumps(ablauf), "utf-8")

@@ -5,7 +5,9 @@
 # Plätze. Ein Prüfer liest das Ergebnis gegen Fassung und Belege. Seine
 # Befunde zum Brief behebt eine Korrekturrunde mit gezielten Ersetzungen:
 # erst der Schreiber, nach korrekturrunden Runden der günstigere
-# Korrektor. Danach hält der Lauf, bis der Mensch freigibt, ablehnt oder
+# Korrektor. Meldet der Prüfer eine unbelegte Aussage, ersetzt niemand sie
+# still: Der Lauf fragt den Menschen, was er bestätigt; der Rest wird
+# gestrichen. Danach hält der Lauf, bis der Mensch freigibt, ablehnt oder
 # mit einem Hinweis eine Änderung verlangt.
 name = "bewerbung"
 ops = "./bewerbung_ops"
@@ -17,17 +19,18 @@ kinds = ["work", "wait", "final"]
 events = [
   "eingelesen", "done", "ok", "korrektur", "ohne_brief", "zur_auswahl",
   "ueberarbeiten", "nachbessern", "freigeben", "ablehnen", "aendern",
-  "gemerkt",
+  "gemerkt", "unsupported", "decided", "unclear",
 ]
 operations = [
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
-  "merken", "turn", "ask",
+  "merken", "decide", "turn", "ask",
 ]
 context = [
   "stelle", "lebenslauf", "vorlage", "auswahl_befunde", "letzte_auswahl",
   "bogen", "belege", "fassung", "brief_befunde", "letzter_brief",
   "plaetze", "email", "ersetzung_befunde", "ergebnis", "hinweis",
-  "freigabe_anschreiben", "freigabe_markdown",
+  "freigabe_anschreiben", "freigabe_markdown", "unsupported_claims",
+  "confirmation_findings", "confirmed_claims",
 ]
 
 [roles.auswaehler]
@@ -69,6 +72,10 @@ output.bewerbung = ["bewerbung"]
 # Aus eingabe/ablauf.json vom Startbefehl, fehlt sie: 1. Nach so vielen
 # Korrekturrunden des Schreibers übernimmt der Korrektor.
 output.korrekturrunden = ["korrekturrunden"]
+# Aus eingabe/ablauf.json: die Datei, in die bestätigte Angaben dieser
+# Bewerbung kommen. confirmed_claims beginnt leer; decide schreibt es fort.
+output.confirmed_file = ["confirmed_file"]
+output.confirmed_claims = ["confirmed_claims"]
 success = "eingelesen"
 
 # Prüft Belege, Auswahl, Schema und Bogen, baut die Fassung und legt
@@ -113,14 +120,35 @@ success = "gemerkt"
 # Wohin es nach der Prüfung geht, folgt aus den Befunden, ihrem Ziel und
 # dem Zähler; ohne Bogen gilt jeder Befund als zur Auswahl. Ein Befund
 # zum Brief zählt eine Runde: bis korrekturrunden an den Schreiber
-# (ueberarbeiten), danach an den Korrektor (nachbessern).
+# (ueberarbeiten), danach an den Korrektor (nachbessern). Meldet der
+# Prüfer unbelegte Aussagen, hält der Lauf zur Rückfrage (unsupported),
+# ohne eine Runde zu zählen; die übrigen Befunde leitet erst decide.
 [op.auswerten]
 do = "auswerten"
-input = ["befunde", "bogen", "runde", "korrekturrunden"]
+input = ["befunde", "bogen", "runde", "korrekturrunden", "unsupported"]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.brief_befunde = ["brief_befunde"]
 output.runde = ["runde"]
-events = ["ok", "zur_auswahl", "ueberarbeiten", "nachbessern"]
+output.unsupported = ["unsupported"]
+events = ["ok", "zur_auswahl", "ueberarbeiten", "nachbessern", "unsupported"]
+
+# Wertet die Antwort der Rückfrage aus: Bestätigte Aussagen kommen in
+# confirmed_file und confirmed_claims und gelten als belegt; jede nicht
+# genannte wird ein Befund zum Streichen an die Rolle ihres target. Mit
+# den Befunden des Prüfers leitet es wie auswerten. Eine Nummer über der
+# Zahl der Aussagen ist unclear: Der Lauf fragt erneut und schreibt nichts.
+[op.decide]
+do = "decide"
+input = [
+  "befunde", "bogen", "runde", "korrekturrunden", "unsupported",
+  "confirmed", "confirmed_file", "confirmed_claims",
+]
+output.auswahl_befunde = ["auswahl_befunde"]
+output.brief_befunde = ["brief_befunde"]
+output.runde = ["runde"]
+output.confirmed_claims = ["confirmed_claims"]
+output.confirmation_findings = ["confirmation_findings"]
+events = ["ok", "zur_auswahl", "ueberarbeiten", "nachbessern", "unclear"]
 
 # Wendet die Ersetzungen der Korrekturrunde auf die Plätze an und gibt
 # die geltende E-Mail weiter: email_neu, wenn die Runde eine liefert,
@@ -158,11 +186,13 @@ context = [
   { use = "stelle" }, { use = "lebenslauf" },
   { use = "vorlage" }, { use = "auswahl_befunde" },
   { use = "letzte_auswahl" }, { use = "hinweis" },
+  { use = "confirmed_claims" },
 ]
 [state.operation.input]
 stelle = "einlesen"
 lebenslauf_daten = "einlesen"
 vorlage = "einlesen"
+confirmed_claims = "einlesen"
 auswahl_befunde = { from = "auswahl_ablage", optional = true }
 hinweise = { from = "hinweise", optional = true }
 # Die letzte Auswahl, sichtbar nach einem Hinweis des Menschen.
@@ -241,10 +271,12 @@ context = [
   { use = "stelle" }, { use = "bogen" }, { use = "belege" },
   { use = "fassung" }, { use = "brief_befunde" },
   { use = "letzter_brief" }, { use = "email" }, { use = "hinweis" },
+  { use = "confirmed_claims" },
 ]
 [state.operation.input]
 stelle = "einlesen"
 vorlage = "einlesen"
+confirmed_claims = "einlesen"
 bogen = "auswahl"
 vorschlag = "auswahl"
 fassung = "auswahl_ablage"
@@ -304,11 +336,13 @@ role = "pruefer"
 session = "fresh"
 template = "pruefer"
 context = [
-  { use = "stelle" }, { use = "fassung" }, { use = "ergebnis" },
+  { use = "stelle" }, { use = "fassung" }, { use = "confirmed_claims" },
+  { use = "ergebnis" },
 ]
 [state.operation.input]
 stelle = "einlesen"
 vorlage = "einlesen"
+confirmed_claims = "einlesen"
 fassung = "auswahl_ablage"
 vorschlag = "auswahl"
 bogen = "auswahl"
@@ -317,7 +351,7 @@ plaetze = { from = "brief", optional = true }
 email = { from = "brief", optional = true }
 
 [state.answer_schema]
-required = ["befunde"]
+required = ["befunde", "unsupported"]
 
 [state.answer_schema.properties.befunde]
 type = "array"
@@ -330,6 +364,20 @@ additionalProperties = false
 [state.answer_schema.properties.befunde.items.properties]
 ziel = { enum = ["auswahl", "brief"] }
 befund = { type = "string", minLength = 1 }
+
+# Jede unbelegte Tatsache über die Person, wörtlich aus dem Ergebnis; sie
+# geht nicht als Befund an die Rolle, sondern als Rückfrage an den Menschen.
+[state.answer_schema.properties.unsupported]
+type = "array"
+
+[state.answer_schema.properties.unsupported.items]
+type = "object"
+required = ["target", "quote"]
+additionalProperties = false
+
+[state.answer_schema.properties.unsupported.items.properties]
+target = { enum = ["auswahl", "brief"] }
+quote = { type = "string", minLength = 1 }
 
 [[state]]
 id = "auswertung"
@@ -349,10 +397,11 @@ template = "korrektur"
 context = [
   { use = "stelle" }, { use = "belege" }, { use = "fassung" },
   { use = "plaetze" }, { use = "email" }, { use = "brief_befunde" },
-  { use = "ersetzung_befunde" },
+  { use = "ersetzung_befunde" }, { use = "confirmed_claims" },
 ]
 [state.operation.input]
 stelle = "einlesen"
+confirmed_claims = "einlesen"
 vorschlag = "auswahl"
 bogen = "auswahl"
 fassung = "auswahl_ablage"
@@ -415,10 +464,11 @@ template = "korrektur"
 context = [
   { use = "stelle" }, { use = "belege" }, { use = "fassung" },
   { use = "plaetze" }, { use = "email" }, { use = "brief_befunde" },
-  { use = "ersetzung_befunde" },
+  { use = "ersetzung_befunde" }, { use = "confirmed_claims" },
 ]
 [state.operation.input]
 stelle = "einlesen"
+confirmed_claims = "einlesen"
 vorschlag = "auswahl"
 bogen = "auswahl"
 fassung = "auswahl_ablage"
@@ -477,6 +527,39 @@ operation = [{ do = "anwenden", repeatable = true }]
 id = "hinweise"
 kind = "work"
 operation = [{ do = "merken", repeatable = true }]
+
+[[state]]
+id = "confirmation"
+kind = "wait"
+actor = "Mensch"
+
+# Rückfrage zu den unbelegten Aussagen der Prüfung. Die Antwort nennt die
+# Nummern der Aussagen, die der Mensch bestätigt; jede nicht genannte gilt
+# als gestrichen. Ohne confirmed, mit einer Nummer unter 1, einer
+# Nicht-Ganzzahl oder einer doppelten Nummer weist ki-dev die Antwort ab.
+[[state.operation]]
+do = "ask"
+template = "confirmation"
+context = [{ use = "unsupported_claims" }, { use = "confirmation_findings" }]
+[state.operation.input]
+unsupported = "auswertung"
+confirmation_findings = { from = "decision", optional = true }
+
+[state.answer_schema]
+required = ["confirmed"]
+
+[state.answer_schema.properties.confirmed]
+type = "array"
+uniqueItems = true
+
+[state.answer_schema.properties.confirmed.items]
+type = "integer"
+minimum = 1
+
+[[state]]
+id = "decision"
+kind = "work"
+operation = [{ do = "decide", repeatable = true }]
 
 [[state]]
 id = "freigabe"
@@ -583,6 +666,49 @@ source = "auswertung"
 event = "nachbessern"
 target = "nachbesserung"
 hint = "Befunde an den Korrektor, nur Ersetzungen"
+
+# Unbelegte Aussagen gehen nicht an eine Rolle, sondern an den Menschen.
+[[transition]]
+source = "auswertung"
+event = "unsupported"
+target = "confirmation"
+hint = "Rückfrage zu unbelegten Aussagen an den Menschen"
+
+[[transition]]
+source = "confirmation"
+event = "decided"
+target = "decision"
+hint = "Antwort des Menschen auswerten"
+
+[[transition]]
+source = "decision"
+event = "ok"
+target = "freigabe"
+
+[[transition]]
+source = "decision"
+event = "zur_auswahl"
+target = "auswahl"
+hint = "Befunde und Streichungen an die Auswahl"
+
+[[transition]]
+source = "decision"
+event = "ueberarbeiten"
+target = "ueberarbeitung"
+hint = "Befunde und Streichungen an den Schreiber, nur Ersetzungen"
+
+[[transition]]
+source = "decision"
+event = "nachbessern"
+target = "nachbesserung"
+hint = "Befunde und Streichungen an den Korrektor, nur Ersetzungen"
+
+# Eine unbekannte Nummer schreibt nichts und zählt keine Runde.
+[[transition]]
+source = "decision"
+event = "unclear"
+target = "confirmation"
+hint = "Nummer unbekannt, erneut fragen"
 
 [[transition]]
 source = "ueberarbeitung"

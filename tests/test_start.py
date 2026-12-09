@@ -51,7 +51,7 @@ BRIEF = {
         "text": None,
     },
 }
-OHNE_BEFUND = {"event": "done", "befunde": []}
+OHNE_BEFUND = {"event": "done", "befunde": [], "unsupported": []}
 BEISPIELCONFIG = (WURZEL / "beispiele" / "config.toml").read_text("utf-8")
 SPRACHEN = tomllib.loads(BEISPIELCONFIG)["sprachen"]
 
@@ -787,20 +787,19 @@ def test_ungueltige_korrekturrunden_brechen_vor_dem_anlegen_ab(
     [("korrekturrunden = 3\n", 3), ("korrekturrunden = 0\n", 0), ("", 1)],
     ids=["drei", "null", "vorgabe"],
 )
-def test_korrekturrunden_aus_der_config(tmp_path, monkeypatch, zeile,
-                                        erwartet):
+def test_korrekturrunden_aus_der_config(tmp_path, monkeypatch, zeile, erwartet):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     config = tmp_path / "ki-dev-bewerbung" / "config.toml"
     config.parent.mkdir()
     config.write_text(f'daten = "{tmp_path}"\n{zeile}', "utf-8")
 
     orte = orte_lesen()
-    bewerbung_schreiben({}, "T", tmp_path, orte.korrekturrunden)
+    bewerbung_schreiben({}, "T", tmp_path, orte.korrekturrunden, "/c/T.yaml")
 
     assert orte.korrekturrunden == erwartet
     ablauf = tmp_path / "eingabe" / "ablauf.json"
     assert json.loads(ablauf.read_text("utf-8")) == {
-        "korrekturrunden": erwartet,
+        "korrekturrunden": erwartet, "confirmed_file": "/c/T.yaml",
     }
 
 
@@ -809,9 +808,8 @@ def test_ohne_config_gelten_die_korrekturrunden_der_beispiele(
 ):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
 
-    assert orte_lesen().korrekturrunden == tomllib.loads(BEISPIELCONFIG)[
-        "korrekturrunden"
-    ] == 1
+    beispiel = tomllib.loads(BEISPIELCONFIG)["korrekturrunden"]
+    assert orte_lesen().korrekturrunden == beispiel == 1
 
 
 def test_start_schreibt_korrekturrunden_nach_eingabe(anwender):
@@ -821,4 +819,6 @@ def test_start_schreibt_korrekturrunden_nach_eingabe(anwender):
 
     assert ergebnis.returncode == 0, ergebnis.stderr
     ablauf = anwender.daten / "bewerbungen" / "0001" / "eingabe" / "ablauf.json"
-    assert json.loads(ablauf.read_text("utf-8")) == {"korrekturrunden": 2}
+    erwartet = {"korrekturrunden": 2, "confirmed_file": str(
+        anwender.daten / "confirmed" / "0001.yaml")}
+    assert json.loads(ablauf.read_text("utf-8")) == erwartet

@@ -16,6 +16,8 @@ Form:
   Kontakt-Platzhalter wie {{kontakt.name}} lässt du im Bogen stehen;
   das Programm setzt sie ein.
 - Schreibe Daten als Monat und Jahr, etwa April 2021.
+- Unter "Vom Menschen bestätigte Angaben" stehende Angaben darfst du wie
+  Belege nutzen; sie gelten als belegt.
 - Stehen unten Befunde, schreibe deinen letzten Brief so neu, dass jeder
   davon behoben ist.
 - Den ganzen Brief schreibst du nur in der ersten Näherung und nach

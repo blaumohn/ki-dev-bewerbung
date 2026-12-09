@@ -15,6 +15,7 @@ from bewerbung_ops import inputs
 from bewerbung_ops.inputs import lesen, runden_pruefen, sprachen_pruefen
 
 BEISPIELE = Path(__file__).parent.parent / "beispiele"
+CONFIRMED = "/daten/confirmed/0001.yaml"
 SPRACHEN = tomllib.loads(
     (BEISPIELE / "config.toml").read_text("utf-8")
 )["sprachen"]
@@ -27,7 +28,9 @@ def ordner(tmp_path):
     shutil.copytree(BEISPIELE / "mehrere", ziel)
     eingabe = ziel / "eingabe"
     eingabe.mkdir(exist_ok=True)
-    _schreiben(ziel, "ablauf.json", {"korrekturrunden": 2})
+    _schreiben(ziel, "ablauf.json", {
+        "korrekturrunden": 2, "confirmed_file": CONFIRMED,
+    })
     _schreiben(ziel, "sprachen.json", SPRACHEN)
     _schreiben(ziel, "bewerbung.json", {"titel": "Stelle für Größe"})
     return ziel
@@ -40,6 +43,11 @@ def _schreiben(ordner, name, inhalt):
 
 def _lesen(ordner):
     return lesen(SimpleNamespace(workdir=ordner, inputs={}))
+
+
+def _ablauf(feld):
+    """ablauf.json mit gültigem ``confirmed_file`` und dem Feld ``feld``."""
+    return f'{{"confirmed_file": "{CONFIRMED}", {feld}}}'
 
 
 def _erwartete_laufdaten():
@@ -70,6 +78,8 @@ def _erwartete_laufdaten():
         "sprachen": SPRACHEN,
         "bewerbung": {"titel": "Stelle für Größe"},
         "korrekturrunden": 2,
+        "confirmed_file": CONFIRMED,
+        "confirmed_claims": [],
     }
 
 
@@ -78,7 +88,7 @@ def test_lesen_liefert_die_laufdaten_der_gueltigen_dateien(ordner):
 
 
 def test_negative_korrekturrunden_nennen_datei_und_feld_ohne_wert(ordner):
-    _schreiben(ordner, "ablauf.json", '{"korrekturrunden": -1}')
+    _schreiben(ordner, "ablauf.json", _ablauf('"korrekturrunden": -1'))
 
     with pytest.raises(ValueError, match="ablauf.json") as fehler:
         _lesen(ordner)
@@ -93,7 +103,7 @@ def test_negative_korrekturrunden_nennen_datei_und_feld_ohne_wert(ordner):
     ids=["ganzer-float", "exponent", "bruch", "wahr", "text", "null", "liste"],
 )
 def test_ungueltige_korrekturrunden_zeigen_den_wert_nicht(ordner, wert):
-    _schreiben(ordner, "ablauf.json", f'{{"korrekturrunden": {wert}}}')
+    _schreiben(ordner, "ablauf.json", _ablauf(f'"korrekturrunden": {wert}'))
 
     with pytest.raises(ValueError, match="ablauf.json: korrekturrunden:") \
             as fehler:
@@ -106,8 +116,13 @@ def test_ungueltige_korrekturrunden_zeigen_den_wert_nicht(ordner, wert):
 @pytest.mark.parametrize(
     ("inhalt", "genannt"),
     [
-        ("{}", "ablauf.json: korrekturrunden: fehlt"),
-        ('{"korrekturrunden": 1, "x": 2}', "ablauf.json: x: unbekanntes Feld"),
+        ("{}", "ablauf.json: korrekturrunden: fehlt; confirmed_file: fehlt"),
+        (_ablauf('"korrekturrunden": 1, "x": 2'),
+         "ablauf.json: x: unbekanntes Feld"),
+        ('{"korrekturrunden": 1, "confirmed_file": 5}',
+         "ablauf.json: confirmed_file: absoluter Pfad erwartet"),
+        ('{"korrekturrunden": 1, "confirmed_file": "rel/0001.yaml"}',
+         "ablauf.json: confirmed_file: absoluter Pfad erwartet"),
         ("[]", "ablauf.json: Objekt erwartet"),
         ("kein json", "ablauf.json ist kein gültiges JSON"),
     ],

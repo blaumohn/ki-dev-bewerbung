@@ -27,6 +27,7 @@ from ablauf_hilfen import (
     STATIONEN,
     VORLAGEN,
     _abgelegt,
+    _ablauf_schreiben,
     _antwort,
     _brief,
     _ereignisse,
@@ -317,9 +318,7 @@ def test_ersetzungsfehler_geht_ohne_neue_runde_zurueck(fall, ersetzung,
 
 def test_ersetzungsfehler_des_korrektors_geht_an_den_korrektor(fall):
     # korrekturrunden 0: Der erste Befund geht gleich an den Korrektor.
-    (fall.ordner / "eingabe" / "ablauf.json").write_text(
-        '{"korrekturrunden": 0}', "utf-8"
-    )
+    _ablauf_schreiben(fall.ordner, korrekturrunden=0)
 
     # Ohne zweite Antwort des Korrektors hält der mock-Executor.
     status = fall.starte(

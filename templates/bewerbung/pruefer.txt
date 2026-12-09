@@ -21,10 +21,17 @@ Regeln:
   E-Mail aus, und die E-Mail übergeht das, ist das ein Befund mit ziel
   brief.
 - Prüfe keinen Stil.
-- Jede unbelegte Tatsache ist ein eigener Befund. Zitiere sie darin
-  wörtlich. ziel ist brief für das Anschreiben, auswahl für Belege und
-  freie Texte.
+- Jede unbelegte Tatsache über die Person steht nicht in befunde,
+  sondern als eigener Eintrag in unsupported: target ist brief für das
+  Anschreiben und die E-Mail, auswahl für Belege und freie Texte; quote
+  zitiert die Aussage wörtlich aus dem Ergebnis. Der Lauf fragt dazu den
+  Menschen.
+- Unter "Vom Menschen bestätigte Angaben" stehende Angaben gelten als
+  belegt. Melde sie nicht in unsupported.
+- Alle anderen Fehler sind Befunde: ziel ist brief für das Anschreiben,
+  auswahl für Belege und freie Texte.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:
-- ohne Befund: {"event": "done", "befunde": []}
-- mit Befund: {"event": "done", "befunde": [{"ziel": "brief", "befund": "…"}]}
+- ohne Befund: {"event": "done", "befunde": [], "unsupported": []}
+- mit Befund: {"event": "done", "befunde": [{"ziel": "brief", "befund": "…"}], "unsupported": []}
+- mit unbelegter Aussage: {"event": "done", "befunde": [], "unsupported": [{"target": "brief", "quote": "…"}]}

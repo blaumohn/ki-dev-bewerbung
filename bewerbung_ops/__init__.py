@@ -13,11 +13,13 @@ from .auswahl import (
     auswahl_befunde,
     bauen_mit_werten,
 )
+from .confirmation import decide as decide
 from .email import email_befunde, email_text
 from .evidence import befunde
 
 # Op der Datei bewerbung.toml; liegt in inputs, die Anbindung sucht sie hier.
 from .inputs import lesen as lesen
+from .routing import korrekturrolle, route
 from .schema import (
     beschreiben,
     eingestellt,
@@ -159,37 +161,23 @@ def merken(context):
 def auswerten(context):
     """Nach den Befunden des Prüfers entscheiden: ohne Befund ``ok``.
 
-    Ein Befund zur Auswahl geht an die Auswahl, ohne Bogen jeder Befund.
-    Sonst zählen Befunde zum Brief eine Runde hoch: Solange ``runde``
-    höchstens ``korrekturrunden`` ist, ändert der Schreiber gezielt
-    (``ueberarbeiten``), danach der Korrektor (``nachbessern``).
+    Meldet der Prüfer unbelegte Aussagen (``unsupported``), ist das
+    Ereignis ``unsupported``: Der Lauf fragt den Menschen, ohne eine
+    Runde zu zählen; die übrigen Befunde leitet erst ``decide``. Sonst
+    leitet ``route`` die Befunde.
     """
-    runde = context.inputs["runde"]
-    gefunden = context.inputs["befunde"]
-    ohne_bogen = context.inputs["bogen"] is None
-    zur_auswahl = [
-        b["befund"] for b in gefunden if ohne_bogen or b["ziel"] == "auswahl"
-    ]
-    zum_brief = [
-        b["befund"] for b in gefunden
-        if not ohne_bogen and b["ziel"] == "brief"
-    ]
-    if zur_auswahl:
-        ereignis = "zur_auswahl"
-    elif zum_brief:
-        runde += 1
-        ereignis = _korrekturrolle(runde, context.inputs["korrekturrunden"])
-    else:
-        ereignis = "ok"
-    return {
-        "event": ereignis, "auswahl_befunde": zur_auswahl,
-        "brief_befunde": zum_brief, "runde": runde,
-    }
-
-
-def _korrekturrolle(runde, korrekturrunden):
-    """Ereignis zur Rolle der Runde: Schreiber oder Korrektor."""
-    return "ueberarbeiten" if runde <= korrekturrunden else "nachbessern"
+    daten = context.inputs
+    if daten["unsupported"]:
+        return {
+            "event": "unsupported", "auswahl_befunde": [],
+            "brief_befunde": [], "runde": daten["runde"],
+            "unsupported": daten["unsupported"],
+        }
+    leitung = route(
+        daten["befunde"], daten["bogen"], daten["runde"],
+        daten["korrekturrunden"],
+    )
+    return {**leitung, "unsupported": []}
 
 
 KEINE_AENDERUNG = (
@@ -220,7 +208,7 @@ def anwenden(context):
     else:
         gefunden, ersetzt = ersetzen(plaetze, daten["ersetzungen"])
     if gefunden:
-        ereignis = _korrekturrolle(daten["runde"], daten["korrekturrunden"])
+        ereignis = korrekturrolle(daten["runde"], daten["korrekturrunden"])
         return {
             "event": ereignis, "plaetze": plaetze, "email": email,
             "ersetzung_befunde": gefunden,

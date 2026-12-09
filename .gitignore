@@ -3,6 +3,7 @@ __pycache__/
 .ruff_cache/
 /beispiele/fall/basis/
 /beispiele/fall/bewerbungen/
+/beispiele/fall/confirmed/
 /beispiele/fall/laeufe/
 /beispiele/fall/profile/
 # Restdatei, wenn das Schreiben der Hinweise abbricht.

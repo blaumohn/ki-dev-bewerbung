@@ -16,7 +16,7 @@ def test_auswertung_zaehlt_runden_bis_zum_korrektor(
     from bewerbung_ops import auswerten
 
     ergebnis = auswerten(_Kontext({
-        "befunde": [{"ziel": "brief", "befund": "B."}],
+        "befunde": [{"ziel": "brief", "befund": "B."}], "unsupported": [],
         "bogen": "anschreiben", "runde": runde,
         "korrekturrunden": korrekturrunden,
     }))
@@ -32,8 +32,8 @@ def test_auswertung_ohne_befund_zum_brief_zaehlt_nicht(befunde, ereignis):
     from bewerbung_ops import auswerten
 
     ergebnis = auswerten(_Kontext({
-        "befunde": befunde, "bogen": "anschreiben", "runde": 1,
-        "korrekturrunden": 1,
+        "befunde": befunde, "unsupported": [], "bogen": "anschreiben",
+        "runde": 1, "korrekturrunden": 1,
     }))
 
     assert (ergebnis["event"], ergebnis["runde"]) == (ereignis, 1)

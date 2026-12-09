@@ -49,6 +49,8 @@ Regeln:
   in auswahl keinen Wortlaut; ihn kopiert der Ablauf.
 - Suche nicht nach Kontaktdaten.
 - Stehen unten Befunde, behebe jeden davon.
+- Unter "Vom Menschen bestätigte Angaben" stehende Angaben darfst du wie
+  Belege nutzen; sie gelten als belegt.
 - Lege keine Dateien an; das macht der Ablauf.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:

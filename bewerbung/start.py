@@ -38,6 +38,8 @@ AENDERN = json.dumps(
     {"event": "aendern", "hinweis": "Anschreiben kürzer, drei Absätze."},
     ensure_ascii=False,
 )
+# Bestätigt nichts: Die Nummern der Aussagen trägt der Mensch selbst ein.
+CONFIRMATION_ANSWER = json.dumps({"event": "decided", "confirmed": []})
 
 
 @dataclass(frozen=True)
@@ -183,7 +185,8 @@ def starten(orte, stelle, titel, max_zeichen):
                 schema_kopieren(orte.schema, schemadateien, arbeit)
         with _schritt("Sprachen, Titel und Korrekturrunden schreiben"):
             bewerbung_schreiben(
-                orte.sprachen, titel, arbeit, orte.korrekturrunden
+                orte.sprachen, titel, arbeit, orte.korrekturrunden,
+                orte.confirmed / f"{nummer}.yaml",
             )
         with _schritt("Profil schreiben"):
             _ordner_merken(profil.parent, angelegt)
@@ -201,6 +204,9 @@ def starten(orte, stelle, titel, max_zeichen):
     ]
     weiter = [*ablauf, "resume", nummer, "--answer", FREIGEBEN, *laeufe]
     aendern = [*ablauf, "resume", nummer, "--answer", AENDERN, *laeufe]
+    rueckfrage = [
+        *ablauf, "resume", nummer, "--answer", CONFIRMATION_ANSWER, *laeufe,
+    ]
     print(
         f"Bewerbung: {nummer} {titel}",
         f"Arbeitsordner: {arbeit}",
@@ -209,6 +215,7 @@ def starten(orte, stelle, titel, max_zeichen):
         f"Start: {shlex.join([programm, *start])}",
         f"Fortsetzen: {shlex.join([programm, *weiter])}",
         f"Ändern: {shlex.join([programm, *aendern])}",
+        f"Rückfrage: {shlex.join([programm, *rueckfrage])}",
         sep="\n", flush=True,
     )
     code = _ablauf_starten(programme, start)

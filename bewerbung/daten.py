@@ -76,6 +76,10 @@ class Orte:
         return self.daten / "profile"
 
     @property
+    def confirmed(self):
+        return self.daten / "confirmed"
+
+    @property
     def laeufe(self):
         return self.daten / "laeufe"
 
@@ -345,15 +349,20 @@ def schema_kopieren(schema, namen, ziel):
     (eingabe / "schema.txt").write_text(f"{schema.name}\n", "utf-8")
 
 
-def bewerbung_schreiben(sprachen, titel, ziel, korrekturrunden=1):
+def bewerbung_schreiben(sprachen, titel, ziel, korrekturrunden,
+                        confirmed_file):
     """``ziel/eingabe/sprachen.json``, ``ziel/eingabe/bewerbung.json``
     mit dem Titel und ``ziel/eingabe/ablauf.json`` mit den
-    Korrekturrunden."""
+    Korrekturrunden und der Datei der bestätigten Angaben."""
     eingabe = ziel / "eingabe"
     eingabe.mkdir(exist_ok=True)
+    ablauf = {
+        "korrekturrunden": korrekturrunden,
+        "confirmed_file": str(confirmed_file),
+    }
     for name, inhalt in (
         ("sprachen.json", sprachen), ("bewerbung.json", {"titel": titel}),
-        ("ablauf.json", {"korrekturrunden": korrekturrunden}),
+        ("ablauf.json", ablauf),
     ):
         text = json.dumps(inhalt, ensure_ascii=False, indent=2)
         (eingabe / name).write_text(f"{text}\n", "utf-8")

@@ -32,9 +32,10 @@ from bewerbung_ops.anschreiben import plaetze
 
 @pytest.mark.parametrize(
     "inhalt",
-    ['{"korrekturrunden": -1}', '{"korrekturrunden": 1.5}',
-     '{"korrekturrunden": true}', '{"korrekturrunden": "1"}', "{}",
-     '{"korrekturrunden": 1, "x": 2}', "kein json"],
+    [f'{{"korrekturrunden": {wert}, "confirmed_file": "/c/0001.yaml"}}'
+     for wert in ("-1", "1.5", "true", '"1"')]
+    + ["{}", '{"korrekturrunden": 1, "confirmed_file": "/c", "x": 2}',
+       "kein json"],
     ids=["negativ", "bruch", "wahr", "text", "fehlt", "fremd", "kein-json"],
 )
 def test_ungueltige_ablauf_json_haelt_vor_dem_ersten_aufruf(fall, inhalt):
@@ -159,7 +160,7 @@ def test_pruefer_erlaubt_passung_und_prueft_tatsachen():
          "freien Texten gegen die gebaute Fassung und die Belege."),
         "ein Befund mit ziel brief",
         "Prüfe keinen Stil.",
-        '{"event": "done", "befunde": []}',
+        '{"event": "done", "befunde": [], "unsupported": []}',
     ):
         assert teil in text, teil
     assert set(re.findall(r'"event": "(\w+)"', text)) == {"done"}

@@ -40,14 +40,17 @@ def lesen(context):
     seiner Bausteine ``{{bewerbung.titel}}`` ohne ``bewerbung.json``,
     hält der Lauf ebenso.
 
-    ``korrekturrunden`` kommt aus ``eingabe/ablauf.json``; die Datei
-    schreibt der Startbefehl immer, ihr Fehlen hält den Lauf. Ein Wert,
-    der keine ganze Zahl ab 0 ist, hält den Lauf ebenso.
+    ``korrekturrunden`` und ``confirmed_file`` kommen aus
+    ``eingabe/ablauf.json``; die Datei schreibt der Startbefehl immer,
+    ihr Fehlen hält den Lauf. Ein Wert, der keine ganze Zahl ab 0 ist,
+    oder ein ``confirmed_file`` ohne absoluten Pfad hält den Lauf ebenso.
+    ``confirmed_claims`` beginnt leer; die Antworten des Menschen im Lauf
+    füllen die Liste.
     """
     eingaben = eingaben_lesen(context.workdir)
     sprachen = _sprachen_lesen(context.workdir)
     bewerbung = _bewerbung_lesen(context.workdir)
-    korrekturrunden = _korrekturrunden_lesen(context.workdir)
+    ablauf = _ablauf_lesen(context.workdir)
     _felder_pruefen(eingaben, sprachen, bewerbung)
     schema = buendel_lesen(context.workdir)
     geprueft = None if schema is None else pruefer(schema)
@@ -64,18 +67,19 @@ def lesen(context):
     return {
         **eingaben, "lebenslauf_daten": daten, "lebenslauf_schema": schema,
         "sprachen": sprachen, "bewerbung": bewerbung,
-        "korrekturrunden": korrekturrunden,
+        "korrekturrunden": ablauf["korrekturrunden"],
+        "confirmed_file": ablauf["confirmed_file"], "confirmed_claims": [],
     }
 
 
-def _korrekturrunden_lesen(ordner):
+def _ablauf_lesen(ordner):
     ablauf = _json_lesen(ordner, ABLAUF_DATEI)
     if ablauf is None:
         raise ValueError(
             f"{ABLAUF_DATEI} fehlt; der Startbefehl schreibt sie immer."
         )
     _datei_pruefen(ABLAUF_DATEI, ABLAUF_SCHEMA, ablauf)
-    return ablauf["korrekturrunden"]
+    return ablauf
 
 
 def _sprachen_lesen(ordner):
@@ -194,7 +198,10 @@ def pruefen(schema, daten, wurzel=""):
         _VALIDATOR(schema).iter_errors(daten),
         key=lambda f: ([str(t) for t in f.absolute_path], f.validator),
     )
-    meldungen = [m for f in fehler for m in _meldungen(f, wurzel)]
+    # Fehlen mehrere Pflichtfelder, nennt jeder Fehler alle: einmal zeigen.
+    meldungen = list(dict.fromkeys(
+        m for f in fehler for m in _meldungen(f, wurzel)
+    ))
     if meldungen:
         raise ValueError("; ".join(meldungen))
 
@@ -247,8 +254,15 @@ KORREKTURRUNDEN_REGEL = {
 
 ABLAUF_SCHEMA = {
     "type": "object", "description": "Objekt erwartet",
-    "required": ["korrekturrunden"], "additionalProperties": False,
-    "properties": {"korrekturrunden": KORREKTURRUNDEN_REGEL},
+    "required": ["korrekturrunden", "confirmed_file"],
+    "additionalProperties": False,
+    "properties": {
+        "korrekturrunden": KORREKTURRUNDEN_REGEL,
+        "confirmed_file": {
+            "type": "string", "pattern": r"^/",
+            "description": "absoluter Pfad erwartet",
+        },
+    },
 }
 
 BEWERBUNG_SCHEMA = {

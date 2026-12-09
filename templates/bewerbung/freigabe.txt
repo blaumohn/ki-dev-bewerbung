@@ -23,4 +23,6 @@ etwa:
 Danach prüfen Programm und Prüfer neu, und der Lauf hält wieder hier.
 Der Hinweis darf nicht leer sein. Frühere Hinweise gelten weiter. Was
 du über dich schreibst, muss auch in den Lebenslauf-Daten stehen; sonst
-gilt es weiter als unbelegt.
+gilt es weiter als unbelegt. Eine unbelegte Angabe führt dann zur
+Rückfrage statt zu einem Befund an den Schreiber: Du bestätigst sie oder
+streichst sie.

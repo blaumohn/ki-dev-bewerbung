@@ -16,7 +16,8 @@ und Auswahl und baut die Fassung. Der Schreiber sieht nur Stelle,
 gebaute Fassung, Belege und gewählten Bogen und füllt die Plätze. Der
 Prüfer liest das Ergebnis gegen gebaute Fassung und Belege. Befunde zum
 Brief gehen in Korrekturrunden, die nur die beanstandeten Sätze
-ersetzen; ohne Befund hält der Lauf zur Freigabe. Die Arbeit steht in
+ersetzen. Eine unbelegte Aussage ersetzt niemand still: Der Lauf fragt
+dich, was stimmt. Ohne Befund hält der Lauf zur Freigabe. Die Arbeit steht in
 den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
 
 ## Gedanke
@@ -52,7 +53,7 @@ python -m bewerbung start STELLE --titel "Titel der Bewerbung"
 
 `STELLE` ist die Datei mit der Ausschreibung. Der Befehl legt die
 Bewerbung an, startet den Ablauf und zeigt alle Pfade und die Befehle
-zum Fortsetzen und zum Ändern. `--max-zeichen` setzt, wie lang Stelle,
+zum Fortsetzen, zum Ändern und zur Rückfrage. `--max-zeichen` setzt, wie lang Stelle,
 Lebenslauf-Daten und alle Anschreiben-Bögen zusammen sein dürfen; ohne
 Angabe gelten 60000 Zeichen. Ohne `--titel` heißt die Bewerbung
 `Bewerbung NNNN` mit ihrer Nummer. Ein `--titel` mit `{{` oder `}}`
@@ -104,6 +105,8 @@ Arbeitsordner und legt an:
 - `basis/0001/`: das Git-Repo dazu
 - `profile/0001.toml`: Profil dieser Bewerbung
 - `laeufe/`: Daten der Läufe
+- `confirmed/0001.yaml`: erst, wenn du in einer Rückfrage etwas bestätigst,
+  siehe **Rückfrage** unten
 
 Ist eine Eingabe, `config.toml`, `profil.toml` oder der Datenordner ein
 symbolischer Link, bricht der Befehl ab; trage dann den echten Pfad ein.
@@ -142,10 +145,41 @@ einmal. Ein neuer Lauf löscht die Hinweise des früheren Laufs. Ohne
 Hinweis, mit leerem Hinweis oder mit mehr als 2000 Zeichen weist ki-dev
 die Antwort ab, und der Lauf bleibt am Halt.
 Ein Hinweis ersetzt keinen Beleg: Was du darin über dich schreibst, muss
-in den Lebenslauf-Daten stehen, sonst bleibt es ein Befund. Der Prüfer
-sieht den Hinweis nicht. Schreib keine Kontaktdaten hinein; sie setzt
+in den Lebenslauf-Daten stehen, sonst gilt es als unbelegt, und der Lauf
+fragt dich zurück statt einen Befund an den Schreiber zu geben, siehe
+**Rückfrage**. Der Prüfer sieht den Hinweis nicht. Schreib keine Kontaktdaten hinein; sie setzt
 nur das Skript ein. Nach einem Hinweis sieht jede Rolle auch ihre letzte
 Antwort; `--max-zeichen` muss dafür Platz lassen.
+
+**Rückfrage.** Meldet der Prüfer eine Aussage über dich, die weder die
+Lebenslauf-Daten noch die Belege tragen, ersetzt der Schreiber sie nicht
+still. Der Lauf hält im Zustand `confirmation` und zeigt jede unbelegte
+Aussage mit Nummer, Ort (Anschreiben oder E-Mail, Belege oder freie
+Texte) und wörtlichem Zitat. Du nennst die Nummern der Aussagen, die
+stimmen; jede nicht genannte gilt als gestrichen, und Auswahl oder
+Schreiber entfernen sie. Den Befehl zeigt `start` hinter `Rückfrage:`; das
+Beispiel bestätigt nichts, die Nummern trägst du selbst ein:
+
+```sh
+ki-dev -f bewerbung.toml resume 0001 \
+  --answer '{"event": "decided", "confirmed": []}' \
+  --runs-dir DATENORDNER/laeufe
+```
+
+Mit `"confirmed": [1, 3]` stimmen die Aussagen 1 und 3, alle übrigen
+werden gestrichen. Eine Antwort ohne `confirmed`, mit einer Nummer unter
+1, einer Nicht-Ganzzahl oder einer doppelten Nummer weist ki-dev ab, und
+der Lauf bleibt in `confirmation`. Nennst du eine Nummer über der Zahl
+der Aussagen, fragt der Lauf mit einer Meldung erneut und schreibt
+nichts. Bestätigst du alles und gibt es keinen anderen Befund, geht der
+Lauf ohne weiteren Aufruf der KI zur Freigabe.
+
+Bestätigte Angaben gelten im Rest des Laufs als belegt: Prüfer, Auswahl,
+Schreiber und Korrektor sehen sie in einem eigenen Abschnitt. Das Paket
+legt sie je Bewerbung in `DATENORDNER/confirmed/NNNN.yaml` ab, einer Liste
+von Einträgen mit `text`. Den Pfad nennt `eingabe/ablauf.json` als
+`confirmed_file`. Ist eine vorhandene Datei dort ungültig, bricht der Lauf
+mit Datei und Feldpfad ab und lässt die Datei unverändert.
 
 **Runden.** Jede Runde kostet Aufrufe der KI. Ihre Zahl im ganzen Lauf
 begrenzt `max_agent_calls` unter `[limits]` im Profil, damit auch die
@@ -178,7 +212,9 @@ Das Profil nennt vier Rollen. Jede sieht nur, was sie braucht:
   Ohne Anschreiben sieht er keine E-Mail. Tatsachen über die Person im
   Begleittext prüft er wie im Anschreiben; übergeht die E-Mail eine
   Kennzahl, eine Adresse oder einen Ausschluss der Stelle, ist das ein
-  Befund zum Brief.
+  Befund zum Brief. Eine unbelegte Tatsache meldet er nicht als Befund,
+  sondern in `unsupported` mit wörtlichem Zitat; sie führt zur
+  Rückfrage. Bestätigte Angaben gelten ihm als belegt.
 - `korrektor`: dasselbe wie der Schreiber in einer Korrekturrunde. Er
   übernimmt nach `korrekturrunden` Runden des Schreibers und darf ein
   günstiges Modell sein.
@@ -217,6 +253,8 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
 - jede Korrekturrunde: 2 (Schreiber oder Korrektor, Prüfer);
 - jeder Befund zur Auswahl: 3 (Auswahl, Schreiber, Prüfer);
 - jeder Hinweis mit `aendern`: wieder 3, dazu seine Korrekturrunden;
+- jede Rückfrage: 0, erst die Streichungen danach kosten die Aufrufe der
+  Rolle, an die sie gehen;
 - jeder Befund der Ablage und jeder Ersetzungsfehler: 1 für die Rolle,
   die nachbessert.
 

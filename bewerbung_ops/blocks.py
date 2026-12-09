@@ -187,6 +187,43 @@ def _ergebnis(turn):
     return zeilen
 
 
+CLAIM_PLACES = {
+    "brief": "Anschreiben oder E-Mail", "auswahl": "Belege oder freie Texte",
+}
+
+
+def _unsupported_claims(turn):
+    """Jede unbelegte Aussage nummeriert, ihr Zitat eingerückt.
+
+    Eingerückt wird jede Zeile des Zitats: Keine wird Überschrift.
+    """
+    zeilen = ["", "## Unbelegte Aussagen"]
+    for nummer, aussage in enumerate(turn.data["unsupported"], 1):
+        zeilen += ["", f"{nummer}. {CLAIM_PLACES[aussage['target']]}:", ""]
+        zeilen += [f"    {zeile}" for zeile in aussage["quote"].splitlines()]
+    return zeilen
+
+
+def _confirmation_findings(turn):
+    return _befundliste(
+        "## Meldung zur letzten Antwort", turn.data.get("confirmation_findings")
+    )
+
+
+def _confirmed_claims(turn):
+    """Angaben, die der Mensch bestätigt hat, jede eingerückt."""
+    gefunden = turn.data["confirmed_claims"]
+    if not gefunden:
+        return []
+    zeilen = [
+        "", "## Vom Menschen bestätigte Angaben; sie gelten als belegt", "",
+    ]
+    for text in gefunden:
+        eingerueckt = [f"    {zeile}" for zeile in text.splitlines()]
+        zeilen += [*eingerueckt, ""]
+    return zeilen[:-1]
+
+
 HINWEISREGELN = """\
 Überarbeite deine letzte Antwort nach den Hinweisen unten. Alle
 gelten weiter; widersprechen sie sich, gilt der neueste, er steht
@@ -276,6 +313,9 @@ BLOCKS = {
     "ersetzung_befunde": _ersetzung_befunde,
     "ergebnis": _ergebnis,
     "hinweis": _hinweis,
+    "unsupported_claims": _unsupported_claims,
+    "confirmation_findings": _confirmation_findings,
+    "confirmed_claims": _confirmed_claims,
     "freigabe_anschreiben": _freigabe_anschreiben,
     "freigabe_markdown": _freigabe_markdown,
 }

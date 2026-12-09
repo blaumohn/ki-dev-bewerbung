@@ -121,7 +121,7 @@ def test_texte_nennen_die_dritte_datei():
 @pytest.mark.parametrize(
     "antwort",
     [
-        {"event": ereignis, "befunde": befunde}
+        {"event": ereignis, "befunde": befunde, "unsupported": []}
         for ereignis in ("ok", "korrektur")
         for befunde in ([], [{"ziel": "brief", "befund": "Unbelegt."}])
     ],

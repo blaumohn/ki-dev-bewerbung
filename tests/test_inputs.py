@@ -80,6 +80,8 @@ def _erwartete_laufdaten():
         "korrekturrunden": 2,
         "confirmed_file": CONFIRMED,
         "confirmed_claims": [],
+        "questions_asked": 0,
+        "answered_questions": [],
     }
 
 

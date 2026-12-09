@@ -19,6 +19,8 @@ from .evidence import befunde
 
 # Op der Datei bewerbung.toml; liegt in inputs, die Anbindung sucht sie hier.
 from .inputs import lesen as lesen
+from .questions import answer_questions as answer_questions
+from .questions import check_questions as check_questions
 from .routing import korrekturrolle, route
 from .schema import (
     beschreiben,
@@ -99,6 +101,9 @@ def brief_ablegen(context):
     Plätzen und aus der Sprache des Bogens; danach die Felder der
     Bewerbung: den Titel aus ``bewerbung``, das Datum von heute nach dem
     Eintrag der Sprache in ``sprachen``.
+
+    Jeder Brief, auch einer mit Befund, erledigt den Befund zur Höchstzahl
+    der Fragen: ``question_findings`` wird danach leer.
     """
     daten = context.inputs
     boegen, name = daten["vorlage"], daten["bogen"]
@@ -110,7 +115,7 @@ def brief_ablegen(context):
     if gefunden:
         return {
             "event": "korrektur", "brief_befunde": gefunden,
-            "brief_bogen": name,
+            "brief_bogen": name, "question_findings": [],
         }
     anschreiben = zusammensetzen(
         boegen, {"bogen": name, "plaetze": daten["plaetze"]}
@@ -126,7 +131,10 @@ def brief_ablegen(context):
     )
     anschreiben_schreiben(context.workdir, anschreiben)
     email_schreiben(context.workdir, email_text(email))
-    return {"event": "done", "brief_befunde": [], "brief_bogen": name}
+    return {
+        "event": "done", "brief_befunde": [], "brief_bogen": name,
+        "question_findings": [],
+    }
 
 
 def _feldwerte(daten, sprache, heute):

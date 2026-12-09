@@ -7,7 +7,14 @@ import yaml
 
 from .anschreiben import zusammensetzen
 from .auswahl import mit_verweisen
+from .block_teile import befundliste as _befundliste
 from .email import AUSGESCHLOSSEN
+from .question_blocks import (
+    answer_findings,
+    answered_questions,
+    question_findings,
+    questions,
+)
 
 
 def _stelle(turn):
@@ -51,12 +58,6 @@ def _gebautes_anschreiben(data):
 
 def _als_yaml(daten):
     return yaml.safe_dump(daten, allow_unicode=True, sort_keys=False)
-
-
-def _befundliste(kopf, gefunden):
-    if not gefunden:
-        return []
-    return ["", kopf, "", *(f"- {befund}" for befund in gefunden)]
 
 
 def _auswahl_befunde(turn):
@@ -316,6 +317,10 @@ BLOCKS = {
     "unsupported_claims": _unsupported_claims,
     "confirmation_findings": _confirmation_findings,
     "confirmed_claims": _confirmed_claims,
+    "questions": questions,
+    "answer_findings": answer_findings,
+    "answered_questions": answered_questions,
+    "question_findings": question_findings,
     "freigabe_anschreiben": _freigabe_anschreiben,
     "freigabe_markdown": _freigabe_markdown,
 }

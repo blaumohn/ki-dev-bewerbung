@@ -194,6 +194,36 @@ unbekanntes Feld), hält der Lauf vor dem ersten Aufruf der KI und nennt
 Datei und Feldpfad, nie den Wert. Ein symbolischer Link in `confirmed/`
 bricht `start` ab, bevor es etwas anlegt.
 
+**Frage des Schreibers.** Fehlt dem Schreiber eine Tatsache über dich, nimmt
+er sie nicht an, sondern fragt: Er antwortet mit dem Ereignis `question`
+und einer Liste `questions`. Der Lauf hält im Zustand `question` und
+zeigt jede Frage mit Nummer und wörtlichem Text. Du beantwortest die
+Fragen, die du beantworten willst, mit Nummer und Text; eine nicht
+genannte Frage bleibt unbeantwortet, eine leere Liste ist erlaubt:
+
+```sh
+ki-dev -f bewerbung.toml resume 0001 \
+  --answer '{"event": "answered", "answers": [{"number": 1, "text": "…"}]}' \
+  --runs-dir DATENORDNER/laeufe
+```
+
+Jede Antwort gilt als bestätigte Angabe: Das Paket legt sie wie eine
+Bestätigung der Rückfrage in `DATENORDNER/confirmed/NNNN.yaml` ab, und
+Auswahl, Schreiber, Prüfer und Korrektor sehen sie im Abschnitt der
+bestätigten Angaben. Danach schreibt der Schreiber erneut und sieht jede
+Frage mit ihrer Antwort oder dem Vermerk, dass sie unbeantwortet blieb
+und er nichts annehmen soll. Eine Antwort ohne `answers`, mit einer
+Nummer unter 1, einer Nicht-Ganzzahl oder einem leeren Text weist
+ki-dev ab, und der Lauf bleibt in `question`. Eine Nummer über der Zahl
+der Fragen oder eine doppelte Nummer schreibt nichts; der Lauf fragt mit
+einer Meldung erneut. Ist die vorhandene `confirmed_file` ungültig, bricht
+der Lauf mit Datei und Feldpfad ab, ohne den Wert zu nennen.
+
+Je Lauf gelten höchstens so viele Fragen, wie `MAX_QUESTIONS` in
+`bewerbung_ops/questions.py` festlegt, über alle Runden zusammen. Würde eine Frage die Höchstzahl
+überschreiten, hält der Lauf nicht: Der Schreiber bekommt einen Befund mit
+der Zahl der noch freien Fragen und schreibt ohne die Frage weiter.
+
 **Runden.** Jede Runde kostet Aufrufe der KI. Ihre Zahl im ganzen Lauf
 begrenzt `max_agent_calls` unter `[limits]` im Profil, damit auch die
 Zahl der Runden; `beispiele/profil.toml` setzt 10, ohne Angabe gilt die
@@ -268,6 +298,11 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
 - jeder Hinweis mit `aendern`: wieder 3, dazu seine Korrekturrunden;
 - jede Rückfrage: 0, erst die Streichungen danach kosten die Aufrufe der
   Rolle, an die sie gehen;
+- jede Frage des Schreibers: 1 zusätzlicher Aufruf des Schreibers, denn
+  der Aufruf mit den Fragen liefert keinen Brief und er schreibt danach
+  erneut; mehrere Fragen in einer Antwort kosten zusammen nur 1, die
+  Zählung und die Ablage der Antwort 0; ein Befund zur Höchstzahl kostet
+  ebenfalls 1;
 - jeder Befund der Ablage und jeder Ersetzungsfehler: 1 für die Rolle,
   die nachbessert.
 

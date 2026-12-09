@@ -7,8 +7,11 @@
 # erst der Schreiber, nach korrekturrunden Runden der günstigere
 # Korrektor. Meldet der Prüfer eine unbelegte Aussage, ersetzt niemand sie
 # still: Der Lauf fragt den Menschen, was er bestätigt; der Rest wird
-# gestrichen. Danach hält der Lauf, bis der Mensch freigibt, ablehnt oder
-# mit einem Hinweis eine Änderung verlangt.
+# gestrichen. Fehlt dem Schreiber eine Angabe, fragt er den Menschen
+# (Ereignis question), statt sie anzunehmen; die Antwort gilt wie eine
+# bestätigte Angabe, die Höchstzahl der Fragen je Lauf prüft
+# check_questions. Danach hält der Lauf, bis der Mensch freigibt, ablehnt
+# oder mit einem Hinweis eine Änderung verlangt.
 name = "bewerbung"
 ops = "./bewerbung_ops"
 start = "einlesen"
@@ -19,18 +22,20 @@ kinds = ["work", "wait", "final"]
 events = [
   "eingelesen", "done", "ok", "korrektur", "ohne_brief", "zur_auswahl",
   "ueberarbeiten", "nachbessern", "freigeben", "ablehnen", "aendern",
-  "gemerkt", "unsupported", "decided", "unclear",
+  "gemerkt", "unsupported", "decided", "unclear", "question", "ask_human",
+  "limit_reached", "answered",
 ]
 operations = [
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
-  "merken", "decide", "turn", "ask",
+  "merken", "decide", "check_questions", "answer_questions", "turn", "ask",
 ]
 context = [
   "stelle", "lebenslauf", "vorlage", "auswahl_befunde", "letzte_auswahl",
   "bogen", "belege", "fassung", "brief_befunde", "letzter_brief",
   "plaetze", "email", "ersetzung_befunde", "ergebnis", "hinweis",
   "freigabe_anschreiben", "freigabe_markdown", "unsupported_claims",
-  "confirmation_findings", "confirmed_claims",
+  "confirmation_findings", "confirmed_claims", "questions",
+  "answer_findings", "question_findings", "answered_questions",
 ]
 
 [roles.auswaehler]
@@ -76,6 +81,11 @@ output.korrekturrunden = ["korrekturrunden"]
 # Bewerbung kommen. confirmed_claims beginnt leer; decide schreibt es fort.
 output.confirmed_file = ["confirmed_file"]
 output.confirmed_claims = ["confirmed_claims"]
+# Die Fragen des Schreibers: questions_asked beginnt bei 0, check_questions
+# zählt hoch; answered_questions beginnt leer, answer_questions schreibt es
+# fort.
+output.questions_asked = ["questions_asked"]
+output.answered_questions = ["answered_questions"]
 success = "eingelesen"
 
 # Prüft Belege, Auswahl, Schema und Bogen, baut die Fassung und legt
@@ -107,6 +117,9 @@ output.brief_befunde = ["brief_befunde"]
 # Der Bogen des letzten Briefs; wählt die Auswahl danach einen anderen,
 # schreibt der Schreiber frisch.
 output.brief_bogen = ["brief_bogen"]
+# Ein Brief erledigt den Befund zur Höchstzahl der Fragen; die Ablage leert
+# ihn, damit spätere Übergaben an den Schreiber ihn nicht erneut zeigen.
+output.question_findings = ["question_findings"]
 events = ["done", "korrektur"]
 
 # Hängt den Hinweis des Menschen an ausgabe/hinweise.yaml an und gibt
@@ -149,6 +162,31 @@ output.runde = ["runde"]
 output.confirmed_claims = ["confirmed_claims"]
 output.confirmation_findings = ["confirmation_findings"]
 events = ["ok", "zur_auswahl", "ueberarbeiten", "nachbessern", "unclear"]
+
+# Zählt die Fragen des Schreibers gegen die Höchstzahl je Lauf: Passen sie
+# noch hinein, fragt der Lauf den Menschen (ask_human) und questions_asked
+# wächst; sonst geht ein Befund zur Höchstzahl an den Schreiber zurück
+# (limit_reached).
+[op.check_questions]
+do = "check_questions"
+input = ["questions", "questions_asked"]
+output.questions_asked = ["questions_asked"]
+output.question_findings = ["question_findings"]
+events = ["ask_human", "limit_reached"]
+
+# Legt die Antworten des Menschen wie bestätigte Angaben ab und hält je
+# Frage fest, ob sie beantwortet ist. Eine unbekannte, doppelte oder nicht
+# ganzzahlige Nummer ist unclear: Der Lauf fragt erneut und schreibt nichts.
+[op.answer_questions]
+do = "answer_questions"
+input = [
+  "questions", "answers", "confirmed_file", "confirmed_claims",
+  "answered_questions",
+]
+output.confirmed_claims = ["confirmed_claims"]
+output.answered_questions = ["answered_questions"]
+output.answer_findings = ["answer_findings"]
+events = ["done", "unclear"]
 
 # Wendet die Ersetzungen der Korrekturrunde auf die Plätze an und gibt
 # die geltende E-Mail weiter: email_neu, wenn die Runde eine liefert,
@@ -271,12 +309,16 @@ context = [
   { use = "stelle" }, { use = "bogen" }, { use = "belege" },
   { use = "fassung" }, { use = "brief_befunde" },
   { use = "letzter_brief" }, { use = "email" }, { use = "hinweis" },
-  { use = "confirmed_claims" },
+  { use = "confirmed_claims" }, { use = "answered_questions" },
+  { use = "question_findings" },
 ]
 [state.operation.input]
 stelle = "einlesen"
 vorlage = "einlesen"
 confirmed_claims = "einlesen"
+questions_asked = "einlesen"
+answered_questions = { from = "answering", optional = true }
+question_findings = { from = "question_check", optional = true }
 bogen = "auswahl"
 vorschlag = "auswahl"
 fassung = "auswahl_ablage"
@@ -293,12 +335,26 @@ plaetze = { from = "brief", optional = true }
 email = { from = "brief", optional = true }
 brief_bogen = { from = "brief_ablage", optional = true }
 
-[state.answer_schema]
-required = ["plaetze", "email"]
-
+# plaetze, email und questions stehen alle oben in properties; die
+# Bedingung unten regelt nur required und den Ausschluss. Eine Antwort mit
+# question überschreibt so nie plaetze oder email der Laufdaten.
 [state.answer_schema.properties.plaetze]
 type = "object"
 additionalProperties = { type = "string" }
+
+# Fragen statt Annahmen. Die Höchstzahl je Lauf steht nur in
+# MAX_QUESTIONS (check_questions), darum fehlt maxItems.
+[state.answer_schema.properties.questions]
+type = "array"
+minItems = 1
+
+[state.answer_schema.properties.questions.items]
+type = "object"
+required = ["text"]
+additionalProperties = false
+
+[state.answer_schema.properties.questions.items.properties]
+text = { type = "string", minLength = 1, pattern = "\\S" }
 
 # Die E-Mail zur Bewerbung: kanal email oder, nur mit wörtlicher
 # Fundstelle aus der Stelle, ausgeschlossen. Ob Adresse, Kennzahl und
@@ -320,10 +376,64 @@ stellentitel = { type = ["string", "null"] }
 betreff = { type = ["string", "null"] }
 text = { type = ["string", "null"] }
 
+[state.answer_schema.if]
+properties = { event = { const = "question" } }
+
+[state.answer_schema.then]
+required = ["questions"]
+not = { anyOf = [{ required = ["plaetze"] }, { required = ["email"] }] }
+
+[state.answer_schema.else]
+required = ["plaetze", "email"]
+not = { required = ["questions"] }
+
 [[state]]
 id = "brief_ablage"
 kind = "work"
 operation = [{ do = "brief_ablage", repeatable = true }]
+
+[[state]]
+id = "question_check"
+kind = "work"
+operation = [{ do = "check_questions", repeatable = true }]
+
+[[state]]
+id = "question"
+kind = "wait"
+actor = "Mensch"
+
+# Frage des Schreibers. Die Antwort nennt je beantworteter Frage ihre
+# Nummer und den Text; eine nicht genannte Frage bleibt unbeantwortet, eine
+# leere Liste ist erlaubt. Mit einer Nummer unter 1, einer Nicht-Ganzzahl
+# oder einem leeren Text weist ki-dev die Antwort ab; eine unbekannte oder
+# doppelte Nummer prüft answer_questions.
+[[state.operation]]
+do = "ask"
+template = "question"
+context = [{ use = "questions" }, { use = "answer_findings" }]
+[state.operation.input]
+questions = "brief"
+answer_findings = { from = "answering", optional = true }
+
+[state.answer_schema]
+required = ["answers"]
+
+[state.answer_schema.properties.answers]
+type = "array"
+
+[state.answer_schema.properties.answers.items]
+type = "object"
+required = ["number", "text"]
+additionalProperties = false
+
+[state.answer_schema.properties.answers.items.properties]
+number = { type = "integer", minimum = 1 }
+text = { type = "string", minLength = 1, pattern = "\\S" }
+
+[[state]]
+id = "answering"
+kind = "work"
+operation = [{ do = "answer_questions", repeatable = true }]
 
 [[state]]
 id = "pruefung"
@@ -627,6 +737,44 @@ target = "pruefung"
 source = "brief"
 event = "done"
 target = "brief_ablage"
+
+# Der Schreiber fragt, statt etwas über die Person anzunehmen.
+[[transition]]
+source = "brief"
+event = "question"
+target = "question_check"
+hint = "Fragen des Schreibers zählen"
+
+[[transition]]
+source = "question_check"
+event = "ask_human"
+target = "question"
+hint = "Frage des Schreibers an den Menschen"
+
+[[transition]]
+source = "question_check"
+event = "limit_reached"
+target = "brief"
+hint = "Befund zur Höchstzahl an den Schreiber"
+
+[[transition]]
+source = "question"
+event = "answered"
+target = "answering"
+hint = "Antwort des Menschen als bestätigte Angabe ablegen"
+
+[[transition]]
+source = "answering"
+event = "done"
+target = "brief"
+hint = "Frage mit Antwort an den Schreiber"
+
+# Eine unbekannte oder doppelte Nummer schreibt nichts.
+[[transition]]
+source = "answering"
+event = "unclear"
+target = "question"
+hint = "Nummer ungültig, erneut fragen"
 
 [[transition]]
 source = "brief_ablage"

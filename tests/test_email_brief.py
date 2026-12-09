@@ -225,7 +225,8 @@ def test_antwortschema_des_briefs_verlangt_email():
     schema = brief["answer_schema"]
     email = schema["properties"]["email"]
 
-    assert "email" in schema["required"]
+    # Ein Brief (else) verlangt email; nur die Frage (then) schließt sie aus.
+    assert "email" in schema["else"]["required"]
     assert set(email["required"]) == set(email["properties"]) == {
         "kanal", "fundstelle", "an", "kennzahl", "stellentitel", "betreff",
         "text",

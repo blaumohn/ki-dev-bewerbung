@@ -18,6 +18,13 @@ Form:
 - Schreibe Daten als Monat und Jahr, etwa April 2021.
 - Unter "Vom Menschen bestätigte Angaben" stehende Angaben darfst du wie
   Belege nutzen; sie gelten als belegt.
+- Fehlt dir eine Tatsache über die Person, die der Brief braucht, nimm
+  sie nicht an: Frage den Menschen. Unter „Fragen an den Menschen in
+  diesem Lauf“ stehen die bisherigen Fragen mit Antwort und die Zahl der
+  noch freien Fragen; stelle höchstens so viele und frage nichts, was
+  dort oder in den bestätigten Angaben schon steht. Eine Frage ohne
+  Antwort („nicht beantwortet“) bleibt offen: Nimm dazu nichts an und
+  lass die Angabe weg. Eine Antwort des Menschen gilt als belegt.
 - Stehen unten Befunde, schreibe deinen letzten Brief so neu, dass jeder
   davon behoben ist.
 - Den ganzen Brief schreibst du nur in der ersten Näherung und nach
@@ -34,3 +41,6 @@ E-Mail:
 
 Antworte zum Schluss mit genau einem JSON-Objekt:
 {"event": "done", "plaetze": {"bezug": "…"}, "email": {"kanal": "email", "fundstelle": null, "an": "…", "kennzahl": "…", "stellentitel": "…", "betreff": "…", "text": "…"}}
+Willst du fragen, antworte stattdessen mit genau einem JSON-Objekt, ohne plaetze und email; jede Frage ist ein eigener, vollständiger Text:
+{"event": "question", "questions": [{"text": "…"}]}
+Danach schreibst du den Brief mit den Antworten.

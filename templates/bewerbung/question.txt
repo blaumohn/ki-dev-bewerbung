@@ -1,0 +1,19 @@
+Der Schreiber braucht eine Angabe über dich, die weder die Lebenslauf-Daten
+noch die Belege noch deine bestätigten Angaben tragen, und nimmt sie nicht
+an. Unten steht jede Frage mit Nummer und wörtlichem Text.
+
+Beantworte jede Frage, die du beantworten willst, mit ihrer Nummer. Eine
+Frage, die du nicht nennst, bleibt unbeantwortet: Der Schreiber nimmt dazu
+nichts an. Jede Antwort gilt ab jetzt als bestätigte Angabe und damit als
+belegt, auch für Prüfer und Auswahl in diesem Lauf; das Paket legt sie im
+Datenordner unter confirmed/ ab.
+
+Antworte mit genau einem JSON-Objekt, answers nennt je beantworteter Frage
+ihre Nummer und den Text:
+- {"event": "answered", "answers": [{"number": 1, "text": "…"}]}
+  beantwortet die Frage 1
+- {"event": "answered", "answers": []} beantwortet nichts
+
+Jede Nummer ist eine ganze Zahl ab 1 und steht höchstens einmal in der
+Liste; nennst du eine Nummer, die es nicht gibt, fragt der Lauf erneut.
+Der Text ist nicht leer.

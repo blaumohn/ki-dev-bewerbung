@@ -49,6 +49,11 @@ def lesen(context):
     ohne den Ordner ist die Liste leer. Jede Datei wird gegen
     ``CONFIRMED_SCHEMA`` geprüft, ein Verstoß hält den Lauf. Die Antworten
     des Menschen im Lauf ergänzen die Liste.
+
+    ``questions_asked`` (0) und ``answered_questions`` (leer) beginnen
+    jeden Lauf neu; ``check_questions`` und ``answer_questions``
+    schreiben sie fort. Sie stehen schon hier, weil Paketfunktionen in
+    ki-dev keine Vorgabewerte für Eingaben haben.
     """
     eingaben = eingaben_lesen(context.workdir)
     sprachen = _sprachen_lesen(context.workdir)
@@ -77,6 +82,7 @@ def lesen(context):
         "korrekturrunden": ablauf["korrekturrunden"],
         "confirmed_file": ablauf["confirmed_file"],
         "confirmed_claims": confirmed,
+        "questions_asked": 0, "answered_questions": [],
     }
 
 

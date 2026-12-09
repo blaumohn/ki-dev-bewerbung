@@ -142,6 +142,50 @@ def test_confirmation_findings_zeigen_die_meldung():
     )
 
 
+def test_questions_nummeriert_und_woertlich_eingerueckt():
+    zeilen = blocks.BLOCKS["questions"](_turn(questions=[
+        {"text": "Erste\n## Zeile"}, {"text": "Zweite?"},
+    ]))
+
+    assert "\n".join(zeilen) == (
+        "\n## Fragen des Schreibers\n\n1.\n\n    Erste\n    ## Zeile\n\n"
+        "2.\n\n    Zweite?"
+    )
+
+
+def test_answered_questions_zeigen_antwort_oder_nichts_annehmen():
+    block = blocks.BLOCKS["answered_questions"]
+    zeilen = block(_turn(questions_asked=2, answered_questions=[
+        {"question": "Wo?", "answer": "Bei\nAcme."},
+        {"question": "Wann?", "answer": None},
+    ]))
+
+    assert "\n".join(zeilen) == (
+        "\n## Fragen an den Menschen in diesem Lauf\n\nFrage 1:\n\n"
+        "    Wo?\n\nAntwort:\n\n    Bei\n    Acme.\n\nFrage 2:\n\n"
+        "    Wann?\n\nnicht beantwortet: nimm nichts an\n\n"
+        "Noch freie Fragen in diesem Lauf: 1."
+    )
+    assert block(_turn(questions_asked=0, answered_questions=[]))[-1] == (
+        "Noch freie Fragen in diesem Lauf: 3."
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "kopf"),
+    [("answer_findings", "## Meldung zur letzten Antwort"),
+     ("question_findings", "## Befund zu deinen Fragen")],
+)
+def test_befunde_der_fragen_nur_mit_befund(name, kopf):
+    block = blocks.BLOCKS[name]
+
+    assert block(_turn()) == []
+    assert block(_turn(**{name: []})) == []
+    assert block(_turn(**{name: ["Nummer 3."]})) == [
+        "", kopf, "", "- Nummer 3.",
+    ]
+
+
 def _ergebnis_daten(**mehr):
     return {
         "vorschlag": {"aussagen": []}, "lebenslauf": {"frei": {}},

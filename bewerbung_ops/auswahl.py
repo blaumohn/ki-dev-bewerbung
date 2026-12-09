@@ -127,49 +127,92 @@ def _auswahl_pruefen(dateien, auswahl):
                 f"Auswahl: {name} ist keine Liste der Lebenslauf-Daten."
             )
             continue
-        elemente, gesehen = [], {}
-        for verweis in dict.fromkeys(verweise):
-            befund, element = _element_pruefen(dateien, liste, verweis)
-            if befund is None and verweise.count(verweis) > 1:
-                befund = f"{verweis} steht doppelt in {name}"
-            if befund is None:
-                schluessel = _kennung(*element)
-                if schluessel in gesehen:
-                    befund = (
-                        f"{verweis} ist doppelt: Es hat denselben Wert "
-                        f"wie {gesehen[schluessel]} in {name}"
-                    )
-                    verworfen.append(element)
-                gesehen.setdefault(schluessel, verweis)
-            if befund is None:
-                elemente.append(element)
-            else:
-                ergebnis.append(f"Auswahl: {befund}.")
+        elemente, befunde, doppelte = _liste_pruefen(
+            dateien, name, liste, verweise
+        )
         gueltig[name] = elemente
+        ergebnis += befunde
+        verworfen += doppelte
     return gueltig, ergebnis, verworfen
+
+
+def _liste_pruefen(dateien, name, liste, verweise):
+    """Gültige Elemente einer Liste, Befunde und verworfene Doppel."""
+    elemente, befunde, verworfen, gesehen = [], [], [], {}
+    for verweis in dict.fromkeys(verweise):
+        befund, element = _element_pruefen(dateien, liste, verweis)
+        wertdoppel = False
+        if befund is None:
+            befund, wertdoppel = _doppel_pruefen(
+                name, verweis, verweise.count(verweis), element, gesehen
+            )
+        if wertdoppel:
+            verworfen.append(element)
+        if befund is None:
+            elemente.append(element)
+        else:
+            befunde.append(f"Auswahl: {befund}.")
+    return elemente, befunde, verworfen
+
+
+def _doppel_pruefen(name, verweis, anzahl, element, gesehen):
+    """(Befund oder ``None``, ob ein Wertdoppel) zu einem gültigen Element.
+
+    Wörtliche Wiederholung verwirft das Element ganz. Ein Wertdoppel hat
+    denselben Wert wie ein früheres Element; das erste Vorkommen gewinnt.
+    ``gesehen`` ordnet Werte dem Verweis ihres ersten Vorkommens zu.
+    """
+    if anzahl > 1:
+        return f"{verweis} steht doppelt in {name}", False
+    schluessel = _kennung(*element)
+    if schluessel in gesehen:
+        return (
+            f"{verweis} ist doppelt: Es hat denselben Wert "
+            f"wie {gesehen[schluessel]} in {name}"
+        ), True
+    gesehen[schluessel] = verweis
+    return None, False
 
 
 def _element_pruefen(dateien, liste, verweis):
     """Befund oder ``None`` und das Element als (Datei, Weg, Wert)."""
     name = _verweis(liste[0], liste[1])
     element = _aufloesen(dateien, verweis)
-    if element is None or not element[1] or not isinstance(
-        element[1][-1], int
-    ):
+    if element is None or not _ist_position(element[1]):
         return f"{verweis} ist kein Element von {name}", None
     datei, weg = element[0], element[1][:-1]
     if _gestalt(weg) != _gestalt(liste[1]):
         return f"{verweis} liegt nicht am Weg von {name}", None
-    for stelle, teil in enumerate(weg):
-        hier, dort = weg[: stelle + 1], liste[1][: stelle + 1]
-        if isinstance(teil, int) and _kennung(
-            datei, hier, _wert(dateien[datei], hier)
-        ) != _kennung(liste[0], dort, _wert(dateien[liste[0]], dort)):
-            return (
-                f"{verweis} stammt aus einem anderen Element als {name}; "
-                "die Einzelwerte der Elemente darum sind verschieden"
-            ), None
+    if _anderes_element(dateien, (datei, weg), liste[:2]):
+        return (
+            f"{verweis} stammt aus einem anderen Element als {name}; "
+            "die Einzelwerte der Elemente darum sind verschieden"
+        ), None
     return None, element
+
+
+def _ist_position(weg):
+    """Ob ein Weg mit einer Listenposition endet."""
+    return bool(weg) and isinstance(weg[-1], int)
+
+
+def _anderes_element(dateien, ziel, liste):
+    """Ob ein Element auf dem Weg ``ziel`` einem anderen als dem auf dem
+    Weg ``liste`` entstammt; beide haben dieselbe Gestalt."""
+    for stelle, teil in enumerate(ziel[1]):
+        if not isinstance(teil, int):
+            continue
+        hier = _kennung_bis(dateien, ziel, stelle)
+        dort = _kennung_bis(dateien, liste, stelle)
+        if hier != dort:
+            return True
+    return False
+
+
+def _kennung_bis(dateien, ziel, stelle):
+    datei, weg = ziel
+    teilweg = weg[: stelle + 1]
+    return _kennung(datei, teilweg, _wert(dateien[datei], teilweg))
 
 
 def _aufloesen(dateien, verweis):
@@ -183,20 +226,27 @@ def _aufloesen(dateien, verweis):
         return None
     wert, weg = dateien[datei], []
     for teil in pfad.split(".") if pfad else ():
-        if isinstance(wert, dict) and teil in wert:
-            wert = wert[teil]
-            weg.append(teil)
-        elif (
-            isinstance(wert, list)
-            and teil.isdecimal()
-            and teil == str(int(teil))
-            and int(teil) < len(wert)
-        ):
-            wert = wert[int(teil)]
-            weg.append(int(teil))
-        else:
+        schritt = _schritt(wert, teil)
+        if schritt is None:
             return None
+        wert, wegteil = schritt
+        weg.append(wegteil)
     return datei, tuple(weg), wert
+
+
+def _schritt(wert, teil):
+    """(Unterwert, Wegteil) oder ``None``, wenn ``teil`` nirgends hinführt."""
+    if isinstance(wert, dict):
+        return (wert[teil], teil) if teil in wert else None
+    if isinstance(wert, list) and _ist_listenposition(teil, len(wert)):
+        return wert[int(teil)], int(teil)
+    return None
+
+
+def _ist_listenposition(teil, laenge):
+    return (
+        teil.isdecimal() and teil == str(int(teil)) and int(teil) < laenge
+    )
 
 
 def _wert(daten, weg):

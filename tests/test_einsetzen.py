@@ -185,6 +185,7 @@ def test_kopie_laeuft_ohne_paket(fall):
     quelltext = SKRIPT.read_text("utf-8")
     assert "bewerbung_ops" not in quelltext
     assert "ki_dev" not in quelltext
+    assert "mehr als 400 Zeilen" in quelltext.split('"""')[1]
 
 
 def test_ohne_pyyaml_sagt_das_skript_wie_man_es_installiert(fall):
@@ -208,16 +209,22 @@ def test_ohne_kontaktdatei_gelten_demo_daten(fall):
     _ohne_kontaktwert(ergebnis, demo.values())
 
 
-@pytest.mark.parametrize("variable", ["", "relativ"])
-def test_ohne_absoluten_xdg_pfad_gilt_das_heimverzeichnis(fall, variable):
+def test_leerer_xdg_pfad_nutzt_das_heimverzeichnis(fall):
     heim = fall.wurzel / "heim"
     heim.mkdir()
     (fall.wurzel / "config").rename(heim / ".config")
-    ergebnis = fall.lauf(XDG_CONFIG_HOME=variable, XDG_DATA_HOME=variable)
+    ergebnis = fall.lauf(XDG_CONFIG_HOME="", XDG_DATA_HOME="")
     assert ergebnis.returncode == 0
     ziel = heim / ".local" / "share" / "ki-dev-bewerbung" / "fall"
     anschreiben = (ziel / "anschreiben.md").read_text("utf-8")
     assert anschreiben.splitlines()[0] == KONTAKT["name"]
+
+
+@pytest.mark.parametrize("variable", ["XDG_CONFIG_HOME", "XDG_DATA_HOME"])
+def test_relativer_xdg_pfad_bricht_ab(fall, variable):
+    ergebnis = fall.lauf(**{variable: "relativ"})
+    assert ergebnis.returncode == 1
+    assert f"{variable} ist kein absoluter Pfad" in ergebnis.stderr
 
 
 @pytest.mark.parametrize("wert", BESONDERE_WERTE)
@@ -314,12 +321,6 @@ def test_fehlender_kontaktwert_bricht_ab(fall):
     kontakt = {k: v for k, v in KONTAKT.items() if k != "telefon"}
     fall.kontakt_schreiben(kontakt)
     fall.abbruch("{{kontakt.telefon}}")
-
-
-def test_fehlende_eingaenge(fall):
-    for name in EINGAENGE:
-        (fall.ausgabe / name).unlink()
-    fall.abbruch(str(fall.ausgabe), *EINGAENGE)
 
 
 def test_fehlender_ausgabeordner(fall):
@@ -760,7 +761,6 @@ def test_email_ohne_wert_fuer_platzhalter_bricht_ab(fall):
 def test_fehlende_eingaenge_nennen_alle_drei(fall):
     for name in EINGAENGE:
         (fall.ausgabe / name).unlink()
-    assert not (fall.ausgabe / "email.md").exists()
     fall.abbruch(str(fall.ausgabe), "anschreiben.md", "lebenslauf.yaml", "email.md")
 
 

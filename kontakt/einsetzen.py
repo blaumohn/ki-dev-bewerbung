@@ -2,7 +2,8 @@
 
 Diese Datei steht für sich: Sie braucht nur Python ab 3.11 und PyYAML,
 mit --schema zusätzlich jsonschema. Führe eine eigene Kopie aus, die du
-vorher gelesen hast.
+vorher gelesen hast. Sie bleibt trotz mehr als 400 Zeilen eine Datei
+(Leitlinie Überschaubarkeit): Mehrere Dateien erschwerten das Lesen.
 
 Eingänge im Ausgabeordner sind anschreiben.md, lebenslauf.yaml und
 email.md; jeder darf fehlen, aber nicht alle.
@@ -19,6 +20,7 @@ ein erneuter Aufruf mit --ueberschreiben ersetzt sie auch später.
 
 import argparse
 import errno
+import functools
 import json
 import os
 import re
@@ -88,8 +90,7 @@ def _argumente():
     parser.add_argument(
         "--schema",
         metavar="PFAD",
-        help="Kontaktdatei gegen dieses JSON-Schema prüfen "
-        "(braucht jsonschema)",
+        help="Kontaktdatei gegen dieses JSON-Schema prüfen (braucht jsonschema)",
     )
     parser.add_argument(
         "--ueberschreiben",
@@ -116,8 +117,7 @@ def _ausfuehren(argumente):
     if argumente.schema is not None:
         _schema_pruefen(argumente.schema, kontakt)
     werte = _platzhalterwerte(kontakt)
-    offen = {}
-    fertig = _ersetzen(ausgabe, eingang, werte, links, offen)
+    fertig, offen = _ersetzen(ausgabe, eingang, werte, links)
     fertig[KONTAKTDATEN_DATEI] = _kontaktdaten(kontakt)
     _bestand_pruefen(ziel, fertig, argumente.ueberschreiben)
     try:
@@ -129,10 +129,7 @@ def _ausfuehren(argumente):
     for name in fertig:
         print(f"Geschrieben: {ziel / name}")
     if offen:
-        print(
-            "Stehen geblieben, ersetzen mit --link NAME=URL: "
-            + ", ".join(offen)
-        )
+        print("Stehen geblieben, ersetzen mit --link NAME=URL: " + ", ".join(offen))
 
 
 def _links(angaben):
@@ -151,8 +148,7 @@ def _links(angaben):
             raise Abbruch(f"--link {name}: Die URL enthält ein Zeilenende.")
         if "{{" in url or "}}" in url:
             raise Abbruch(
-                f"--link {name}: Die URL enthält doppelte geschweifte "
-                "Klammern."
+                f"--link {name}: Die URL enthält doppelte geschweifte Klammern."
             )
         platzhalter = "{{link." + name + "}}"
         if platzhalter in links:
@@ -205,8 +201,12 @@ def _aufgeloest(pfad):
 
 
 def _xdg(variable, ersatz):
+    """Ordner aus der Variablen. Nur wenn sie fehlt oder leer ist, gilt
+    ``ersatz`` im Heimverzeichnis (XDG-Standard); relativ ist ein Fehler."""
     wert = os.environ.get(variable, "")
-    if os.path.isabs(wert):
+    if wert and not os.path.isabs(wert):
+        raise Abbruch(f"{variable} ist kein absoluter Pfad.")
+    if wert:
         return Path(wert)
     try:
         return Path.home() / ersatz
@@ -249,29 +249,34 @@ def _kontakt_lesen():
         return DEMO_KONTAKT
     kontakt = _yaml_zuordnung(pfad, text)
     for feld, wert in kontakt.items():
-        if not isinstance(feld, str):
-            raise Abbruch(f"{pfad}: Ein Feldname ist kein Text.")
-        if feld == SPRACHKARTE and isinstance(wert, dict):
-            if not wert or not all(
-                isinstance(k, str) and isinstance(v, str)
-                for k, v in wert.items()
-            ):
-                raise Abbruch(
-                    f"{pfad}: Die Sprachkarte von {feld} braucht Text als "
-                    "Sprache und als Wert."
-                )
-            continue
-        if not isinstance(wert, str):
-            raise Abbruch(
-                f"{pfad}: Der Wert von {feld} ist kein Text. "
-                "Setze ihn in Anführungszeichen."
-            )
+        _feld_pruefen(pfad, feld, wert)
     return kontakt
+
+
+def _feld_pruefen(pfad, feld, wert):
+    """Handprüfung, damit das Skript ohne jsonschema läuft (Ausnahme nach
+    Technikleitlinie „Ausnahmen“)."""
+    if not isinstance(feld, str):
+        raise Abbruch(f"{pfad}: Ein Feldname ist kein Text.")
+    if feld == SPRACHKARTE and isinstance(wert, dict):
+        if not wert or not all(
+            isinstance(k, str) and isinstance(v, str) for k, v in wert.items()
+        ):
+            raise Abbruch(
+                f"{pfad}: Die Sprachkarte von {feld} braucht Text als "
+                "Sprache und als Wert."
+            )
+    elif not isinstance(wert, str):
+        raise Abbruch(
+            f"{pfad}: Der Wert von {feld} ist kein Text. "
+            "Setze ihn in Anführungszeichen."
+        )
 
 
 def _schema_pruefen(angabe, kontakt):
     """Kontaktwerte gegen das Schema; die Meldung nennt keinen Wert."""
     try:
+        # Erst hier: jsonschema bleibt optional, die Kopie läuft ohne.
         import jsonschema
         import referencing
     except ImportError:
@@ -342,9 +347,7 @@ def _datei_lesen(pfad, *, geheim=False):
     except OSError as fehler:
         if fehler.errno == errno.ELOOP:
             raise Abbruch(f"{pfad} ist ein symbolischer Link.") from fehler
-        raise Abbruch(
-            f"{pfad} ist nicht lesbar: {fehler.strerror}"
-        ) from fehler
+        raise Abbruch(f"{pfad} ist nicht lesbar: {fehler.strerror}") from fehler
     try:
         with os.fdopen(nummer, "rb") as datei:
             modus = os.fstat(datei.fileno()).st_mode
@@ -357,9 +360,7 @@ def _datei_lesen(pfad, *, geheim=False):
                 )
             return datei.read().decode("utf-8")
     except OSError as fehler:
-        raise Abbruch(
-            f"{pfad} ist nicht lesbar: {fehler.strerror}"
-        ) from fehler
+        raise Abbruch(f"{pfad} ist nicht lesbar: {fehler.strerror}") from fehler
     except UnicodeDecodeError:
         # Ohne Ursache: Sie enthielte den Inhalt der Datei.
         raise Abbruch(f"{pfad} ist kein gültiges UTF-8.") from None
@@ -402,78 +403,76 @@ def _platzhalterwerte(kontakt):
 def _kontaktdaten(kontakt):
     """Die Kontaktwerte als eigene Datei für die Karriere-Vorlage."""
     try:
-        return yaml.safe_dump(
-            kontakt, allow_unicode=True, sort_keys=False
-        ).encode("utf-8")
+        return yaml.safe_dump(kontakt, allow_unicode=True, sort_keys=False).encode(
+            "utf-8"
+        )
     except UnicodeEncodeError:
-        raise Abbruch(
-            "Ein Kontaktwert lässt sich nicht als UTF-8 schreiben."
-        ) from None
+        raise Abbruch("Ein Kontaktwert lässt sich nicht als UTF-8 schreiben.") from None
 
 
-def _ersetzen(ausgabe, eingang, werte, links, offen):
-    """Fertiger Inhalt je Datei; ein fehlender Wert bricht ab.
+def _ersetzen(ausgabe, eingang, werte, links):
+    """Fertiger Inhalt je Datei und die offenen Links; ein fehlender Wert
+    bricht ab, ein Link ohne Platzhalter ebenso."""
+    merk = {"fehlend": {}, "gesehen": {}, "offen": {}}
+    einsetzen = functools.partial(
+        _PLATZHALTER.sub, functools.partial(_wert, werte, links, merk)
+    )
+    fertig = {
+        name: _datei_ersetzen(ausgabe, name, inhalt, einsetzen)
+        for name, inhalt in eingang.items()
+    }
+    _vollstaendig_pruefen(links, merk)
+    try:
+        fertig = {name: text.encode("utf-8") for name, text in fertig.items()}
+    except UnicodeEncodeError:
+        raise Abbruch("Ein Text lässt sich nicht als UTF-8 schreiben.") from None
+    return fertig, merk["offen"]
 
-    Ein Link-Platzhalter ohne Wert bleibt stehen und kommt nach
-    ``offen``; ein Link ohne Platzhalter bricht ab.
-    """
-    fehlend, gesehen = {}, {}
 
-    def einsetzen(text):
-        # Ein Durchgang: Eingesetztes wird nicht noch einmal gelesen.
-        def wert(treffer):
-            name = treffer.group()
-            if name in links:
-                gesehen[name] = None
-                return links[name]
-            if _LINK.fullmatch(name):
-                offen[name] = None
-                return name
-            if name not in werte:
-                fehlend[name] = None
-            return werte.get(name, name)
+def _wert(werte, links, merk, treffer):
+    """Ersatz für einen Platzhalter, in einem Durchgang: Eingesetztes wird
+    nicht noch einmal gelesen. ``merk`` vermerkt, was auffiel."""
+    name = treffer.group()
+    if name in links:
+        merk["gesehen"][name] = None
+        return links[name]
+    if _LINK.fullmatch(name):
+        merk["offen"][name] = None
+        return name
+    if name not in werte:
+        merk["fehlend"][name] = None
+    return werte.get(name, name)
 
-        return _PLATZHALTER.sub(wert, text)
 
-    fertig = {}
-    for name, inhalt in eingang.items():
-        try:
-            _klammern_pruefen(name, inhalt)
-            if isinstance(inhalt, str):
-                fertig[name] = einsetzen(inhalt)
-                continue
-            fertig[name] = yaml.safe_dump(
-                _in_texten(inhalt, einsetzen),
-                allow_unicode=True,
-                sort_keys=False,
-            )
-        except Abbruch:
-            raise
-        # Auch ValueError, etwa bei einer Zahl mit tausenden Stellen.
-        except Exception:  # noqa: BLE001
-            # Ohne Ursache: Sie könnte Inhalt der Datei zitieren.
-            raise Abbruch(
-                f"{ausgabe / name} lässt sich nicht schreiben."
-            ) from None
-    if fehlend:
+def _vollstaendig_pruefen(links, merk):
+    if merk["fehlend"]:
         # repr macht Steuerzeichen im Namen sichtbar.
-        namen = ", ".join(repr(name) for name in fehlend)
+        namen = ", ".join(repr(name) for name in merk["fehlend"])
         raise Abbruch(
             f"Kein Wert für Platzhalter: {namen} (fehlt oder ist leer; "
             "eine Sprachkarte braucht default oder genau einen Wert)"
         )
-    ohne = [name for name in links if name not in gesehen]
+    ohne = [name for name in links if name not in merk["gesehen"]]
     if ohne:
         raise Abbruch(
-            f"Kein Platzhalter für --link: {', '.join(ohne)} steht in "
-            "keiner Datei."
+            f"Kein Platzhalter für --link: {', '.join(ohne)} steht in keiner Datei."
         )
+
+
+def _datei_ersetzen(ausgabe, name, inhalt, einsetzen):
     try:
-        return {name: text.encode("utf-8") for name, text in fertig.items()}
-    except UnicodeEncodeError:
-        raise Abbruch(
-            "Ein Text lässt sich nicht als UTF-8 schreiben."
-        ) from None
+        _klammern_pruefen(name, inhalt)
+        if isinstance(inhalt, str):
+            return einsetzen(inhalt)
+        return yaml.safe_dump(
+            _in_texten(inhalt, einsetzen), allow_unicode=True, sort_keys=False
+        )
+    except Abbruch:
+        raise
+    # Auch ValueError, etwa bei einer Zahl mit tausenden Stellen.
+    except Exception:  # noqa: BLE001
+        # Ohne Ursache: Sie könnte Inhalt der Datei zitieren.
+        raise Abbruch(f"{ausgabe / name} lässt sich nicht schreiben.") from None
 
 
 def _klammern_pruefen(name, wert):
@@ -517,8 +516,7 @@ def _bestand_pruefen(ziel, fertig, ueberschreiben):
             continue
         if not ueberschreiben:
             raise Abbruch(
-                f"{pfad} besteht schon. "
-                "Ersetzen geht nur mit --ueberschreiben."
+                f"{pfad} besteht schon. Ersetzen geht nur mit --ueberschreiben."
             )
         if pfad.is_dir() and not pfad.is_symlink():
             raise Abbruch(f"{pfad} ist ein Ordner.")

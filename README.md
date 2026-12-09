@@ -575,8 +575,10 @@ less ~/bewerbung-skript/einsetzen.py
 Nach einer neuen Fassung wiederholst du diesen Schritt.
 
 **2. Kontaktdatei anlegen.** Sie liegt unter
-`$XDG_CONFIG_HOME/ki-dev-bewerbung/kontakt.yaml`, sonst unter
-`~/.config/ki-dev-bewerbung/kontakt.yaml`:
+`$XDG_CONFIG_HOME/ki-dev-bewerbung/kontakt.yaml`, sonst (Variable nicht
+gesetzt oder leer) unter `~/.config/ki-dev-bewerbung/kontakt.yaml`. Ist
+die Variable relativ gesetzt, bricht das Skript ab; das gilt ebenso für
+`$XDG_DATA_HOME`:
 
 ```sh
 mkdir -p -m 700 ~/.config/ki-dev-bewerbung

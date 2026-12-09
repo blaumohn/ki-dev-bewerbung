@@ -45,12 +45,10 @@ def decide(context):
     """
     data = context.inputs
     claims = data["unsupported"]
-    if not all(_is_number(n) for n in data["confirmed"]):
-        return _unclear(data, _NOT_INTEGER)
+    problem = check_numbers(data["confirmed"], len(claims), "Aussage(n)")
+    if problem:
+        return _unclear(data, problem)
     confirmed = set(data["confirmed"])
-    unknown = sorted(n for n in confirmed if n > len(claims))
-    if unknown:
-        return _unclear(data, _unknown_message(unknown, len(claims)))
     quotes = [claims[n - 1]["quote"] for n in sorted(confirmed)]
     append_confirmed(Path(data["confirmed_file"]), quotes)
     struck = [
@@ -61,10 +59,9 @@ def decide(context):
         [*data["befunde"], *struck], data["bogen"], data["runde"],
         data["korrekturrunden"],
     )
-    known = data["confirmed_claims"]
-    new = [q for q in dict.fromkeys(quotes) if q not in known]
     return {
-        **routing, "confirmed_claims": [*known, *new],
+        **routing,
+        "confirmed_claims": extend_claims(data["confirmed_claims"], quotes),
         "confirmation_findings": [],
     }
 
@@ -72,16 +69,49 @@ def decide(context):
 _NOT_INTEGER = "Die Nummern müssen ganze Zahlen ohne Dezimalstelle sein."
 
 
+def check_numbers(numbers, count, subject):
+    """Meldung zu ungültigen ``numbers``, sonst ``None``.
+
+    Gültig ist jede Nummer als ``int`` von 1 bis ``count``, höchstens
+    einmal; ``bool`` und ``1.0`` zählen nicht. ``subject`` benennt, was
+    nummeriert ist (etwa ``Aussage(n)``). Die Meldung nennt nie mehr als
+    die Nummern selbst.
+    """
+    if not all(_is_number(n) for n in numbers):
+        return _NOT_INTEGER
+    unknown = sorted({n for n in numbers if not 1 <= n <= count})
+    if unknown:
+        return _unknown_message(unknown, count, subject)
+    repeated = sorted({n for n in numbers if numbers.count(n) > 1})
+    if repeated:
+        return _repeated_message(repeated)
+    return None
+
+
+def extend_claims(known, texts):
+    """``known`` um die noch nicht enthaltenen ``texts`` fortschreiben."""
+    new = [t for t in dict.fromkeys(texts) if t not in known]
+    return [*known, *new]
+
+
 def _is_number(value):
     """Eine Nummer ist ein ``int``; ``bool`` und ``1.0`` zählen nicht."""
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _unknown_message(unknown, count):
+def _unknown_message(unknown, count, subject):
     word = "Nummer" if len(unknown) == 1 else "Nummern"
     return (
         f"Die {word} {', '.join(map(str, unknown))} gibt es nicht: Die "
-        f"Rückfrage nennt nur {count} Aussage(n)."
+        f"Rückfrage nennt nur {count} {subject}."
+    )
+
+
+def _repeated_message(repeated):
+    word = "Nummer" if len(repeated) == 1 else "Nummern"
+    return (
+        f"Die {word} {', '.join(map(str, repeated))} steht mehrfach: Jede "
+        "Nummer darf nur einmal vorkommen."
     )
 
 

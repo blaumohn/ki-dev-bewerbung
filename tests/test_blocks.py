@@ -1,0 +1,136 @@
+"""Kontextblöcke in ``bewerbung_ops/blocks.py`` und ihre Anbindung."""
+
+import ast
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+import bewerbung_ops
+from bewerbung_ops import blocks
+
+WURZEL = Path(__file__).resolve().parent.parent
+ABLAUF = WURZEL / "bewerbung.toml"
+PAKET = WURZEL / "bewerbung_ops"
+
+
+def test_ablauf_laedt_mit_dem_echten_lader_und_plug_liefert_alle_bloecke():
+    from ki_dev.flow.model import load_flow_file
+    from ki_dev.handoff.turn import bind_flow, flow_plug
+
+    flow = load_flow_file(ABLAUF)
+
+    bind_flow(flow)
+    plug = flow_plug(flow)
+
+    assert flow.vocabulary.context
+    assert set(flow.vocabulary.context) <= set(plug.blocks)
+    # Der Lader lädt das Paket unter eigenem Namen: gleiche Namen, keine Identität.
+    assert set(plug.blocks) == set(blocks.BLOCKS)
+
+
+def test_bloecke_stehen_in_blocks_und_nicht_im_paket():
+    namen = {
+        knoten.name
+        for knoten in ast.parse((PAKET / "__init__.py").read_text("utf-8")).body
+        if isinstance(knoten, ast.FunctionDef)
+    }
+
+    assert "_stelle" not in namen
+    assert "_freigabe_markdown" not in namen
+    assert "_stelle" in vars(blocks)
+    assert bewerbung_ops.BLOCKS is blocks.BLOCKS
+    assert bewerbung_ops.PLUG is blocks.PLUG
+
+
+def test_unbekanntes_attribut_bleibt_ein_attributfehler():
+    with pytest.raises(AttributeError, match="kein_attribut"):
+        bewerbung_ops.kein_attribut  # noqa: B018
+    with pytest.raises(AttributeError, match="kein_attribut"):
+        blocks.kein_attribut  # noqa: B018
+    assert not hasattr(bewerbung_ops, "kein_attribut")
+
+
+OHNE_KI_DEV = f"""
+import sys
+sys.path.insert(0, {str(WURZEL)!r})
+import bewerbung_ops
+import bewerbung_ops.blocks as blocks
+from types import SimpleNamespace
+
+ergebnis = bewerbung_ops.auswerten(SimpleNamespace(inputs={{
+    "befunde": [], "bogen": "anschreiben", "runde": 0, "korrekturrunden": 1,
+}}))
+assert ergebnis["event"] == "ok", ergebnis
+turn = SimpleNamespace(data={{"stelle": "Text"}}, state="x")
+assert blocks.BLOCKS["stelle"](turn)[-1] == "Text"
+assert "ki_dev" not in sys.modules, "ki_dev vor dem Zugriff auf PLUG"
+
+plug = bewerbung_ops.PLUG
+assert "ki_dev.runner.turns" in sys.modules
+assert plug.blocks is blocks.BLOCKS
+"""
+
+
+def test_ops_laufen_ohne_ki_dev_und_erst_plug_laedt_es():
+    ergebnis = subprocess.run(
+        [sys.executable, "-c", OHNE_KI_DEV],
+        capture_output=True, text=True, check=False, timeout=60,
+    )
+
+    assert ergebnis.returncode == 0, ergebnis.stderr
+
+
+def _importierte_module(datei):
+    """Alle Importe einer Datei samt lokalen, als Paketpfade aufgelöst."""
+    ziele = set()
+    for knoten in ast.walk(ast.parse(datei.read_text("utf-8"))):
+        if isinstance(knoten, ast.Import):
+            ziele |= {alias.name for alias in knoten.names}
+        elif isinstance(knoten, ast.ImportFrom):
+            basis = "bewerbung_ops" if knoten.level else ""
+            modul = ".".join(p for p in (basis, knoten.module) if p)
+            ziele.add(modul)
+            ziele |= {f"{modul}.{alias.name}" for alias in knoten.names}
+    return ziele
+
+
+def test_blocks_importiert_das_paket_nicht_zurueck():
+    ziele = _importierte_module(PAKET / "blocks.py")
+
+    assert "bewerbung_ops" not in ziele
+    assert "bewerbung_ops.blocks" not in ziele
+    assert "bewerbung_ops.__init__" not in ziele
+
+
+def _turn(**data):
+    return SimpleNamespace(data=data, state="pruefung")
+
+
+def _ergebnis_daten(**mehr):
+    return {
+        "vorschlag": {"aussagen": []}, "lebenslauf": {"frei": {}},
+        "bogen": "anschreiben", "vorlage": {"anschreiben": "Hallo {{frei.x}}"},
+        **mehr,
+    }
+
+
+def test_ergebnis_setzt_die_plaetze_des_briefs_ein():
+    zeilen = blocks.BLOCKS["ergebnis"](_turn(**_ergebnis_daten(
+        plaetze={"x": "Welt"},
+    )))
+
+    assert zeilen[-1] == "Hallo Welt"
+
+
+def test_ergebnis_ohne_bogen_braucht_keine_plaetze():
+    zeilen = blocks.BLOCKS["ergebnis"](_turn(**_ergebnis_daten(bogen=None)))
+
+    assert zeilen[-1] == blocks.KEIN_ANSCHREIBEN
+
+
+def test_ergebnis_mit_bogen_ohne_plaetze_ist_ein_sichtbarer_fehler():
+    with pytest.raises(KeyError, match="plaetze"):
+        blocks.BLOCKS["ergebnis"](_turn(**_ergebnis_daten()))

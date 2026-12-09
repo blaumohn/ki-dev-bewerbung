@@ -1,0 +1,293 @@
+"""Kontextblöcke des Pakets bewerbung für die Übergaben an die Rollen."""
+
+import shlex
+from pathlib import Path
+
+import yaml
+
+from .anschreiben import zusammensetzen
+from .auswahl import mit_verweisen
+from .email import AUSGESCHLOSSEN
+
+
+def _stelle(turn):
+    return ["", "## Stelle", "", turn.data["stelle"]]
+
+
+def _lebenslauf(turn):
+    """Je Fassung ein Abschnitt mit dem Dateinamen."""
+    zeilen = ["", "## Lebenslauf-Daten"]
+    for name, daten in turn.data["lebenslauf_daten"].items():
+        zeilen += [
+            "", f"### Datei {name}.yaml, Vorsatz {name}:", "",
+            _als_yaml(mit_verweisen(daten, name)),
+        ]
+    return zeilen
+
+
+def _vorlage(turn):
+    """Je Anschreiben-Bogen ein Abschnitt mit seinem Namen."""
+    zeilen = ["", "## Anschreiben-Bögen"]
+    for name, text in turn.data["vorlage"].items():
+        zeilen += ["", f"### Bogen {name}", "", text]
+    return zeilen
+
+
+KEIN_ANSCHREIBEN = "kein Anschreiben (Bogen null)"
+
+
+def _gebautes_anschreiben(data):
+    """Das Anschreiben aus gewähltem Bogen und Plätzen, ohne Bausteine.
+
+    Mit Bogen hat der Zustand ``brief`` die Plätze geliefert (die Antwort
+    verlangt sie); fehlen sie, ist das ein Fehler und kein leerer Brief.
+    """
+    name = data["bogen"]
+    if name is None:
+        return KEIN_ANSCHREIBEN
+    anschreiben = {"bogen": name, "plaetze": data["plaetze"]}
+    return zusammensetzen(data["vorlage"], anschreiben)
+
+
+def _als_yaml(daten):
+    return yaml.safe_dump(daten, allow_unicode=True, sort_keys=False)
+
+
+def _befundliste(kopf, gefunden):
+    if not gefunden:
+        return []
+    return ["", kopf, "", *(f"- {befund}" for befund in gefunden)]
+
+
+def _auswahl_befunde(turn):
+    return _befundliste(
+        "## Befunde zur letzten Auswahl", turn.data.get("auswahl_befunde")
+    )
+
+
+def _gleicher_bogen(turn):
+    """Der letzte Brief gehört zum gewählten Bogen.
+
+    Wählt die Auswahl nach einem Befund der Prüfung einen anderen Bogen,
+    schreibt der Schreiber frisch: ohne Befunde zum letzten Brief und
+    ohne seine Plätze, auch wenn Hinweise vorliegen.
+    """
+    return turn.data.get("brief_bogen") == turn.data["bogen"]
+
+
+def _brief_befunde(turn):
+    if not _gleicher_bogen(turn):
+        return []
+    return _befundliste(
+        "## Befunde zum letzten Brief", turn.data.get("brief_befunde")
+    )
+
+
+def _letzte_auswahl(turn):
+    """Die letzte Antwort der Auswahl, nur nach einem Hinweis."""
+    if not turn.data.get("hinweise"):
+        return []
+    kopf = "## Deine letzte Auswahl:"
+    return [
+        "", f"{kopf} vorschlag", "", _als_yaml(turn.data["vorschlag"]),
+        "", f"{kopf} bogen", "", _als_yaml(turn.data["bogen"]),
+        "", f"{kopf} lebenslauf", "", _als_yaml(turn.data["lebenslauf"]),
+    ]
+
+
+def _bogen(turn):
+    """Nur der gewählte Bogen."""
+    name = turn.data["bogen"]
+    return ["", f"## Bogen {name}", "", turn.data["vorlage"][name]]
+
+
+def _belege(turn):
+    return [
+        "", "## Belege", "",
+        _als_yaml(turn.data["vorschlag"]["aussagen"]),
+    ]
+
+
+def _fassung(turn):
+    """Die gebaute Fassung, wie sie unter ``ausgabe/`` liegt."""
+    return [
+        "", "## Lebenslauf (gebaute Fassung)", "",
+        _als_yaml(turn.data["fassung"]),
+    ]
+
+
+def _letzter_sichtbar(turn):
+    """Der letzte Brief ist sichtbar, nach einem Befund oder Hinweis.
+
+    Nach einem Befund zum Brief nur zum gleichen Bogen, auch wenn
+    Hinweise vorliegen: Wählt die Auswahl im Mischfall einen anderen
+    Bogen, schreibt der Schreiber frisch. Nach einem Hinweis ohne solchen
+    Befund auch zu einem anderen Bogen.
+    """
+    if turn.data.get("brief_befunde"):
+        return _gleicher_bogen(turn)
+    return bool(turn.data.get("hinweise"))
+
+
+def _letzter_brief(turn):
+    """Die Plätze des letzten Briefs, wenn er sichtbar ist."""
+    plaetze = turn.data.get("plaetze")
+    if not plaetze or not _letzter_sichtbar(turn):
+        return []
+    return ["", "## Dein letzter Brief: plaetze", "", _als_yaml(plaetze)]
+
+
+ZUSTAND_BRIEF = "brief"
+
+
+def _email(turn):
+    """Die geltende E-Mail des Briefs als YAML.
+
+    In einer Korrekturrunde immer; im Zustand ``brief`` nur, wenn der
+    letzte Brief sichtbar ist, wie dort seine Plätze.
+    """
+    email = turn.data.get("email")
+    if email is None:
+        return []
+    if turn.state == ZUSTAND_BRIEF and not _letzter_sichtbar(turn):
+        return []
+    return ["", "## E-Mail des Briefs: email", "", _als_yaml(email)]
+
+
+def _plaetze(turn):
+    """Die gefüllten Plätze des Briefs, wie sie gerade gelten."""
+    return [
+        "", "## Plätze des Briefs", "", _als_yaml(turn.data["plaetze"]),
+    ]
+
+
+def _ersetzung_befunde(turn):
+    return _befundliste(
+        "## Befunde zu deinen letzten Ersetzungen",
+        turn.data.get("ersetzung_befunde"),
+    )
+
+
+def _ergebnis(turn):
+    """Belege, freie Texte, E-Mail und Anschreiben für den Prüfer.
+
+    Den Abschnitt E-Mail gibt es nur mit Bogen: Ohne Bogen kann aus
+    einem früheren Durchgang noch eine E-Mail in den Laufdaten stehen.
+    Er steht vor dem Anschreiben, das so den Schluss bildet.
+    """
+    zeilen = [
+        "", "## Belege", "",
+        _als_yaml(turn.data["vorschlag"]["aussagen"]),
+        "", "## Freie Texte", "", _als_yaml(turn.data["lebenslauf"]["frei"]),
+    ]
+    email = turn.data.get("email")
+    if turn.data["bogen"] is not None and email is not None:
+        zeilen += ["", "## E-Mail", "", _als_yaml(email)]
+    zeilen += ["", "## Anschreiben", "", _gebautes_anschreiben(turn.data)]
+    return zeilen
+
+
+HINWEISREGELN = """\
+Überarbeite deine letzte Antwort nach den Hinweisen unten. Alle
+gelten weiter; widersprechen sie sich, gilt der neueste, er steht
+zuletzt. Ein Hinweis belegt nichts: Jede Tatsache über die Person muss
+weiter belegt sein. Verlangt ein Hinweis
+Kontaktdaten, lass die Platzhalter trotzdem stehen."""
+
+
+def _hinweis(turn):
+    """Jeder Hinweis eingerückt: Keine seiner Zeilen wird Überschrift."""
+    gefunden = turn.data.get("hinweise")
+    if not gefunden:
+        return []
+    zeilen = ["", "## Hinweis des Menschen", "", HINWEISREGELN]
+    for nummer, hinweis in enumerate(gefunden, 1):
+        zeilen += ["", f"Hinweis {nummer}:", ""]
+        zeilen += [f"    {zeile}" for zeile in hinweis.splitlines()]
+    return zeilen
+
+
+def _freigabe_anschreiben(turn):
+    """Zeile zum Anschreiben in der Freigabe-Meldung."""
+    name = turn.data["bogen"]
+    if name is None:
+        zeile = (
+            "Diesmal gibt es kein Anschreiben: Die Auswahl hat keinen "
+            "Bogen gewählt (null)."
+        )
+        return [zeile, KEINE_EMAIL_OHNE_ANSCHREIBEN]
+    return [
+        f"Das Anschreiben ist aus dem Bogen {name} gebaut.",
+        _freigabe_email(turn.data.get("email")),
+    ]
+
+
+KEINE_EMAIL_OHNE_ANSCHREIBEN = "Keine E-Mail: Es gibt kein Anschreiben."
+KEINE_EMAIL_AUSGESCHLOSSEN = "Keine E-Mail: Die Stelle schließt sie aus."
+EMAIL_ABGELEGT = "Die E-Mail liegt in ausgabe/email.md."
+
+
+def _freigabe_email(email):
+    """Zeile zur E-Mail, wenn es einen Bogen gibt."""
+    if email is not None and email["kanal"] == AUSGESCHLOSSEN:
+        return KEINE_EMAIL_AUSGESCHLOSSEN
+    return EMAIL_ABGELEGT
+
+
+PAKETWURZEL = Path(__file__).resolve().parent.parent
+
+
+def _freigabe_markdown(_turn):
+    """Befehl, der den Lebenslauf dieser Bewerbung als Markdown zeigt.
+
+    ki-dev rendert die Übergabe im Arbeitsordner aus dem Profil (wie es
+    auch die Ablauffunktionen dort aufruft); der Befehl wechselt in die
+    Paketwurzel und läuft so ohne Installation.
+    """
+    lebenslauf = Path.cwd() / "ausgabe" / "lebenslauf.yaml"
+    befehl = (
+        f"(cd {shlex.quote(str(PAKETWURZEL))} && python -m bewerbung "
+        f"markdown {shlex.quote(str(lebenslauf))})"
+    )
+    return [
+        "",
+        (
+            "Den Lebenslauf als Markdown zeigt (Sprache mit --sprache, "
+            "etwa --sprache en; ohne gilt default):"
+        ),
+        "",
+        befehl,
+    ]
+
+
+BLOCKS = {
+    "stelle": _stelle,
+    "lebenslauf": _lebenslauf,
+    "vorlage": _vorlage,
+    "auswahl_befunde": _auswahl_befunde,
+    "letzte_auswahl": _letzte_auswahl,
+    "bogen": _bogen,
+    "belege": _belege,
+    "fassung": _fassung,
+    "brief_befunde": _brief_befunde,
+    "letzter_brief": _letzter_brief,
+    "plaetze": _plaetze,
+    "email": _email,
+    "ersetzung_befunde": _ersetzung_befunde,
+    "ergebnis": _ergebnis,
+    "hinweis": _hinweis,
+    "freigabe_anschreiben": _freigabe_anschreiben,
+    "freigabe_markdown": _freigabe_markdown,
+}
+
+
+def __getattr__(name):
+    """``PLUG`` erst bei Bedarf: Die Ablauffunktionen laufen ohne ki_dev."""
+    if name != "PLUG":
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    from ki_dev.ops.context.blocks import FIELDS
+    from ki_dev.runner.turns import Plug
+
+    global PLUG
+    PLUG = Plug(FIELDS, BLOCKS)
+    return PLUG

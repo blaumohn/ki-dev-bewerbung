@@ -13,6 +13,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from ablauf_hilfen import OHNE_ALARM
 from ki_dev.runner.profile import load_profile
 
 from bewerbung import start
@@ -66,8 +67,7 @@ def _rolle(name, *antworten):
 # Der Prüfer steht zuletzt: Ein angehängtes Feld gilt für ihn.
 PRUEFER = (
     _rolle("schreiber", BRIEF) + _rolle("korrektor")
-    + _rolle("pruefer", OHNE_BEFUND)
-)
+    + _rolle("letter_checker", *OHNE_ALARM) + _rolle("pruefer", OHNE_BEFUND))
 PROFIL = _rolle("auswaehler", ANTWORT) + PRUEFER
 
 

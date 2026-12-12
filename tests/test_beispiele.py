@@ -84,13 +84,15 @@ def test_beispielschema_ist_das_der_karriere_vorlage():
     assert BEISPIELSCHEMA.is_file()
 
 
-def test_muster_profil_hat_vier_rollen_mit_kommentar(tmp_path):
+def test_muster_profil_hat_fuenf_rollen_mit_kommentar(tmp_path):
     from ki_dev.runner.profile import load_profile
 
     from bewerbung import start
 
     text = (BEISPIELE / "profil.toml").read_text("utf-8")
-    rollen = ("auswaehler", "schreiber", "pruefer", "korrektor")
+    rollen = (
+        "auswaehler", "schreiber", "pruefer", "korrektor", "letter_checker",
+    )
     for rolle in rollen:
         davor = text.partition(f"\n[{rolle}]\n")[0].rpartition("\n\n")[2]
         assert davor.startswith("# "), rolle
@@ -102,7 +104,7 @@ def test_muster_profil_hat_vier_rollen_mit_kommentar(tmp_path):
     profil = load_profile(ziel)
     assert set(rollen) <= set(tomllib.loads(text))
     assert profil.container == {}
-    # Eine Runde ohne Befund (3), eine Korrekturrunde (2), ein Hinweis (3)
+    # Eine Runde ohne Befund (4), eine Korrekturrunde (2), ein Hinweis (4)
     # und Reserve für zwei Fehlschläge (je 1).
-    assert tomllib.loads(text)["limits"]["max_agent_calls"] == 3 + 2 + 3 + 2
-    assert "8 + 2 = 10" in text
+    assert tomllib.loads(text)["limits"]["max_agent_calls"] == 4 + 2 + 4 + 2
+    assert "10 + 2 = 12" in text

@@ -70,6 +70,23 @@ def _check_unique_ids(questions):
         seen.add(question["id"])
 
 
+def letter_check_reset():
+    """Zähler und Hinweise der Fragenliste für eine neue Auswahl oder einen
+    neuen Hinweis: wieder eine Korrektur möglich, keine alten Hinweise."""
+    return {"letter_check_rounds": 0, "letter_notes": []}
+
+
+def letter_gate(context):
+    """Die Fragenliste gibt es nur mit Anschreiben.
+
+    Mit Bogen ist das Ereignis ``with_letter``, ohne (``bogen`` ``None``)
+    ``no_letter``: Der Lauf geht dann direkt zur Freigabe.
+    """
+    if context.inputs["bogen"] is None:
+        return {"event": "no_letter"}
+    return {"event": "with_letter"}
+
+
 def evaluate_letter_check(context):
     """Die Antworten zur Fragenliste auswerten und die Alarme leiten.
 

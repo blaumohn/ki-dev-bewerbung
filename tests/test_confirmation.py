@@ -72,19 +72,24 @@ def test_unbelegte_aussage_haelt_mit_nummerierter_message(fall):
     assert not fall.confirmed_file.exists()
 
 
-def test_all_confirmed_goes_to_approval_without_ai(fall):
+def test_all_confirmed_goes_to_approval_with_only_the_letter_check(fall):
     aufrufe = _ask(fall)["usage"]["calls"]
 
     status = _answer(fall, [1, 2])
 
     assert status["state"] == "freigabe"
-    assert status["usage"]["calls"] == aufrufe
+    # Nur die Fragenliste zum Brief ruft die KI; Auswahl, Schreiber und
+    # Prüfer nicht.
+    assert status["usage"]["calls"] == aufrufe + 1
     assert _entries(fall) == [{"text": UNBELEGT}, {"text": FREI}]
     ablauf = json.loads((fall.ordner / "eingabe/ablauf.json").read_text("utf-8"))
     assert ablauf["confirmed_file"] == str(fall.confirmed_file)
-    assert _wege(fall)[-2:] == [
+    assert _wege(fall)[-5:] == [
         ("confirmation", "decided", "decision"),
-        ("decision", "ok", "freigabe"),
+        ("decision", "ok", "letter_gate"),
+        ("letter_gate", "with_letter", "letter_check"),
+        ("letter_check", "done", "letter_check_result"),
+        ("letter_check_result", "ok", "freigabe"),
     ]
 
 
@@ -191,7 +196,10 @@ def test_invalid_answer_is_rejected_and_run_stays(fall, antwort):
 
     assert not fall.confirmed_file.exists()
     status = _answer(fall, [1, 2])
-    assert (status["state"], status["usage"]["calls"]) == ("freigabe", aufrufe)
+    # Eine abgewiesene Antwort kostet nichts; danach nur der Brief-Leser.
+    assert (status["state"], status["usage"]["calls"]) == (
+        "freigabe", aufrufe + 1,
+    )
 
 
 @pytest.mark.parametrize("nummern", [[3], [1, 3]], ids=["nur", "mit-gültiger"])

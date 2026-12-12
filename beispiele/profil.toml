@@ -35,11 +35,22 @@ executor = "claude"
 model = "MODELL"
 effort = "low"
 
+# Der Brief-Leser sieht Stelle, gebaute Fassung, bestätigte Angaben und die
+# Plätze des Briefs und beantwortet die Fragenliste, jedes Mal in frischer
+# Sitzung; ein Aufruf je Durchgang, nach einer Korrektur ein zweiter. Ein
+# Alarm führt je Auswahl und je Hinweis höchstens einmal zu einer Korrektur.
+[letter_checker]
+executor = "claude"
+model = "MODELL"
+effort = "low"
+
 # Jeder Aufruf einer Rolle zählt; die Grenze gilt für den ganzen Lauf.
-# Ohne Befund kostet eine Runde 3 Aufrufe (Auswahl, Schreiber, Prüfer),
-# jede Korrekturrunde 2 mehr (Schreiber oder Korrektor, Prüfer), jeder
-# Fehlschlag (Ersetzungsfehler, Befund der Ablage) 1. Ein Lauf mit einer
-# Korrekturrunde und einem Hinweis braucht 3 + 2 + 3 = 8; mit Reserve
-# für zwei Fehlschläge 8 + 2 = 10. Vorgabe von ki-dev: 6.
+# Ohne Befund kostet eine Runde 4 Aufrufe (Auswahl, Schreiber, Prüfer,
+# Brief-Leser), jede Korrekturrunde des Prüfers 2 mehr (Schreiber oder
+# Korrektor, Prüfer; den Brief-Leser ruft erst die Prüfung ohne Befund),
+# jeder Fehlschlag (Ersetzungsfehler, Befund der
+# Ablage) 1. Ein Lauf mit einer Korrekturrunde und einem Hinweis braucht
+# 4 + 2 + 4 = 10; mit Reserve für zwei Fehlschläge 10 + 2 = 12. Vorgabe
+# von ki-dev: 6.
 [limits]
-max_agent_calls = 10
+max_agent_calls = 12

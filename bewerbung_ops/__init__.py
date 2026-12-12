@@ -20,6 +20,8 @@ from .evidence import befunde
 # Op der Datei bewerbung.toml; liegt in inputs, die Anbindung sucht sie hier.
 from .inputs import lesen as lesen
 from .letter_check import evaluate_letter_check as evaluate_letter_check
+from .letter_check import letter_check_reset
+from .letter_check import letter_gate as letter_gate
 from .questions import answer_questions as answer_questions
 from .questions import check_questions as check_questions
 from .routing import korrekturrolle, route
@@ -51,8 +53,8 @@ def auswahl_ablegen(context):
     Die gebaute Fassung geht als ``fassung`` an Schreiber und Prüfer.
     Ein altes ``ausgabe/anschreiben.md`` entfällt; ohne Bogen
     (``ohne_brief``) gibt es keinen Brief, sonst schreibt ihn der
-    Schreiber neu. Der Zähler der Korrekturrunden (``runde``) beginnt
-    wieder bei 0.
+    Schreiber neu. Der Zähler der Korrekturrunden (``runde``) und der
+    der Fragenliste zum Brief beginnen wieder bei 0.
     """
     daten = context.inputs
     schema = daten["lebenslauf_schema"]
@@ -80,13 +82,13 @@ def auswahl_ablegen(context):
     if gefunden:
         return {
             "event": "korrektur", "auswahl_befunde": gefunden,
-            "fassung": None, "runde": 0,
+            "fassung": None, "runde": 0, **letter_check_reset(),
         }
     schreiben(context.workdir, daten["vorschlag"], None, gebaut)
     ereignis = "ohne_brief" if daten["bogen"] is None else "done"
     return {
         "event": ereignis, "auswahl_befunde": [], "fassung": gebaut,
-        "runde": 0,
+        "runde": 0, **letter_check_reset(),
     }
 
 
@@ -179,7 +181,8 @@ def remember_letter_hint(context):
 
     Mit Bogen legt es den Hinweis wie ``merken`` ab, gibt alle Hinweise
     weiter und setzt den Zähler der Korrekturrunden auf 0: Er beginnt
-    sonst nur mit einer Auswahl neu (Ereignis ``gemerkt``). Ohne Bogen
+    sonst nur mit einer Auswahl neu, ebenso der Zähler der Fragenliste
+    zum Brief (Ereignis ``gemerkt``). Ohne Bogen
     gibt es keinen Brief zu ändern: Es legt nichts ab, lässt ``runde``
     und ``hinweise`` unverändert (die Hinweise stehen in der Datei, auch
     wenn die Laufdaten noch keine haben) und meldet in ``hint_findings``
@@ -190,11 +193,12 @@ def remember_letter_hint(context):
         return {
             "event": "no_letter", "hinweise": hinweise_lesen(context.workdir),
             "runde": daten["runde"], "hint_findings": [KEIN_BRIEF_HINWEIS],
+            **letter_check_reset(),
         }
     gesammelt = hinweise_merken(context.workdir, daten["hinweis"])
     return {
         "event": "gemerkt", "hinweise": gesammelt, "runde": 0,
-        "hint_findings": [],
+        "hint_findings": [], **letter_check_reset(),
     }
 
 

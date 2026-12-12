@@ -9,6 +9,7 @@ from .anschreiben import zusammensetzen
 from .auswahl import mit_verweisen
 from .block_teile import befundliste as _befundliste
 from .email import AUSGESCHLOSSEN
+from .letter_check_blocks import letter_notes, letter_questions
 from .question_blocks import (
     answer_findings,
     answered_questions,
@@ -330,6 +331,8 @@ BLOCKS = {
     "answered_questions": answered_questions,
     "question_findings": question_findings,
     "hint_findings": _hint_findings,
+    "letter_questions": letter_questions,
+    "letter_notes": letter_notes,
     "freigabe_anschreiben": _freigabe_anschreiben,
     "freigabe_markdown": _freigabe_markdown,
 }

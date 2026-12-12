@@ -258,7 +258,7 @@ erhöhst du sie in deinem `profil.toml`.
 
 ## Rollen und Kosten
 
-Das Profil nennt vier Rollen. Jede sieht nur, was sie braucht:
+Das Profil nennt fünf Rollen. Jede sieht nur, was sie braucht:
 
 - `auswaehler`: Stelle, alle Lebenslauf-Fassungen mit ihren Verweisen
   und alle Anschreiben-Bögen, dazu Befunde zur letzten Auswahl und nach
@@ -283,6 +283,29 @@ Das Profil nennt vier Rollen. Jede sieht nur, was sie braucht:
 - `korrektor`: dasselbe wie der Schreiber in einer Korrekturrunde. Er
   übernimmt nach `korrekturrunden` Runden des Schreibers und darf ein
   günstiges Modell sein.
+- `letter_checker`: Stelle, gebaute Fassung, bestätigte Angaben, die
+  Plätze des Briefs und die Fragenliste, jedes Mal in frischer Sitzung.
+  Er beantwortet jede Frage einzeln mit `yes` oder `no` und zitiert bei
+  `yes` die Stelle wörtlich; er ändert und schlägt nichts vor. Er sieht
+  nur `id` und Frage, nicht welche Antwort ein Alarm ist.
+
+**Fragenliste zum Brief.** Nach der Prüfung (und nach der Rückfrage zu
+unbelegten Aussagen) liest der `letter_checker` den Brief mit den
+Einzelfragen aus `bewerbung_ops/letter_questions.yaml`. Jede Frage hat
+eine `id`, den Fragetext, die Antwort `alarm_on`, die einen Alarm
+auslöst, und den Auftrag `finding` an den Schreiber. Das Programm wertet
+die Antworten aus: Ein `yes` zählt nur mit einem Zitat, das wörtlich in
+einem Platz des Briefs steht; ein erfundenes Zitat zählt als `no` und
+löst keine Korrektur aus. Ohne Anschreiben entfällt die Fragenliste, und
+der Lauf geht wie bisher zur Freigabe.
+
+Ein Alarm führt je Auswahl und je Hinweis (`aendern`, `brief_aendern`)
+**höchstens einmal** zu einer Korrektur: Der Schreiber, nach
+`korrekturrunden` Runden der Korrektor, bekommt den Befund mit Zitat und
+ersetzt gezielt Sätze. Der Brief geht danach durch Ablage und Prüfer und
+noch einmal zur Fragenliste. Bleibt ein Alarm, korrigiert niemand weiter:
+Die Freigabe nennt ihn unter „Übrige Alarme“ mit Zitat, und du
+entscheidest.
 
 **E-Mail.** Der Schreiber gibt in `email` die Felder `kanal`
 (`email` oder `ausgeschlossen`), `fundstelle`, `an`, `kennzahl`,
@@ -314,12 +337,17 @@ Runde; wiederholt sich der Fehler, endet die Schleife erst an
 
 Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
 
-- eine Runde ohne Befund: 3 (Auswahl, Schreiber, Prüfer);
-- jede Korrekturrunde: 2 (Schreiber oder Korrektor, Prüfer);
+- eine Runde ohne Befund: 4 (Auswahl, Schreiber, Prüfer, Brief-Leser);
+  ohne Anschreiben 2 (Auswahl, Prüfer);
+- jede Korrekturrunde des Prüfers: 2 (Schreiber oder Korrektor, Prüfer);
+  den Brief-Leser ruft erst die Prüfung ohne Befund;
+- ein Alarm der Fragenliste: eine Korrektur, also 3 mehr (Schreiber oder
+  Korrektor, Prüfer, zweiter Aufruf des Brief-Lesers); danach keine
+  weitere, je Auswahl und je Hinweis höchstens diese eine;
 - jeder Befund zur Auswahl: 3 (Auswahl, Schreiber, Prüfer);
-- jeder Hinweis mit `aendern`: wieder 3, dazu seine Korrekturrunden;
-- jeder Hinweis mit `brief_aendern`: 2 (Schreiber, Prüfer), dazu seine
-  Korrekturrunden;
+- jeder Hinweis mit `aendern`: wieder 4, dazu seine Korrekturrunden;
+- jeder Hinweis mit `brief_aendern`: 3 (Schreiber, Prüfer, Brief-Leser),
+  dazu seine Korrekturrunden;
 - jede Rückfrage: 0, erst die Streichungen danach kosten die Aufrufe der
   Rolle, an die sie gehen;
 - jede Frage des Schreibers: 1 zusätzlicher Aufruf des Schreibers, denn
@@ -331,7 +359,7 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
   die nachbessert.
 
 Ein Lauf mit einer Korrekturrunde und einem Hinweis braucht also
-3 + 2 + 3 = 8 Aufrufe. `beispiele/profil.toml` setzt 10 und lässt so
+4 + 2 + 4 = 10 Aufrufe. `beispiele/profil.toml` setzt 12 und lässt so
 Reserve für zwei Fehlschläge, etwa einen Ersetzungsfehler und einen
 Befund der Ablage. Der
 Schreiber ist teuer und wird selten gerufen; wer mehr Korrekturrunden

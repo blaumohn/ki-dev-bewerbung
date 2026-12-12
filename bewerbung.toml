@@ -13,7 +13,11 @@
 # check_questions. Danach hält der Lauf, bis der Mensch freigibt, ablehnt
 # oder mit einem Hinweis eine Änderung verlangt: aendern wiederholt die
 # Auswahl, brief_aendern geht mit einem Hinweis nur zum Brief direkt an
-# den Schreiber (der geprüfte Lebenslauf bleibt).
+# den Schreiber (der geprüfte Lebenslauf bleibt). Vor der Freigabe liest
+# eine eigene Rolle (letter_checker) den Brief mit den Einzelfragen aus
+# letter_questions.yaml; ein Alarm führt je Auswahl und je Hinweis
+# höchstens einmal zur Korrektur, danach stehen übrige Alarme als Hinweise
+# in der Freigabe. Ohne Anschreiben entfällt die Fragenliste.
 name = "bewerbung"
 ops = "./bewerbung_ops"
 start = "einlesen"
@@ -26,10 +30,12 @@ events = [
   "ueberarbeiten", "nachbessern", "freigeben", "ablehnen", "aendern",
   "gemerkt", "brief_aendern", "no_letter", "unsupported", "decided",
   "unclear", "question", "ask_human", "limit_reached", "answered",
+  "with_letter",
 ]
 operations = [
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
   "merken", "remember_letter_hint", "decide", "check_questions", "answer_questions", "turn", "ask",
+  "letter_gate", "evaluate_letter_check",
 ]
 context = [
   "stelle", "lebenslauf", "vorlage", "auswahl_befunde", "letzte_auswahl",
@@ -38,7 +44,7 @@ context = [
   "freigabe_anschreiben", "freigabe_markdown", "unsupported_claims",
   "confirmation_findings", "confirmed_claims", "questions",
   "answer_findings", "question_findings", "answered_questions",
-  "hint_findings",
+  "hint_findings", "letter_questions", "letter_notes",
 ]
 
 [roles.auswaehler]
@@ -56,6 +62,11 @@ beads = "none"
 worktree = "write"
 
 [roles.pruefer]
+beads = "none"
+worktree = "read"
+purpose = "review"
+
+[roles.letter_checker]
 beads = "none"
 worktree = "read"
 purpose = "review"
@@ -89,6 +100,10 @@ output.confirmed_claims = ["confirmed_claims"]
 # fort.
 output.questions_asked = ["questions_asked"]
 output.answered_questions = ["answered_questions"]
+# Die Fragenliste zum Brief: letter_check_rounds zählt die Korrekturen
+# (0 oder 1), letter_notes sind die übrigen Alarme für die Freigabe.
+output.letter_check_rounds = ["letter_check_rounds"]
+output.letter_notes = ["letter_notes"]
 success = "eingelesen"
 
 # Prüft Belege, Auswahl, Schema und Bogen, baut die Fassung und legt
@@ -102,8 +117,11 @@ input = [
 ]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.fassung = ["fassung"]
-# Der Zähler der Korrekturrunden beginnt mit jeder Auswahl bei 0.
+# Der Zähler der Korrekturrunden beginnt mit jeder Auswahl bei 0, ebenso
+# der Zähler der Fragenliste zum Brief; letter_notes wird geleert.
 output.runde = ["runde"]
+output.letter_check_rounds = ["letter_check_rounds"]
+output.letter_notes = ["letter_notes"]
 events = ["done", "korrektur", "ohne_brief"]
 
 # Prüft Plätze und E-Mail, setzt Bausteine und Felder ein und schreibt
@@ -139,13 +157,17 @@ success = "gemerkt"
 # alle Hinweise weiter und setzt den Zähler der Korrekturrunden auf 0
 # (gemerkt); der Lauf geht ohne neue Auswahl an den Schreiber. Ohne Bogen
 # (Auswahl ohne Anschreiben) legt es nichts ab, lässt runde und hinweise
-# unverändert und meldet in hint_findings (no_letter).
+# unverändert und meldet in hint_findings (no_letter). Der Zähler der
+# Fragenliste zum Brief beginnt in beiden Fällen bei 0, letter_notes wird
+# geleert.
 [op.remember_letter_hint]
 do = "remember_letter_hint"
 input = ["hinweis", "bogen", "runde"]
 output.hinweise = ["hinweise"]
 output.runde = ["runde"]
 output.hint_findings = ["hint_findings"]
+output.letter_check_rounds = ["letter_check_rounds"]
+output.letter_notes = ["letter_notes"]
 events = ["gemerkt", "no_letter"]
 
 # Wohin es nach der Prüfung geht, folgt aus den Befunden, ihrem Ziel und
@@ -205,6 +227,34 @@ output.confirmed_claims = ["confirmed_claims"]
 output.answered_questions = ["answered_questions"]
 output.answer_findings = ["answer_findings"]
 events = ["done", "unclear"]
+
+# Die Fragenliste gibt es nur mit Anschreiben: Ohne Bogen geht der Lauf
+# direkt zur Freigabe (no_letter), sonst zur Rolle letter_checker.
+[op.letter_gate]
+do = "letter_gate"
+input = ["bogen"]
+output = {}
+events = ["with_letter", "no_letter"]
+
+# Wertet die Antworten der Fragenliste aus. Beim ersten Alarm je Auswahl
+# oder Hinweis (letter_check_rounds 0) gehen die Befunde mit Zitat wie die
+# der Prüfung an den Schreiber oder Korrektor (ueberarbeiten oder
+# nachbessern, zählt eine Runde); die Korrektur läuft über anwenden,
+# brief_ablage und pruefung zurück zur Fragenliste. Danach ist das
+# Ereignis ok, und die Alarme stehen in letter_notes. Ein Alarm braucht
+# bei yes ein wörtliches Zitat aus den Plätzen.
+[op.evaluate_letter_check]
+do = "evaluate_letter_check"
+input = [
+  "letter_answers", "plaetze", "bogen", "runde", "korrekturrunden",
+  "letter_check_rounds",
+]
+output.auswahl_befunde = ["auswahl_befunde"]
+output.brief_befunde = ["brief_befunde"]
+output.runde = ["runde"]
+output.letter_check_rounds = ["letter_check_rounds"]
+output.letter_notes = ["letter_notes"]
+events = ["ok", "ueberarbeiten", "nachbessern"]
 
 # Wendet die Ersetzungen der Korrekturrunde auf die Plätze an und gibt
 # die geltende E-Mail weiter: email_neu, wenn die Runde eine liefert,
@@ -473,7 +523,9 @@ vorlage = "einlesen"
 confirmed_claims = "einlesen"
 fassung = "auswahl_ablage"
 vorschlag = "auswahl"
-bogen = "auswahl"
+# Ohne Anschreiben antwortet die Auswahl mit bogen null; null gilt bei
+# einer Pflichteingabe als nicht geliefert, darum optional.
+bogen = { from = "auswahl", optional = true }
 lebenslauf = "auswahl"
 plaetze = { from = "brief", optional = true }
 email = { from = "brief", optional = true }
@@ -511,6 +563,65 @@ quote = { type = "string", minLength = 1 }
 id = "auswertung"
 kind = "work"
 operation = [{ do = "auswerten", repeatable = true }]
+
+[[state]]
+id = "letter_gate"
+kind = "work"
+operation = [{ do = "letter_gate", repeatable = true }]
+
+[[state]]
+id = "letter_check"
+kind = "work"
+actor = "Brief-Leser"
+
+# Die Fragenliste zum Brief: jede Frage einzeln beantworten, ohne den
+# Brief zu ändern. Die Übergabe zeigt nur id und Frage, nicht welche
+# Antwort der Alarm ist.
+[[state.operation]]
+do = "turn"
+role = "letter_checker"
+session = "fresh"
+template = "letter-check"
+context = [
+  { use = "stelle" }, { use = "fassung" }, { use = "confirmed_claims" },
+  { use = "plaetze" }, { use = "letter_questions" },
+]
+[state.operation.input]
+stelle = "einlesen"
+confirmed_claims = "einlesen"
+fassung = "auswahl_ablage"
+# Nach einer Korrekturrunde sind es die Plätze aus anwenden.
+plaetze = "brief"
+
+# Nur hier wird die Form der Antworten geprüft; evaluate_letter_check
+# verlässt sich darauf. Welche ids gelten, prüft die Auswertung.
+[state.answer_schema]
+required = ["letter_answers"]
+
+[state.answer_schema.properties.letter_answers]
+type = "array"
+
+[state.answer_schema.properties.letter_answers.items]
+type = "object"
+required = ["id", "answer", "quote"]
+additionalProperties = false
+
+[state.answer_schema.properties.letter_answers.items.properties]
+id = { type = "string", minLength = 1 }
+answer = { enum = ["yes", "no"] }
+quote = { type = "string" }
+
+# Bei no gibt es nichts zu zitieren.
+[state.answer_schema.properties.letter_answers.items.if]
+properties = { answer = { const = "no" } }
+
+[state.answer_schema.properties.letter_answers.items.then]
+properties = { quote = { maxLength = 0 } }
+
+[[state]]
+id = "letter_check_result"
+kind = "work"
+operation = [{ do = "evaluate_letter_check", repeatable = true }]
 
 [[state]]
 id = "ueberarbeitung"
@@ -704,14 +815,20 @@ do = "ask"
 template = "freigabe"
 context = [
   { use = "hint_findings" },
-  { use = "freigabe_anschreiben" }, { use = "freigabe_markdown" },
+  { use = "freigabe_anschreiben" }, { use = "letter_notes" },
+  { use = "freigabe_markdown" },
 ]
 # Die Zeile zur E-Mail richtet sich zuerst nach bogen: Bei bogen null
 # kann noch die E-Mail eines früheren Durchgangs in den Laufdaten stehen.
+# bogen ist optional: Ohne Anschreiben ist er null, und null gilt bei
+# einer Pflichteingabe als nicht geliefert.
 [state.operation.input]
-bogen = "auswahl"
+bogen = { from = "auswahl", optional = true }
 email = { from = "brief", optional = true }
 hint_findings = { from = "letter_hint", optional = true }
+# Die übrigen Alarme der Fragenliste; ki-dev liest den letzten Wert aus
+# den Laufdaten, auch den leeren von auswahl_ablage und letter_hint.
+letter_notes = { from = "letter_check_result", optional = true }
 
 # aendern und brief_aendern verlangen einen Hinweis; ki-dev weist die
 # Antwort sonst ab, und der Lauf bleibt am Halt.
@@ -820,7 +937,7 @@ target = "auswertung"
 [[transition]]
 source = "auswertung"
 event = "ok"
-target = "freigabe"
+target = "letter_gate"
 
 [[transition]]
 source = "auswertung"
@@ -856,7 +973,7 @@ hint = "Antwort des Menschen auswerten"
 [[transition]]
 source = "decision"
 event = "ok"
-target = "freigabe"
+target = "letter_gate"
 
 [[transition]]
 source = "decision"
@@ -882,6 +999,41 @@ source = "decision"
 event = "unclear"
 target = "confirmation"
 hint = "Nummer unbekannt, erneut fragen"
+
+# Ohne Anschreiben entfällt die Fragenliste.
+[[transition]]
+source = "letter_gate"
+event = "no_letter"
+target = "freigabe"
+
+[[transition]]
+source = "letter_gate"
+event = "with_letter"
+target = "letter_check"
+hint = "Fragenliste zum Brief"
+
+[[transition]]
+source = "letter_check"
+event = "done"
+target = "letter_check_result"
+
+[[transition]]
+source = "letter_check_result"
+event = "ok"
+target = "freigabe"
+
+# Ein Alarm führt höchstens einmal zur Korrektur, danach zur Freigabe.
+[[transition]]
+source = "letter_check_result"
+event = "ueberarbeiten"
+target = "ueberarbeitung"
+hint = "Alarm der Fragenliste mit Zitat an den Schreiber, nur Ersetzungen"
+
+[[transition]]
+source = "letter_check_result"
+event = "nachbessern"
+target = "nachbesserung"
+hint = "Alarm der Fragenliste mit Zitat an den Korrektor, nur Ersetzungen"
 
 [[transition]]
 source = "ueberarbeitung"

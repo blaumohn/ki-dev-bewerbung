@@ -10,6 +10,9 @@ Anschreiben gibt. Ein KI-Prüfer hat Vorschlag, Anschreiben, E-Mail
 und die freien Texte im Lebenslauf gegen die gebaute Fassung und die
 Belege gelesen. Er kann Fehler übersehen. Alles
 andere im Lebenslauf hat das Programm aus deinen Daten übernommen.
+Danach hat ein Brief-Leser den Brief mit einer Liste von Einzelfragen
+gelesen; ein Alarm führte höchstens einmal zu einer Korrektur. Bleibt ein
+Alarm, steht er unter „Übrige Alarme“ (falls vorhanden) mit seinem Zitat.
 
 Antworte mit genau einem JSON-Objekt:
 - {"event": "freigeben"}

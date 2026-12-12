@@ -47,7 +47,8 @@ def test_lauf_geht_ueber_auswahl_brief_und_pruefung_zur_freigabe(fall):
     )
     assert [w[0] for w in _wege(fall)] == [
         "einlesen", "auswahl", "auswahl_ablage", "brief", "brief_ablage",
-        "pruefung", "auswertung",
+        "pruefung", "auswertung", "letter_gate", "letter_check",
+        "letter_check_result",
     ]
     assert sorted(p.name for p in fall.ausgabe.iterdir()) == [
         "anschreiben.md", "lebenslauf.yaml", "vorschlag.yaml",
@@ -69,7 +70,7 @@ def test_auswahl_und_brief_sind_eigene_zustaende_und_rollen():
     assert rollen["ueberarbeitung"] == "schreiber"
     assert rollen["nachbesserung"] == "korrektor"
     assert set(ablauf["roles"]) == {
-        "auswaehler", "schreiber", "pruefer", "korrektor",
+        "auswaehler", "schreiber", "pruefer", "korrektor", "letter_checker",
     }
     assert ablauf["roles"]["pruefer"] == {
         "beads": "none", "worktree": "read", "purpose": "review",
@@ -77,7 +78,9 @@ def test_auswahl_und_brief_sind_eigene_zustaende_und_rollen():
     assert "entwurf" not in rollen
     assert not (VORLAGEN / "entwerfer.txt").exists()
     profil = tomllib.loads((BEISPIELE / "profil.toml").read_text("utf-8"))
-    assert {"auswaehler", "schreiber", "pruefer", "korrektor"} <= set(profil)
+    assert {
+        "auswaehler", "schreiber", "pruefer", "korrektor", "letter_checker",
+    } <= set(profil)
 
 
 def test_schreiber_sieht_nur_gewaehlten_bogen_und_gebaute_fassung(mehrere):

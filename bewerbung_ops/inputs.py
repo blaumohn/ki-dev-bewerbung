@@ -14,6 +14,7 @@ from pathlib import Path
 from .anschreiben import felder, genannte_bausteine
 from .auswahl import eindeutig_pruefen
 from .confirmation import read_confirmed_dir
+from .letter_check import letter_check_reset
 from .reading import SPRACHE, eingaben_lesen
 from .schema import beschreiben, buendel_lesen, pruefer, verstoesse
 from .sprachen import DATUMSFELDER
@@ -53,7 +54,9 @@ def lesen(context):
     ``questions_asked`` (0) und ``answered_questions`` (leer) beginnen
     jeden Lauf neu; ``check_questions`` und ``answer_questions``
     schreiben sie fort. Sie stehen schon hier, weil Paketfunktionen in
-    ki-dev keine Vorgabewerte für Eingaben haben.
+    ki-dev keine Vorgabewerte für Eingaben haben. Ebenso beginnen
+    ``letter_check_rounds`` (0) und ``letter_notes`` (leer) der Fragenliste
+    zum Brief.
     """
     eingaben = eingaben_lesen(context.workdir)
     sprachen = _sprachen_lesen(context.workdir)
@@ -83,6 +86,7 @@ def lesen(context):
         "confirmed_file": ablauf["confirmed_file"],
         "confirmed_claims": confirmed,
         "questions_asked": 0, "answered_questions": [],
+        **letter_check_reset(),
     }
 
 

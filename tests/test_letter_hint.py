@@ -62,8 +62,8 @@ def test_brief_aendern_geht_ohne_auswahl_an_den_schreiber(gross):
     status = _brief_aendern(gross, ERSTER)
 
     assert status["state"] == "freigabe"
-    # Schreiber und Prüfer, keine Auswahl.
-    assert _aufrufe(status) - vorher == 2
+    # Schreiber, Prüfer und Brief-Leser, keine Auswahl.
+    assert _aufrufe(status) - vorher == 3
     assert len(gross.uebergaben(ROLLENTEXT)) == 1
     wege = _wege(gross)
     assert ("freigabe", "brief_aendern", "letter_hint") in wege

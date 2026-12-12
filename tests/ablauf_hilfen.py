@@ -16,6 +16,7 @@ from bewerbung_ops.anschreiben import (
 from bewerbung_ops.anschreiben import (
     plaetze as plaetze_von,
 )
+from bewerbung_ops.letter_check import read_letter_questions
 
 WURZEL = Path(__file__).resolve().parent.parent
 
@@ -72,6 +73,26 @@ def _unsupported(target, quote):
 OHNE_BEFUND = _pruefung()
 
 
+def _letter_check(*alarme, zitat="."):
+    """Antwort des Brief-Lesers: Alarm bei den ``alarme`` (ids), sonst
+    keiner. Ein yes zitiert ``zitat``; es muss in einem Platz stehen."""
+    antworten = []
+    for frage in read_letter_questions():
+        alarm_antwort = frage["alarm_on"]
+        ruhig = "no" if alarm_antwort == "yes" else "yes"
+        antwort = alarm_antwort if frage["id"] in alarme else ruhig
+        antworten.append({
+            "id": frage["id"], "answer": antwort,
+            "quote": zitat if antwort == "yes" else "",
+        })
+    return {"event": "done", "letter_answers": antworten}
+
+
+# Genug Antworten für jeden Durchgang eines Tests, in dem niemand die
+# Fragenliste beachtet.
+OHNE_ALARM = (_letter_check(),) * 6
+
+
 LEBENSLAUF = yaml.safe_load(
     (BEISPIELE / "fall" / "lebenslauf.yaml").read_text("utf-8")
 )
@@ -119,9 +140,9 @@ class Fall:
         return json.loads(ergebnis.stdout)
 
     def starte(self, *antworten, schreiber=None, pruefer=(OHNE_BEFUND,),
-               korrektor=(), ordner=None):
-        """Lauf mit den Antworten von Auswahl, Schreiber, Prüfer und
-        Korrektor.
+               korrektor=(), letter_checker=OHNE_ALARM, ordner=None):
+        """Lauf mit den Antworten von Auswahl, Schreiber, Prüfer,
+        Korrektor und Brief-Leser (ohne Angabe ohne Alarm).
 
         Eine Antwort aus ``_antwort`` trägt die Plätze ihres Briefs mit;
         ohne ``schreiber`` füllt der Schreiber jedes Mal die Plätze der
@@ -141,6 +162,7 @@ class Fall:
         rollen = {
             "auswaehler": auswahl, "schreiber": schreiber,
             "pruefer": pruefer, "korrektor": korrektor,
+            "letter_checker": letter_checker,
         }
         profil.write_text(_profil(self.ordner, rollen), "utf-8")
         return self.rufe(

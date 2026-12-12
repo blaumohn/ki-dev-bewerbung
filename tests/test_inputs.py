@@ -82,6 +82,8 @@ def _erwartete_laufdaten():
         "confirmed_claims": [],
         "questions_asked": 0,
         "answered_questions": [],
+        "letter_check_rounds": 0,
+        "letter_notes": [],
     }
 
 

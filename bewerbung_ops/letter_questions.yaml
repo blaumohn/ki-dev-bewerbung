@@ -1,0 +1,49 @@
+# Fragen an den Brief: Der Leser (letter_check.py) prüft diese Liste.
+# alarm_on: die Antwort ("yes" oder "no"), die einen Alarm auslöst.
+# finding: der Auftrag an den Schreiber, wenn der Alarm gilt.
+- id: own_reason
+  question: >-
+    Nennt der Brief einen Grund für die Bewerbung, der nicht nur die Anzeige
+    wiederholt?
+  alarm_on: "no"
+  finding: >-
+    Nenne einen eigenen Grund für die Bewerbung, der über die Anzeige
+    hinausgeht, aber nur einen, den Lebenslauf oder bestätigte Angaben
+    tragen; erfinde sonst nichts.
+- id: key_requirements
+  question: >-
+    Enthält der Brief einen Nachweis zu einer der drei wichtigsten
+    Anforderungen der Stelle?
+  alarm_on: "no"
+  finding: >-
+    Belege eine der drei wichtigsten Anforderungen der Stelle mit einem
+    Nachweis aus dem Lebenslauf.
+- id: repeated
+  question: >-
+    Steht dieselbe Aussage oder Rollenbezeichnung an zwei Stellen des Briefs?
+  alarm_on: "yes"
+  finding: >-
+    Streiche die Wiederholung oder fasse die beiden Stellen zusammen.
+- id: retells_posting
+  question: >-
+    Beschreibt mehr als eine Satzhälfte nur die Stelle, ohne etwas über die
+    Person zu sagen?
+  alarm_on: "yes"
+  finding: >-
+    Kürze die Beschreibung der Stelle und sage stattdessen etwas über die
+    Person.
+- id: empty_phrase
+  question: >-
+    Gibt es einen Satzteil, der ohne Verlust wegfallen kann, etwa „deshalb
+    bewerbe ich mich bei Ihnen“?
+  alarm_on: "yes"
+  finding: >-
+    Streiche den Satzteil, der ohne Verlust wegfallen kann.
+- id: understated
+  question: >-
+    Klingt eine Angabe kleiner oder enger, als Lebenslauf und bestätigte
+    Angaben zeigen, etwa Einzahl statt Mehrzahl?
+  alarm_on: "yes"
+  finding: >-
+    Gib die Angabe so umfassend wieder, wie Lebenslauf und bestätigte Angaben
+    sie zeigen.

@@ -67,6 +67,12 @@ def hinweise_loeschen(ordner):
     _hinweise_neu(datei).unlink(missing_ok=True)
 
 
+def hinweise_lesen(ordner):
+    """Alle bisherigen Hinweise, ältester zuerst; ohne Datei keine."""
+    datei = Path(ordner) / AUSGABE_ORDNER / HINWEISE_DATEI
+    return _hinweise_lesen(datei) if datei.exists() else []
+
+
 def hinweise_merken(ordner, hinweis):
     """``hinweis`` an ``ausgabe/hinweise.yaml`` anhängen; alle Hinweise.
 
@@ -76,7 +82,7 @@ def hinweise_merken(ordner, hinweis):
     ausgabe = Path(ordner) / AUSGABE_ORDNER
     ausgabe.mkdir(parents=True, exist_ok=True)
     datei = ausgabe / HINWEISE_DATEI
-    gesammelt = _hinweise_lesen(datei) if datei.exists() else []
+    gesammelt = hinweise_lesen(ordner)
     if gesammelt[-1:] == [hinweis]:
         return gesammelt
     gesammelt.append(hinweis)

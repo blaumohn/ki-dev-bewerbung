@@ -145,6 +145,28 @@ der neueste geht vor. Derselbe Hinweis zweimal direkt nacheinander zählt
 einmal. Ein neuer Lauf löscht die Hinweise des früheren Laufs. Ohne
 Hinweis, mit leerem Hinweis oder mit mehr als 2000 Zeichen weist ki-dev
 die Antwort ab, und der Lauf bleibt am Halt.
+Betrifft der Hinweis nur das Anschreiben (samt E-Mail), antworte mit
+`brief_aendern` statt `aendern`; den Befehl zeigt `start` hinter
+`Brief ändern:`, der Beispieltext hinter `hinweis` ist ebenso zu
+ersetzen, etwa:
+
+```sh
+ki-dev -f bewerbung.toml resume 0001 \
+  --answer '{"event": "brief_aendern",
+    "hinweis": "Anschreiben kürzer, drei Absätze."}' \
+  --runs-dir DATENORDNER/laeufe
+```
+
+Der Unterschied: `aendern` wiederholt die Auswahl, und der
+schon geprüfte Lebenslauf kann sich dabei ändern. `brief_aendern` legt
+den Hinweis ebenso in `ausgabe/hinweise.yaml` ab (ein späteres `aendern`
+zeigt ihn auch der Auswahl), geht aber ohne neue Auswahl direkt an den
+Schreiber: Der Lebenslauf bleibt unverändert, und es kostet einen Aufruf
+der KI weniger. Danach prüfen Programm und Prüfer wie sonst, und der Lauf
+hält wieder zur Freigabe. Der Zähler der Korrekturrunden beginnt wieder
+bei 0. Dieselben Grenzen gelten für den Hinweis. Gibt es kein
+Anschreiben, legt `brief_aendern` nichts ab, ruft keine KI und hält mit
+einer Meldung erneut zur Freigabe; dann hilft nur `aendern`.
 Ein Hinweis ersetzt keinen Beleg: Was du darin über dich schreibst, muss
 in den Lebenslauf-Daten stehen, sonst gilt es als unbelegt, und der Lauf
 fragt dich zurück statt einen Befund an den Schreiber zu geben, siehe
@@ -296,6 +318,8 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
 - jede Korrekturrunde: 2 (Schreiber oder Korrektor, Prüfer);
 - jeder Befund zur Auswahl: 3 (Auswahl, Schreiber, Prüfer);
 - jeder Hinweis mit `aendern`: wieder 3, dazu seine Korrekturrunden;
+- jeder Hinweis mit `brief_aendern`: 2 (Schreiber, Prüfer), dazu seine
+  Korrekturrunden;
 - jede Rückfrage: 0, erst die Streichungen danach kosten die Aufrufe der
   Rolle, an die sie gehen;
 - jede Frage des Schreibers: 1 zusätzlicher Aufruf des Schreibers, denn

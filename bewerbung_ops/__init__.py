@@ -32,6 +32,7 @@ from .sprachen import datum
 from .store import (
     anschreiben_schreiben,
     email_schreiben,
+    hinweise_lesen,
     hinweise_merken,
     schreiben,
 )
@@ -163,7 +164,37 @@ def merken(context):
     Liefert alle Hinweise der Datei, ältester zuerst.
     """
     gesammelt = hinweise_merken(context.workdir, context.inputs["hinweis"])
-    return {"hinweise": gesammelt}
+    return {"hinweise": gesammelt, "hint_findings": []}
+
+
+KEIN_BRIEF_HINWEIS = (
+    "brief_aendern: Es gibt kein Anschreiben, der Hinweis wurde nicht "
+    "abgelegt. Mit aendern geht der Hinweis an die Auswahl."
+)
+
+
+def remember_letter_hint(context):
+    """Hinweis nur zum Brief ablegen, ohne die Auswahl zu wiederholen.
+
+    Mit Bogen legt es den Hinweis wie ``merken`` ab, gibt alle Hinweise
+    weiter und setzt den Zähler der Korrekturrunden auf 0: Er beginnt
+    sonst nur mit einer Auswahl neu (Ereignis ``gemerkt``). Ohne Bogen
+    gibt es keinen Brief zu ändern: Es legt nichts ab, lässt ``runde``
+    und ``hinweise`` unverändert (die Hinweise stehen in der Datei, auch
+    wenn die Laufdaten noch keine haben) und meldet in ``hint_findings``
+    (Ereignis ``no_letter``).
+    """
+    daten = context.inputs
+    if daten["bogen"] is None:
+        return {
+            "event": "no_letter", "hinweise": hinweise_lesen(context.workdir),
+            "runde": daten["runde"], "hint_findings": [KEIN_BRIEF_HINWEIS],
+        }
+    gesammelt = hinweise_merken(context.workdir, daten["hinweis"])
+    return {
+        "event": "gemerkt", "hinweise": gesammelt, "runde": 0,
+        "hint_findings": [],
+    }
 
 
 def auswerten(context):

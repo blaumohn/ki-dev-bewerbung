@@ -79,9 +79,10 @@ def test_mehrzeiliger_hinweis_bildet_keine_ueberschrift(gross):
     assert ueberschriften == []
 
 
-def test_freigabe_und_readme_nennen_aendern_mit_beispiel():
+@pytest.mark.parametrize("ereignis", ["aendern", "brief_aendern"])
+def test_freigabe_und_readme_nennen_aendern_mit_beispiel(ereignis):
     beispiel = re.compile(
-        r'\{"event": "aendern",\s+"hinweis": "[^"]+"\}'
+        rf'\{{"event": "{ereignis}",\s+"hinweis": "[^"]+"\}}'
     )
     for datei in (VORLAGEN / "freigabe.txt", WURZEL / "README.md"):
         treffer = beispiel.findall(datei.read_text("utf-8"))
@@ -89,6 +90,14 @@ def test_freigabe_und_readme_nennen_aendern_mit_beispiel():
         assert ERSTER in texte, datei
     readme = (WURZEL / "README.md").read_text("utf-8")
     assert "max_agent_calls" in readme
+
+
+def test_freigabe_und_readme_beschreiben_den_unterschied():
+    for datei in (VORLAGEN / "freigabe.txt", WURZEL / "README.md"):
+        text = " ".join(datei.read_text("utf-8").split())
+        assert "brief_aendern" in text, datei
+        assert "ohne neue Auswahl" in text, datei
+        assert "Lebenslauf" in text, datei
 
 
 def test_neuer_lauf_beginnt_ohne_alte_hinweise(gross):

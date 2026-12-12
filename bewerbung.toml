@@ -11,7 +11,9 @@
 # (Ereignis question), statt sie anzunehmen; die Antwort gilt wie eine
 # bestätigte Angabe, die Höchstzahl der Fragen je Lauf prüft
 # check_questions. Danach hält der Lauf, bis der Mensch freigibt, ablehnt
-# oder mit einem Hinweis eine Änderung verlangt.
+# oder mit einem Hinweis eine Änderung verlangt: aendern wiederholt die
+# Auswahl, brief_aendern geht mit einem Hinweis nur zum Brief direkt an
+# den Schreiber (der geprüfte Lebenslauf bleibt).
 name = "bewerbung"
 ops = "./bewerbung_ops"
 start = "einlesen"
@@ -22,12 +24,12 @@ kinds = ["work", "wait", "final"]
 events = [
   "eingelesen", "done", "ok", "korrektur", "ohne_brief", "zur_auswahl",
   "ueberarbeiten", "nachbessern", "freigeben", "ablehnen", "aendern",
-  "gemerkt", "unsupported", "decided", "unclear", "question", "ask_human",
-  "limit_reached", "answered",
+  "gemerkt", "brief_aendern", "no_letter", "unsupported", "decided",
+  "unclear", "question", "ask_human", "limit_reached", "answered",
 ]
 operations = [
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
-  "merken", "decide", "check_questions", "answer_questions", "turn", "ask",
+  "merken", "remember_letter_hint", "decide", "check_questions", "answer_questions", "turn", "ask",
 ]
 context = [
   "stelle", "lebenslauf", "vorlage", "auswahl_befunde", "letzte_auswahl",
@@ -36,6 +38,7 @@ context = [
   "freigabe_anschreiben", "freigabe_markdown", "unsupported_claims",
   "confirmation_findings", "confirmed_claims", "questions",
   "answer_findings", "question_findings", "answered_questions",
+  "hint_findings",
 ]
 
 [roles.auswaehler]
@@ -128,7 +131,22 @@ events = ["done", "korrektur"]
 do = "merken"
 input = ["hinweis"]
 output.hinweise = ["hinweise"]
+# Die Meldung einer früheren Auswahl ohne Anschreiben ist erledigt.
+output.hint_findings = ["hint_findings"]
 success = "gemerkt"
+
+# Hinweis nur zum Brief: Mit Bogen legt es den Hinweis wie merken ab, gibt
+# alle Hinweise weiter und setzt den Zähler der Korrekturrunden auf 0
+# (gemerkt); der Lauf geht ohne neue Auswahl an den Schreiber. Ohne Bogen
+# (Auswahl ohne Anschreiben) legt es nichts ab, lässt runde und hinweise
+# unverändert und meldet in hint_findings (no_letter).
+[op.remember_letter_hint]
+do = "remember_letter_hint"
+input = ["hinweis", "bogen", "runde"]
+output.hinweise = ["hinweise"]
+output.runde = ["runde"]
+output.hint_findings = ["hint_findings"]
+events = ["gemerkt", "no_letter"]
 
 # Wohin es nach der Prüfung geht, folgt aus den Befunden, ihrem Ziel und
 # dem Zähler; ohne Bogen gilt jeder Befund als zur Auswahl. Ein Befund
@@ -639,6 +657,11 @@ kind = "work"
 operation = [{ do = "merken", repeatable = true }]
 
 [[state]]
+id = "letter_hint"
+kind = "work"
+operation = [{ do = "remember_letter_hint", repeatable = true }]
+
+[[state]]
 id = "confirmation"
 kind = "wait"
 actor = "Mensch"
@@ -680,6 +703,7 @@ actor = "Mensch"
 do = "ask"
 template = "freigabe"
 context = [
+  { use = "hint_findings" },
   { use = "freigabe_anschreiben" }, { use = "freigabe_markdown" },
 ]
 # Die Zeile zur E-Mail richtet sich zuerst nach bogen: Bei bogen null
@@ -687,9 +711,10 @@ context = [
 [state.operation.input]
 bogen = "auswahl"
 email = { from = "brief", optional = true }
+hint_findings = { from = "letter_hint", optional = true }
 
-# aendern verlangt einen Hinweis; ki-dev weist die Antwort sonst ab,
-# und der Lauf bleibt am Halt.
+# aendern und brief_aendern verlangen einen Hinweis; ki-dev weist die
+# Antwort sonst ab, und der Lauf bleibt am Halt.
 [state.answer_schema.properties.hinweis]
 type = "string"
 minLength = 1
@@ -697,7 +722,7 @@ maxLength = 2000
 pattern = "\\S"
 
 [state.answer_schema.if]
-properties = { event = { const = "aendern" } }
+properties = { event = { enum = ["aendern", "brief_aendern"] } }
 
 [state.answer_schema.then]
 required = ["hinweis"]
@@ -912,3 +937,23 @@ source = "hinweise"
 event = "gemerkt"
 target = "auswahl"
 hint = "Hinweise an Auswahl und Schreiber"
+
+# Der Mensch wählt das Ziel selbst: brief_aendern lässt Auswahl und
+# Lebenslauf, wie sie sind, und geht an den Schreiber.
+[[transition]]
+source = "freigabe"
+event = "brief_aendern"
+target = "letter_hint"
+hint = "Hinweis nur zum Brief ablegen"
+
+[[transition]]
+source = "letter_hint"
+event = "gemerkt"
+target = "brief"
+hint = "Hinweis und letzter Brief an den Schreiber, ohne neue Auswahl"
+
+[[transition]]
+source = "letter_hint"
+event = "no_letter"
+target = "freigabe"
+hint = "Kein Anschreiben: Meldung, erneut zur Freigabe"

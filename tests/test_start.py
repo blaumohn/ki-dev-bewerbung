@@ -231,18 +231,17 @@ def test_fortsetzen_geht_aus_anderem_ordner(zwei_bewerbungen):
     assert json.loads(ergebnis.stdout)["state"] == "finished"
 
 
-def test_start_zeigt_aendern_mit_hinweis(zwei_bewerbungen):
+@pytest.mark.parametrize(("zeile", "ereignis"), [
+    ("Ändern", "aendern"), ("Brief ändern", "brief_aendern")])
+def test_start_zeigt_aendern_mit_hinweis(zwei_bewerbungen, zeile, ereignis):
     _, erster, _, _ = zwei_bewerbungen
     fortsetzen = shlex.split(_zeile(erster.stdout, "Fortsetzen"))
-    aendern = shlex.split(_zeile(erster.stdout, "Ändern"))
-    stelle = aendern.index("--answer") + 1
-    antwort = json.loads(aendern[stelle])
-    assert antwort["event"] == "aendern"
-    assert antwort["hinweis"] == "Anschreiben kürzer, drei Absätze."
-    # Bis auf die Antwort gleicht der Befehl dem zum Fortsetzen.
-    assert aendern[:stelle] + aendern[stelle + 1:] == (
-        fortsetzen[:stelle] + fortsetzen[stelle + 1:]
-    )
+    befehl = shlex.split(_zeile(erster.stdout, zeile))
+    stelle = fortsetzen.index("--answer") + 1
+    assert json.loads(befehl[stelle]) == {
+        "event": ereignis, "hinweis": "Anschreiben kürzer, drei Absätze."}
+    befehl[stelle] = fortsetzen[stelle]  # sonst gleicht er dem Fortsetzen
+    assert befehl == fortsetzen
 
 
 def test_ohne_config_gilt_der_beispielordner(anwender):

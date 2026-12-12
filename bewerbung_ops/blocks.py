@@ -245,6 +245,14 @@ def _hinweis(turn):
     return zeilen
 
 
+def _hint_findings(turn):
+    """Meldung zur letzten Antwort, ein Block vor den Zeilen der Freigabe."""
+    gefunden = _befundliste(
+        "## Meldung zur letzten Antwort", turn.data.get("hint_findings")
+    )
+    return [*gefunden, ""] if gefunden else []
+
+
 def _freigabe_anschreiben(turn):
     """Zeile zum Anschreiben in der Freigabe-Meldung."""
     name = turn.data["bogen"]
@@ -321,6 +329,7 @@ BLOCKS = {
     "answer_findings": answer_findings,
     "answered_questions": answered_questions,
     "question_findings": question_findings,
+    "hint_findings": _hint_findings,
     "freigabe_anschreiben": _freigabe_anschreiben,
     "freigabe_markdown": _freigabe_markdown,
 }

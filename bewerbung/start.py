@@ -38,6 +38,10 @@ AENDERN = json.dumps(
     {"event": "aendern", "hinweis": "Anschreiben kürzer, drei Absätze."},
     ensure_ascii=False,
 )
+BRIEF_AENDERN = json.dumps(
+    {"event": "brief_aendern", "hinweis": "Anschreiben kürzer, drei Absätze."},
+    ensure_ascii=False,
+)
 # Bestätigt nichts: Die Nummern der Aussagen trägt der Mensch selbst ein.
 CONFIRMATION_ANSWER = json.dumps({"event": "decided", "confirmed": []})
 
@@ -204,6 +208,9 @@ def starten(orte, stelle, titel, max_zeichen):
     ]
     weiter = [*ablauf, "resume", nummer, "--answer", FREIGEBEN, *laeufe]
     aendern = [*ablauf, "resume", nummer, "--answer", AENDERN, *laeufe]
+    brief_aendern = [
+        *ablauf, "resume", nummer, "--answer", BRIEF_AENDERN, *laeufe,
+    ]
     rueckfrage = [
         *ablauf, "resume", nummer, "--answer", CONFIRMATION_ANSWER, *laeufe,
     ]
@@ -215,6 +222,7 @@ def starten(orte, stelle, titel, max_zeichen):
         f"Start: {shlex.join([programm, *start])}",
         f"Fortsetzen: {shlex.join([programm, *weiter])}",
         f"Ändern: {shlex.join([programm, *aendern])}",
+        f"Brief ändern: {shlex.join([programm, *brief_aendern])}",
         f"Rückfrage: {shlex.join([programm, *rueckfrage])}",
         sep="\n", flush=True,
     )

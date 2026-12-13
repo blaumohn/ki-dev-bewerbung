@@ -256,6 +256,39 @@ sie dann in `profile/0001.toml` und setze mit
 `--profile DATENORDNER/profile/0001.toml` fort. Für neue Bewerbungen
 erhöhst du sie in deinem `profil.toml`.
 
+## Frühere Bewerbung überarbeiten
+
+```sh
+python -m bewerbung revise NUMMER --hinweis "Anschreiben kürzer, drei Absätze."
+```
+
+`revise` legt wie `start` eine neue Nummer an und startet den Ablauf bei
+der früheren Bewerbung `NUMMER`, ohne die Auswahl zu wiederholen.
+`--hinweis` ist Pflicht und nicht leer (bis 2000 Zeichen); `--max-zeichen`
+gilt wie bei `start`. Die Ausgabe ist die von `start`, dazu die Zeile
+`Überarbeitet: NUMMER`. Die frühere Bewerbung, ihr Arbeitsordner und ihr
+Lauf bleiben unverändert; das gilt auch, wenn sich dieses Paket
+(`bewerbung.toml`) seither geändert hat, denn der Befehl liest nur Dateien
+und ruft ki-dev für den alten Lauf nicht auf.
+
+- Aus der früheren Bewerbung kommen `stelle.md` und der Titel aus ihrem
+  Arbeitsordner sowie Vorschlag, Bogen, Lebenslauf-Auswahl, Plätze und
+  E-Mail aus `laeufe/NUMMER/record.json`. Zusammen mit dem Hinweis steht
+  das in `eingabe/previous.json` der neuen Bewerbung; der Hinweis kommt
+  wie bei `aendern` nach `ausgabe/hinweise.yaml`.
+- Neu gelesen werden Lebenslauf-Daten, Anschreiben-Bögen,
+  `confirmed/`, Schema, Sprachen, `korrekturrunden` und Profil, wie bei
+  `start` aus Datenordner und `config.toml`. Geänderte Lebenslauf-Daten
+  und neue Dateien in `confirmed/` gelten also im neuen Lauf; die
+  Ablage prüft die übernommene Auswahl gegen die jetzigen Daten.
+- Der Befehl prüft alles, bevor er etwas anlegt, und bricht mit einer
+  Meldung ab bei unbekannter Nummer, fehlender oder unvollständiger
+  `record.json`, fehlendem `stelle.md`, einer Bewerbung ohne Anschreiben
+  und leerem `--hinweis`.
+- Kosten: Ohne Befund 3 Aufrufe der KI (Schreiber, Prüfer, Brief-Leser);
+  die Auswahl entfällt. Befunde und Alarme kosten wie sonst, siehe
+  [Rollen und Kosten](#rollen-und-kosten).
+
 ## Rollen und Kosten
 
 Das Profil nennt fünf Rollen. Jede sieht nur, was sie braucht:

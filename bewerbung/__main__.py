@@ -1,4 +1,4 @@
-"""Befehle: ``python -m bewerbung start``, ``pfad`` und ``markdown``."""
+"""Befehle: ``python -m bewerbung start``, ``revise``, ``pfad``, ``markdown``."""
 
 import argparse
 import sys
@@ -15,17 +15,27 @@ def main(argumente=None):
         print(*orte.zeilen(), sep="\n", flush=True)
         if optionen.befehl == "pfad":
             return _pfad(orte)
-        from .start import starten
-
-        return starten(
-            orte, optionen.stelle, optionen.titel, optionen.max_zeichen
-        )
+        return _starten(orte, optionen)
     except (StartFehler, OSError) as fehler:
         print(f"Fehler: {fehler}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print("Abgebrochen.", file=sys.stderr)
         return 130
+
+
+def _starten(orte, optionen):
+    from .previous import frueher_lesen
+    from .start import starten
+
+    if optionen.befehl == "revise":
+        frueher = frueher_lesen(orte, optionen.nummer, optionen.hinweis)
+        return starten(
+            orte, frueher.stelle, frueher.titel, optionen.max_zeichen, frueher
+        )
+    return starten(
+        orte, optionen.stelle, optionen.titel, optionen.max_zeichen
+    )
 
 
 def _parser():
@@ -36,10 +46,20 @@ def _parser():
     )
     start.add_argument("stelle", metavar="STELLE", help="Datei der Stelle")
     start.add_argument("--titel", help="Titel der Bewerbung")
-    start.add_argument(
-        "--max-zeichen", type=_positiv, default=60000,
-        help="Grenze der Übergabe in Zeichen (Vorgabe %(default)s)",
+    revise = befehle.add_parser(
+        "revise", help="Eine frühere Bewerbung mit Hinweis überarbeiten"
     )
+    revise.add_argument(
+        "nummer", metavar="NUMMER", help="Nummer der früheren Bewerbung"
+    )
+    revise.add_argument(
+        "--hinweis", required=True, help="Was anders werden soll"
+    )
+    for befehl in (start, revise):
+        befehl.add_argument(
+            "--max-zeichen", type=_positiv, default=60000,
+            help="Grenze der Übergabe in Zeichen (Vorgabe %(default)s)",
+        )
     befehle.add_parser("pfad", help="Pfade und Bewerbungen zeigen")
     markdown = befehle.add_parser(
         "markdown", help="Lebenslauf-YAML als Markdown nach stdout"

@@ -23,6 +23,7 @@ from .daten import (
     schema_pruefen,
     toml_lesen,
 )
+from .previous import previous_schreiben
 
 ABLAUF = WURZEL / "bewerbung.toml"
 PROGRAMME = ("ki-dev", "bd", "git")
@@ -149,8 +150,12 @@ def _ablauf_starten(programme, argumente):
     return code if code >= 0 else 128 - code
 
 
-def starten(orte, stelle, titel, max_zeichen):
-    """Exitcode des Ablaufs."""
+def starten(orte, stelle, titel, max_zeichen, frueher=None):
+    """Exitcode des Ablaufs.
+
+    Mit ``frueher`` (eine ``FruehereBewerbung``) beginnt der Lauf bei
+    dieser Bewerbung: ``eingabe/previous.json`` kommt dazu.
+    """
     programme = Programme.finden()
     profiltext = _profil_lesen(orte.profil)
     quellen = eingaben_pruefen(Path(os.path.abspath(stelle)), orte.daten)
@@ -192,6 +197,9 @@ def starten(orte, stelle, titel, max_zeichen):
                 orte.sprachen, titel, arbeit, orte.korrekturrunden,
                 orte.confirmed / f"{nummer}.yaml",
             )
+        if frueher is not None:
+            with _schritt("Frühere Bewerbung schreiben (previous.json)"):
+                previous_schreiben(frueher.previous, arbeit)
         with _schritt("Profil schreiben"):
             _ordner_merken(profil.parent, angelegt)
             with profil.open("x", encoding="utf-8") as datei:
@@ -214,8 +222,10 @@ def starten(orte, stelle, titel, max_zeichen):
     rueckfrage = [
         *ablauf, "resume", nummer, "--answer", CONFIRMATION_ANSWER, *laeufe,
     ]
+    ueberarbeitet = [f"Überarbeitet: {frueher.nummer}"] if frueher else []
     print(
         f"Bewerbung: {nummer} {titel}",
+        *ueberarbeitet,
         f"Arbeitsordner: {arbeit}",
         f"Profil dieser Bewerbung: {profil}",
         f"Läufe: {orte.laeufe}",

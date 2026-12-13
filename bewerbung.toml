@@ -17,7 +17,11 @@
 # eine eigene Rolle (letter_checker) den Brief mit den Einzelfragen aus
 # letter_questions.yaml; ein Alarm führt je Auswahl und je Hinweis
 # höchstens einmal zur Korrektur, danach stehen übrige Alarme als Hinweise
-# in der Freigabe. Ohne Anschreiben entfällt die Fragenliste.
+# in der Freigabe. Ohne Anschreiben entfällt die Fragenliste. Liegt
+# eingabe/previous.json vor (Auswahl, Brief und E-Mail einer früheren
+# Bewerbung samt Hinweis), beginnt der Lauf ohne Auswahl: previous legt sie
+# als letzte Antworten ab, die Ablage prüft sie gegen die jetzigen
+# Lebenslauf-Daten, dann schreibt der Schreiber mit dem Hinweis neu.
 name = "bewerbung"
 ops = "./bewerbung_ops"
 start = "einlesen"
@@ -30,12 +34,12 @@ events = [
   "ueberarbeiten", "nachbessern", "freigeben", "ablehnen", "aendern",
   "gemerkt", "brief_aendern", "no_letter", "unsupported", "decided",
   "unclear", "question", "ask_human", "limit_reached", "answered",
-  "with_letter",
+  "with_letter", "revise",
 ]
 operations = [
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
   "merken", "remember_letter_hint", "decide", "check_questions", "answer_questions", "turn", "ask",
-  "letter_gate", "evaluate_letter_check",
+  "letter_gate", "evaluate_letter_check", "load_previous",
 ]
 context = [
   "stelle", "lebenslauf", "vorlage", "auswahl_befunde", "letzte_auswahl",
@@ -72,7 +76,7 @@ worktree = "read"
 purpose = "review"
 
 [op.einlesen]
-do = "lesen"
+do = "lesen_mit_previous"
 input = []
 output.stelle = ["stelle"]
 output.lebenslauf_daten = ["lebenslauf_daten"]
@@ -104,7 +108,24 @@ output.answered_questions = ["answered_questions"]
 # (0 oder 1), letter_notes sind die übrigen Alarme für die Freigabe.
 output.letter_check_rounds = ["letter_check_rounds"]
 output.letter_notes = ["letter_notes"]
-success = "eingelesen"
+# Die geprüfte frühere Bewerbung aus eingabe/previous.json, sonst null. Mit
+# ihr ist das Ereignis revise: Der Lauf geht über previous an die Ablage,
+# ohne die Auswahl zu rufen.
+output.previous = ["previous"]
+events = ["eingelesen", "revise"]
+
+# Legt die frühere Bewerbung aus previous.json als letzte Antwort von
+# Auswahl und Brief ab und merkt den Hinweis des Menschen wie merken vor.
+[op.load_previous]
+do = "load_previous"
+input = ["previous"]
+output.vorschlag = ["vorschlag"]
+output.bogen = ["bogen"]
+output.lebenslauf = ["lebenslauf"]
+output.plaetze = ["plaetze"]
+output.email = ["email"]
+output.hinweise = ["hinweise"]
+success = "done"
 
 # Prüft Belege, Auswahl, Schema und Bogen, baut die Fassung und legt
 # Vorschlag und Lebenslauf ab. Die gebaute Fassung geht als fassung
@@ -300,11 +321,11 @@ lebenslauf_daten = "einlesen"
 vorlage = "einlesen"
 confirmed_claims = "einlesen"
 auswahl_befunde = { from = "auswahl_ablage", optional = true }
-hinweise = { from = "hinweise", optional = true }
+hinweise = { from = ["hinweise", "previous"], optional = true }
 # Die letzte Auswahl, sichtbar nach einem Hinweis des Menschen.
-vorschlag = { from = "auswahl", optional = true }
-bogen = { from = "auswahl", optional = true }
-lebenslauf = { from = "auswahl", optional = true }
+vorschlag = { from = ["auswahl", "previous"], optional = true }
+bogen = { from = ["auswahl", "previous"], optional = true }
+lebenslauf = { from = ["auswahl", "previous"], optional = true }
 
 [state.answer_schema]
 required = ["vorschlag", "bogen", "lebenslauf"]
@@ -358,6 +379,11 @@ type = "object"
 additionalProperties = { type = "string" }
 
 [[state]]
+id = "previous"
+kind = "work"
+operation = [{ do = "load_previous", repeatable = true }]
+
+[[state]]
 id = "auswahl_ablage"
 kind = "work"
 operation = [{ do = "auswahl_ablage", repeatable = true }]
@@ -387,11 +413,11 @@ confirmed_claims = "einlesen"
 questions_asked = "einlesen"
 answered_questions = { from = "answering", optional = true }
 question_findings = { from = "question_check", optional = true }
-bogen = "auswahl"
-vorschlag = "auswahl"
+bogen = ["auswahl", "previous"]
+vorschlag = ["auswahl", "previous"]
 fassung = "auswahl_ablage"
 brief_befunde = { from = "auswertung", optional = true }
-hinweise = { from = "hinweise", optional = true }
+hinweise = { from = ["hinweise", "previous"], optional = true }
 # Der letzte Brief, sichtbar nach einem Befund zum Brief, dann nur zum
 # gleichen Bogen; Befunde zum Brief ebenso. Geht ein Mischfall der
 # Prüfung über die Auswahl zu einem anderen Bogen, schreibt der
@@ -399,8 +425,8 @@ hinweise = { from = "hinweise", optional = true }
 # Befund sieht er den letzten Brief auch zu einem anderen Bogen.
 # Nach einer Korrekturrunde sind es die Plätze aus anwenden. Die
 # letzte E-Mail zeigt der Block email unter denselben Bedingungen.
-plaetze = { from = "brief", optional = true }
-email = { from = "brief", optional = true }
+plaetze = { from = ["brief", "previous"], optional = true }
+email = { from = ["brief", "previous"], optional = true }
 brief_bogen = { from = "brief_ablage", optional = true }
 
 # plaetze, email und questions stehen alle oben in properties; die
@@ -522,13 +548,13 @@ stelle = "einlesen"
 vorlage = "einlesen"
 confirmed_claims = "einlesen"
 fassung = "auswahl_ablage"
-vorschlag = "auswahl"
+vorschlag = ["auswahl", "previous"]
 # Ohne Anschreiben antwortet die Auswahl mit bogen null; null gilt bei
 # einer Pflichteingabe als nicht geliefert, darum optional.
-bogen = { from = "auswahl", optional = true }
-lebenslauf = "auswahl"
-plaetze = { from = "brief", optional = true }
-email = { from = "brief", optional = true }
+bogen = { from = ["auswahl", "previous"], optional = true }
+lebenslauf = ["auswahl", "previous"]
+plaetze = { from = ["brief", "previous"], optional = true }
+email = { from = ["brief", "previous"], optional = true }
 
 [state.answer_schema]
 required = ["befunde", "unsupported"]
@@ -591,7 +617,7 @@ stelle = "einlesen"
 confirmed_claims = "einlesen"
 fassung = "auswahl_ablage"
 # Nach einer Korrekturrunde sind es die Plätze aus anwenden.
-plaetze = "brief"
+plaetze = ["brief", "previous"]
 
 # Nur hier wird die Form der Antworten geprüft; evaluate_letter_check
 # verlässt sich darauf. Welche ids gelten, prüft die Auswertung.
@@ -641,11 +667,11 @@ context = [
 [state.operation.input]
 stelle = "einlesen"
 confirmed_claims = "einlesen"
-vorschlag = "auswahl"
-bogen = "auswahl"
+vorschlag = ["auswahl", "previous"]
+bogen = ["auswahl", "previous"]
 fassung = "auswahl_ablage"
-plaetze = "brief"
-email = "brief"
+plaetze = ["brief", "previous"]
+email = ["brief", "previous"]
 brief_befunde = "auswertung"
 brief_bogen = "brief_ablage"
 ersetzung_befunde = { from = "anwenden", optional = true }
@@ -708,11 +734,11 @@ context = [
 [state.operation.input]
 stelle = "einlesen"
 confirmed_claims = "einlesen"
-vorschlag = "auswahl"
-bogen = "auswahl"
+vorschlag = ["auswahl", "previous"]
+bogen = ["auswahl", "previous"]
 fassung = "auswahl_ablage"
-plaetze = "brief"
-email = "brief"
+plaetze = ["brief", "previous"]
+email = ["brief", "previous"]
 brief_befunde = "auswertung"
 brief_bogen = "brief_ablage"
 ersetzung_befunde = { from = "anwenden", optional = true }
@@ -823,8 +849,8 @@ context = [
 # bogen ist optional: Ohne Anschreiben ist er null, und null gilt bei
 # einer Pflichteingabe als nicht geliefert.
 [state.operation.input]
-bogen = { from = "auswahl", optional = true }
-email = { from = "brief", optional = true }
+bogen = { from = ["auswahl", "previous"], optional = true }
+email = { from = ["brief", "previous"], optional = true }
 hint_findings = { from = "letter_hint", optional = true }
 # Die übrigen Alarme der Fragenliste; ki-dev liest den letzten Wert aus
 # den Laufdaten, auch den leeren von auswahl_ablage und letter_hint.
@@ -852,6 +878,19 @@ kind = "final"
 source = "einlesen"
 event = "eingelesen"
 target = "auswahl"
+
+# Mit eingabe/previous.json beginnt der Lauf ohne Auswahl; die Ablage prüft
+# die frühere Auswahl gegen die jetzigen Lebenslauf-Daten.
+[[transition]]
+source = "einlesen"
+event = "revise"
+target = "previous"
+hint = "Frühere Bewerbung mit Hinweis, ohne neue Auswahl"
+
+[[transition]]
+source = "previous"
+event = "done"
+target = "auswahl_ablage"
 
 [[transition]]
 source = "auswahl"

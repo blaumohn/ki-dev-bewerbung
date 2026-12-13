@@ -15,6 +15,7 @@ from .anschreiben import felder, genannte_bausteine
 from .auswahl import eindeutig_pruefen
 from .confirmation import read_confirmed_dir
 from .letter_check import letter_check_reset
+from .previous import previous_pruefen
 from .reading import SPRACHE, eingaben_lesen
 from .schema import beschreiben, buendel_lesen, pruefer, verstoesse
 from .sprachen import DATUMSFELDER
@@ -90,6 +91,20 @@ def lesen(context):
     }
 
 
+def lesen_mit_previous(context):
+    """Die Eingaben wie ``lesen`` und, falls da, ``eingabe/previous.json``.
+
+    Ohne die Datei ist ``previous`` ``None`` und das Ereignis
+    ``eingelesen``; mit ihr ist es ``revise``: Der Lauf überarbeitet eine
+    frühere Bewerbung, ohne die Auswahl zu rufen. Ein Verstoß der Datei
+    hält den Lauf vor dem ersten Aufruf der KI an.
+    """
+    laufdaten = lesen(context)
+    previous = _previous_lesen(context.workdir)
+    ereignis = "eingelesen" if previous is None else "revise"
+    return {**laufdaten, "previous": previous, "event": ereignis}
+
+
 def _ablauf_lesen(ordner):
     ablauf = _json_lesen(ordner, ABLAUF_DATEI)
     if ablauf is None:
@@ -116,11 +131,28 @@ def _bewerbung_lesen(ordner):
     return bewerbung
 
 
+def _previous_lesen(ordner):
+    if not _vorhanden(ordner, PREVIOUS_DATEI):
+        return None
+    previous = _json_lesen(ordner, PREVIOUS_DATEI)
+    try:
+        previous_pruefen(previous)
+    except ValueError as fehler:
+        raise ValueError(f"{PREVIOUS_DATEI}: {fehler}") from fehler
+    return previous
+
+
+def _vorhanden(ordner, name):
+    """Die Datei ``name`` gibt es, auch als ungültiger Verweis."""
+    pfad = Path(ordner) / name
+    return pfad.exists() or pfad.is_symlink()
+
+
 def _json_lesen(ordner, name):
     """Inhalt der Datei ``name`` oder ``None``, wenn sie fehlt."""
-    pfad = Path(ordner) / name
-    if not pfad.exists() and not pfad.is_symlink():
+    if not _vorhanden(ordner, name):
         return None
+    pfad = Path(ordner) / name
     try:
         return json.loads(pfad.read_text("utf-8"))
     except (OSError, UnicodeDecodeError) as fehler:
@@ -210,6 +242,7 @@ EINGABE_ORDNER = "eingabe"
 SPRACHEN_DATEI = f"{EINGABE_ORDNER}/sprachen.json"
 BEWERBUNG_DATEI = f"{EINGABE_ORDNER}/bewerbung.json"
 ABLAUF_DATEI = f"{EINGABE_ORDNER}/ablauf.json"
+PREVIOUS_DATEI = f"{EINGABE_ORDNER}/previous.json"
 # Vorgabe der Konfiguration, wenn config.toml keine Angabe macht.
 KORREKTURRUNDEN = 1
 

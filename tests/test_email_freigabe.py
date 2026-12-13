@@ -156,7 +156,9 @@ def test_freigabe_liest_die_email_aus_den_laufdaten():
     ablauf = tomllib.loads(ABLAUF.read_text("utf-8"))
     zustaende = {z["id"]: z for z in ablauf["state"]}
     eingang = zustaende["freigabe"]["operation"][0]["input"]
-    assert eingang["email"] == {"from": "brief", "optional": True}
+    assert eingang["email"] == {
+        "from": ["brief", "previous"], "optional": True,
+    }
 
 
 def test_texte_nennen_den_begleittext_und_die_pruefung_der_email():

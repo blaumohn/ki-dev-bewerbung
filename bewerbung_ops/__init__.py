@@ -19,9 +19,11 @@ from .evidence import befunde
 
 # Op der Datei bewerbung.toml; liegt in inputs, die Anbindung sucht sie hier.
 from .inputs import lesen as lesen
+from .inputs import lesen_mit_previous as lesen_mit_previous
 from .letter_check import evaluate_letter_check as evaluate_letter_check
 from .letter_check import letter_check_reset
 from .letter_check import letter_gate as letter_gate
+from .previous import load_previous as load_previous
 from .questions import answer_questions as answer_questions
 from .questions import check_questions as check_questions
 from .routing import korrekturrolle, route

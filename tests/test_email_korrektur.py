@@ -227,7 +227,7 @@ def test_korrekturrunden_verlangen_email_neu_wie_email_oder_null():
         }
         operation = zustand["operation"][0]
         assert {"use": "email"} in operation["context"]
-        assert operation["input"]["email"] == "brief"
+        assert operation["input"]["email"] == ["brief", "previous"]
     anwenden = ablauf["op"]["anwenden"]
     assert {"email", "email_neu"} <= set(anwenden["input"])
     assert anwenden["output"]["email"] == ["email"]

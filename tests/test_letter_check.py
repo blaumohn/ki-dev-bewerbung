@@ -218,7 +218,7 @@ def test_bogen_ist_ohne_anschreiben_eine_freiwillige_eingabe(zustand):
     (operation,) = state["operation"]
 
     assert operation["input"]["bogen"] == {
-        "from": "auswahl", "optional": True,
+        "from": ["auswahl", "previous"], "optional": True,
     }
 
 

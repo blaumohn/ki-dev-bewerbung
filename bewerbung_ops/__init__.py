@@ -24,6 +24,7 @@ from .inputs import lesen_mit_previous as lesen_mit_previous
 from .letter_check import evaluate_letter_check as evaluate_letter_check
 from .letter_check import letter_check_reset
 from .letter_check import letter_gate as letter_gate
+from .phrases import phrase_findings
 from .previous import load_previous as load_previous
 from .questions import answer_questions as answer_questions
 from .questions import check_questions as check_questions
@@ -96,11 +97,16 @@ def auswahl_ablegen(context):
 
 
 def brief_ablegen(context):
-    """Plätze und E-Mail prüfen; nur ohne Befund ablegen.
+    """Plätze, E-Mail und Floskeln prüfen; nur ohne Befund ablegen.
 
     Erst die Plätze, danach die E-Mail gegen die Stelle. Jeder Befund
     geht in ``brief_befunde`` an den Schreiber, und nichts wird
-    geschrieben. Ohne Befund entstehen ``ausgabe/anschreiben.md`` und
+    geschrieben. Nur ohne solche Befunde prüft es die gefüllten Plätze
+    auf Floskeln der Sprache des Bogens (``floskeln``; ein Bogen ohne
+    Sprachordner hat keine). Ein Treffer geht über ``route`` mit dem
+    Rundenzähler als ``ueberarbeiten`` oder ``nachbessern`` in die
+    Korrekturrunde, der Schreiber schreibt den Brief nicht neu. Ohne
+    Befund entstehen ``ausgabe/anschreiben.md`` und
     ``ausgabe/email.md``; schließt die Antwort E-Mail aus, entfällt
     ``email.md``, auch die eines früheren Durchgangs.
 
@@ -123,11 +129,17 @@ def brief_ablegen(context):
         return {
             "event": "korrektur", "brief_befunde": gefunden,
             "brief_bogen": name, "question_findings": [],
+            "runde": daten["runde"],
         }
+    floskeln = phrase_findings(
+        daten["plaetze"], _floskeln_der_sprache(daten["floskeln"], name),
+    )
+    if floskeln:
+        return _floskel_runde(floskeln, daten)
+    sprache = name.partition("/")[0]
     anschreiben = zusammensetzen(
         boegen, {"bogen": name, "plaetze": daten["plaetze"]}
     )
-    sprache = name.partition("/")[0]
     anschreiben = bausteine_einsetzen(
         anschreiben, daten["bausteine"].get(sprache, {})
     )
@@ -140,7 +152,31 @@ def brief_ablegen(context):
     email_schreiben(context.workdir, email_text(email))
     return {
         "event": "done", "brief_befunde": [], "brief_bogen": name,
-        "question_findings": [],
+        "question_findings": [], "runde": daten["runde"],
+    }
+
+
+def _floskeln_der_sprache(floskeln, name):
+    """Die Floskeln der Sprache des Bogens ``name`` (``SPRACHE/NAME``).
+
+    Ein Bogen ohne Sprachordner hat keine Floskelprüfung; eine Sprache
+    ohne ``floskeln.txt`` hat eine leere Liste.
+    """
+    if "/" not in name:
+        return []
+    return floskeln[name.partition("/")[0]]
+
+
+def _floskel_runde(floskeln, daten):
+    """Treffer in die Korrekturrunde: Rolle und Zähler wie beim Prüfer."""
+    leitung = route(
+        [{"ziel": "brief", "befund": befund} for befund in floskeln],
+        daten["bogen"], daten["runde"], daten["korrekturrunden"],
+    )
+    return {
+        "event": leitung["event"], "brief_befunde": leitung["brief_befunde"],
+        "brief_bogen": daten["bogen"], "question_findings": [],
+        "runde": leitung["runde"],
     }
 
 

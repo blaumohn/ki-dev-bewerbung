@@ -70,6 +70,7 @@ def _erwartete_laufdaten():
             }
             for sprache in ("de", "en")
         },
+        "floskeln": {"de": [], "en": []},
         "lebenslauf_daten": {
             p.stem: yaml.safe_load(p.read_text("utf-8"))
             for p in sorted((quelle / "lebenslauf").glob("*.yaml"))

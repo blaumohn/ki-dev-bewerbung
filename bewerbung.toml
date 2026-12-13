@@ -5,7 +5,10 @@
 # Plätze. Ein Prüfer liest das Ergebnis gegen Fassung und Belege. Seine
 # Befunde zum Brief behebt eine Korrekturrunde mit gezielten Ersetzungen:
 # erst der Schreiber, nach korrekturrunden Runden der günstigere
-# Korrektor. Meldet der Prüfer eine unbelegte Aussage, ersetzt niemand sie
+# Korrektor. Auch eine Floskel aus anschreiben/<sprache>/floskeln.txt in
+# einem gefüllten Platz erkennt schon die Ablage des Briefs ohne KI und
+# schickt sie in diese Runde. Meldet der Prüfer eine unbelegte Aussage,
+# ersetzt niemand sie
 # still: Der Lauf fragt den Menschen, was er bestätigt; der Rest wird
 # gestrichen. Fehlt dem Schreiber eine Angabe, fragt er den Menschen
 # (Ereignis question), statt sie anzunehmen; die Antwort gilt wie eine
@@ -99,6 +102,9 @@ output.vorlage = ["vorlage"]
 output.lebenslauf_schema = ["lebenslauf_schema"]
 # Die Bausteine je Sprache und Name; nur die Ablage des Briefs setzt sie ein.
 output.bausteine = ["bausteine"]
+# Die Floskeln je Sprache aus anschreiben/<sprache>/floskeln.txt; nur die
+# Ablage des Briefs vergleicht sie mit den gefüllten Plätzen.
+output.floskeln = ["floskeln"]
 # Sprachen aus eingabe/sprachen.json und Titel aus eingabe/bewerbung.json,
 # beide vom Startbefehl; nur die Ablage des Briefs setzt die Felder
 # {{bewerbung.*}} ein.
@@ -167,21 +173,26 @@ events = ["done", "korrektur", "ohne_brief"]
 # Prüft Plätze und E-Mail, setzt Bausteine und Felder ein und schreibt
 # ausgabe/anschreiben.md und ausgabe/email.md; schließt die Antwort
 # E-Mail aus, löscht sie email.md. email kommt wie plaetze aus brief
-# oder, nach einer Korrekturrunde, aus anwenden.
+# oder, nach einer Korrekturrunde, aus anwenden. Nur ohne Befund zu
+# Plätzen und E-Mail (korrektur, zurück an den Schreiber) vergleicht sie
+# die Plätze mit den Floskeln der Sprache des Bogens: Ein Treffer geht wie
+# ein Befund der Prüfung in die Korrekturrunde (ueberarbeiten oder
+# nachbessern, zählt eine Runde), auch nach anwenden.
 [op.brief_ablage]
 do = "brief_ablegen"
 input = [
   "bogen", "plaetze", "vorlage", "bausteine", "sprachen", "bewerbung",
-  "stelle", "email",
+  "stelle", "email", "floskeln", "runde", "korrekturrunden",
 ]
 output.brief_befunde = ["brief_befunde"]
+output.runde = ["runde"]
 # Der Bogen des letzten Briefs; wählt die Auswahl danach einen anderen,
 # schreibt der Schreiber frisch.
 output.brief_bogen = ["brief_bogen"]
 # Ein Brief erledigt den Befund zur Höchstzahl der Fragen; die Ablage leert
 # ihn, damit spätere Übergaben an den Schreiber ihn nicht erneut zeigen.
 output.question_findings = ["question_findings"]
-events = ["done", "korrektur"]
+events = ["done", "korrektur", "ueberarbeiten", "nachbessern"]
 
 # Hängt den Hinweis des Menschen an ausgabe/hinweise.yaml an und gibt
 # alle Hinweise weiter, ältester zuerst.
@@ -754,7 +765,7 @@ bogen = ["auswahl", "previous"]
 fassung = "auswahl_ablage"
 plaetze = ["brief", "previous"]
 email = ["brief", "previous"]
-brief_befunde = "auswertung"
+brief_befunde = ["auswertung", "brief_ablage"]
 brief_bogen = "brief_ablage"
 ersetzung_befunde = { from = "anwenden", optional = true }
 
@@ -821,7 +832,7 @@ bogen = ["auswahl", "previous"]
 fassung = "auswahl_ablage"
 plaetze = ["brief", "previous"]
 email = ["brief", "previous"]
-brief_befunde = "auswertung"
+brief_befunde = ["auswertung", "brief_ablage"]
 brief_bogen = "brief_ablage"
 ersetzung_befunde = { from = "anwenden", optional = true }
 
@@ -1054,6 +1065,20 @@ source = "brief_ablage"
 event = "korrektur"
 target = "brief"
 hint = "Befunde an den Schreiber"
+
+# Eine Floskel in einem Platz ersetzt die Korrekturrunde; der Brief wird
+# nicht neu geschrieben.
+[[transition]]
+source = "brief_ablage"
+event = "ueberarbeiten"
+target = "ueberarbeitung"
+hint = "Floskel an den Schreiber, nur Ersetzungen"
+
+[[transition]]
+source = "brief_ablage"
+event = "nachbessern"
+target = "nachbesserung"
+hint = "Floskel an den Korrektor, nur Ersetzungen"
 
 [[transition]]
 source = "pruefung"

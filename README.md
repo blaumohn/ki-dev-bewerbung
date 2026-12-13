@@ -596,8 +596,10 @@ Sprachordner unter `anschreiben/`, benannt mit zwei Kleinbuchstaben wie
 - Eine Datei `*.md` direkt in `anschreiben/` ist ein Fehler; der
   Startbefehl bricht dann ab, bevor er etwas anlegt. Ein anderer
   Unterordner neben den Sprachordnern hält den Lauf beim Einlesen.
-- In `anschreiben/<sprache>/` und in `bausteine/` hält jeder andere
-  Unterordner und jede Datei ohne `.md` den Lauf beim Einlesen, etwa
+- `anschreiben/<sprache>/floskeln.txt` ist die freiwillige
+  [Floskelliste](#floskelliste) dieser Sprache. Sonst hält in
+  `anschreiben/<sprache>/` und in `bausteine/` jeder andere Unterordner
+  und jede Datei ohne `.md` den Lauf beim Einlesen, etwa
   `bausteine/kopf.txt`.
 
 Die KI wählt dann einen Bogen in der Sprache der Stelle.
@@ -685,6 +687,42 @@ Ein Link, der noch nicht feststeht, steht als Platzhalter
 Der Vermerk ist keine Aussage über dich: Wie jeder Baustein steht er in
 keiner Übergabe, der Prüfer sieht den Vermerk also nicht und meldet ihn
 nicht als unbelegt.
+
+## Floskelliste
+
+Eine leere Floskel wie „Deshalb bewerbe ich mich bei Ihnen“ findet der
+Brief-Leser (KI) nicht sicher. Darum pflegst du je Sprache eine Liste;
+das Programm sucht sie ohne KI in den Plätzen. Das Paket bringt keine
+Liste mit: Welche Wendungen dich stören, entscheidest du.
+
+- **Ort:** `anschreiben/<sprache>/floskeln.txt`, freiwillig, UTF-8, eine
+  Floskel je Zeile. Leere Zeilen und Zeilen mit `#` am Anfang zählen
+  nicht; Leerraum am Rand fällt weg. An jedem anderen Ort unter `anschreiben/` hält die Datei den Lauf
+  beim Einlesen, mit ihrem Namen in der Meldung; der Startbefehl kopiert
+  sie mit `anschreiben/` in den Arbeitsordner.
+- **Vergleich:** Groß- und Kleinschreibung und Leerraum (auch Zeilen
+  umbrüche) zählen nicht; die Floskel darf Teil eines längeren Satzes
+  sein, steht aber an Wortgrenzen: „bewerbe“ trifft nicht „bewerben“.
+  Geprüft wird die Liste der Sprache des gewählten Bogens und nur der Text
+  der gefüllten Plätze, nicht fester Bogentext und nicht die Bausteine,
+  denn die kann der Schreiber nicht ändern. Ein Bogen ohne Sprachordner
+  hat keine Floskelprüfung.
+- **Weg:** Erst prüft die Ablage des Briefs Plätze und E-Mail wie
+  bisher; deren Befunde gehen an den Schreiber, der den Brief neu
+  schreibt. Nur ohne solche Befunde prüft sie die Floskeln. Ein Treffer
+  ist der Befund „Anschreiben: Platz NAME enthält die Floskel „…“. Ersetze
+  den Satz durch eine konkrete Aussage oder streiche ihn.“ und geht wie
+  ein Befund des Prüfers in die Korrekturrunde: mit dem Rundenzähler an
+  den Schreiber, nach `korrekturrunden` Runden an den Korrektor, auch
+  nach einer Korrekturrunde. Beide ersetzen nur diesen Satz; der Brief
+  wird nicht neu geschrieben.
+- **Grenze:** Dieselbe wie bei den Befunden des Prüfers: der Zähler der
+  Korrekturrunden und `max_agent_calls`. Steht die Floskel nach einer
+  Ersetzung noch im Platz, zählt die nächste Runde. Es gibt keinen
+  eigenen Zähler. Eine Floskelrunde kostet 1 Aufruf (Schreiber oder
+  Korrektor); die Ablage prüft ohne KI, und erst ein Brief ohne Treffer
+  geht zum Prüfer. Eine Floskel, die jede Ersetzung wieder einbaut,
+  endet darum erst an `max_agent_calls`.
 
 ## Felder der Bewerbung
 

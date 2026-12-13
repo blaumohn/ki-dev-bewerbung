@@ -33,7 +33,10 @@ def lesen(context):
 
     Die Bausteine der Sprachordner gehen geprüft in ``bausteine``; nur
     die Ablage liest sie. Ein Fehler in Bogen oder Baustein hält den
-    Lauf vor dem ersten Aufruf der KI an.
+    Lauf vor dem ersten Aufruf der KI an. Ebenso gehen die Floskeln aus
+    ``anschreiben/<sprache>/floskeln.txt`` je Sprache in ``floskeln``;
+    liegt die Datei an einem anderen Ort unter ``anschreiben/``, hält
+    der Lauf mit ihrem Namen.
 
     ``sprachen`` (aus ``eingabe/sprachen.json``, fehlt sie: leer) und
     ``bewerbung`` (aus ``eingabe/bewerbung.json``, fehlt sie: ``None``)

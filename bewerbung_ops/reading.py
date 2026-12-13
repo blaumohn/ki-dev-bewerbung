@@ -10,6 +10,7 @@ from pathlib import Path
 import yaml
 
 from .anschreiben import baustein_pruefen, bogen_pruefen, genannte_bausteine
+from .phrases import parse_phrases
 
 STELLE_DATEI = "stelle.md"
 LEBENSLAUF_DATEI = "lebenslauf.yaml"
@@ -17,6 +18,7 @@ LEBENSLAUF_ORDNER = "lebenslauf"
 BOGEN_DATEI = "anschreiben.md"
 BOGEN_ORDNER = "anschreiben"
 BAUSTEIN_ORDNER = "bausteine"
+FLOSKELN_DATEI = "floskeln.txt"
 # Ein Sprachordner unter anschreiben/ heißt wie die Sprache, etwa de.
 SPRACHE = re.compile(r"[a-z]{2}")
 _BAUSTEINNAME = re.compile(r"[a-z0-9_]+")
@@ -27,23 +29,26 @@ _FASSUNG = re.compile(r"[\w-]+")
 def eingaben_lesen(ordner):
     """Stelle, Lebenslauf-Daten und Anschreiben-Bögen aus ``ordner``.
 
-    Liefert ein Wörterbuch mit ``stelle``, ``lebenslauf``, ``vorlage``
-    und ``bausteine``. ``lebenslauf`` sind die Fassungen als Liste von
-    (Name, Dateiname, Daten); der Name ist der Vorsatz der Verweise.
-    ``vorlage`` sind die Bögen als Text je Name, ``bausteine`` die
-    Bausteine je Sprache und Name, ohne Sprachordner leer.
+    Liefert ein Wörterbuch mit ``stelle``, ``lebenslauf``, ``vorlage``,
+    ``bausteine`` und ``floskeln``. ``lebenslauf`` sind die Fassungen als
+    Liste von (Name, Dateiname, Daten); der Name ist der Vorsatz der
+    Verweise. ``vorlage`` sind die Bögen als Text je Name, ``bausteine``
+    die Bausteine je Sprache und Name, ``floskeln`` die Floskeln je
+    Sprache (leer ohne ``floskeln.txt``); ohne Sprachordner sind beide
+    leer.
     Wirft ``ValueError`` mit dem Dateinamen, wenn eine Datei nicht
     lesbar oder das YAML ungültig ist.
     """
     ordner = Path(ordner)
     stelle = text_lesen(ordner / STELLE_DATEI)
     lebenslauf = _fassungen_lesen(ordner)
-    boegen, bausteine = _boegen_lesen(ordner)
+    boegen, bausteine, floskeln = _boegen_lesen(ordner)
     return {
         "stelle": stelle,
         "lebenslauf": lebenslauf,
         "vorlage": boegen,
         "bausteine": bausteine,
+        "floskeln": floskeln,
     }
 
 
@@ -97,16 +102,16 @@ def _fassungen_lesen(ordner):
 def _boegen_lesen(ordner):
     """Entweder ``anschreiben.md`` oder der Ordner ``anschreiben/``.
 
-    Liefert den Text je Bogen und die Bausteine je Sprache. Hat
-    ``anschreiben/`` Sprachordner, heißt ein Bogen ``SPRACHE/NAME``;
-    sonst ist der Name der Dateiname ohne Endung, und es gibt keine
-    Bausteine.
+    Liefert den Text je Bogen sowie Bausteine und Floskeln je Sprache.
+    Hat ``anschreiben/`` Sprachordner, heißt ein Bogen ``SPRACHE/NAME``;
+    sonst ist der Name der Dateiname ohne Endung, und es gibt weder
+    Bausteine noch Floskeln.
     """
     datei, unter = ordner / BOGEN_DATEI, ordner / BOGEN_ORDNER
     if not unter.exists() and not unter.is_symlink():
         text = text_lesen(datei)
         bogen_pruefen(text, BOGEN_DATEI)
-        return {"anschreiben": text}, {}
+        return {"anschreiben": text}, {}, {}
     if datei.exists() or datei.is_symlink():
         raise ValueError(
             f"Es gibt {BOGEN_DATEI} und {BOGEN_ORDNER}/; nur eines geht."
@@ -120,6 +125,7 @@ def _boegen_lesen(ordner):
         pfad for pfad in sorted(unter.iterdir())
         if pfad.is_dir() and SPRACHE.fullmatch(pfad.name)
     ]
+    _floskeln_ort_pruefen(unter, sprachen)
     if sprachen:
         return _sprachordner_lesen(unter, sprachen)
     pfade = sorted(unter.glob("*.md"))
@@ -133,11 +139,11 @@ def _boegen_lesen(ordner):
         _name_pruefen(pfad, name)
         boegen[pfad.stem] = text_lesen(pfad, name)
         bogen_pruefen(boegen[pfad.stem], name)
-    return boegen, {}
+    return boegen, {}, {}
 
 
 def _sprachordner_lesen(unter, sprachen):
-    """Bögen ``SPRACHE/NAME`` und Bausteine je Sprache."""
+    """Bögen ``SPRACHE/NAME`` sowie Bausteine und Floskeln je Sprache."""
     for pfad in sorted(unter.iterdir()):
         name = f"{BOGEN_ORDNER}/{pfad.name}"
         if pfad.is_dir() and pfad not in sprachen:
@@ -150,13 +156,15 @@ def _sprachordner_lesen(unter, sprachen):
                 f"{name}: Neben Sprachordnern liegen Bögen nur in einem "
                 "Sprachordner, etwa anschreiben/de/."
             )
-    boegen, bausteine = {}, {}
+    boegen, bausteine, floskeln = {}, {}, {}
     for sprache in sprachen:
         _ohne_links(sprache, f"{BOGEN_ORDNER}/{sprache.name}")
         _nur_markdown(
-            sprache, f"{BOGEN_ORDNER}/{sprache.name}", BAUSTEIN_ORDNER
+            sprache, f"{BOGEN_ORDNER}/{sprache.name}", BAUSTEIN_ORDNER,
+            FLOSKELN_DATEI,
         )
         eigene = bausteine[sprache.name] = _bausteine_lesen(sprache)
+        floskeln[sprache.name] = _floskeln_lesen(sprache)
         pfade = sorted(sprache.glob("*.md"))
         if not pfade:
             raise ValueError(
@@ -174,7 +182,7 @@ def _sprachordner_lesen(unter, sprachen):
                         f"{BOGEN_ORDNER}/{sprache.name}/{BAUSTEIN_ORDNER}/."
                     )
             boegen[f"{sprache.name}/{pfad.stem}"] = text
-    return boegen, bausteine
+    return boegen, bausteine, floskeln
 
 
 def _bausteine_lesen(sprache):
@@ -202,8 +210,29 @@ def _bausteine_lesen(sprache):
     return bausteine
 
 
-def _nur_markdown(ordner, name, unterordner=None):
-    """Nur ``*.md``-Dateien und höchstens der Unterordner ``unterordner``."""
+def _floskeln_lesen(sprache):
+    """Die Floskeln einer Sprache; ohne ``floskeln.txt`` eine leere Liste."""
+    pfad = sprache / FLOSKELN_DATEI
+    if not pfad.exists():
+        return []
+    name = f"{BOGEN_ORDNER}/{sprache.name}/{FLOSKELN_DATEI}"
+    return parse_phrases(text_lesen(pfad, name))
+
+
+def _floskeln_ort_pruefen(unter, sprachen):
+    """``floskeln.txt`` liegt nur direkt in einem Sprachordner."""
+    for pfad in sorted(unter.rglob(FLOSKELN_DATEI)):
+        if pfad.parent not in sprachen:
+            name = pfad.relative_to(unter.parent).as_posix()
+            raise ValueError(
+                f"{name}: {FLOSKELN_DATEI} gehört nur in einen "
+                f"Sprachordner, etwa {BOGEN_ORDNER}/de/{FLOSKELN_DATEI}."
+            )
+
+
+def _nur_markdown(ordner, name, unterordner=None, datei=None):
+    """Nur ``*.md``-Dateien, die Datei ``datei`` und höchstens der
+    Unterordner ``unterordner``."""
     for pfad in sorted(ordner.iterdir()):
         if pfad.is_dir():
             if pfad.name != unterordner:
@@ -213,7 +242,7 @@ def _nur_markdown(ordner, name, unterordner=None):
                         f" außer {unterordner}/." if unterordner else "."
                     )
                 )
-        elif pfad.suffix != ".md":
+        elif pfad.suffix != ".md" and pfad.name != datei:
             raise ValueError(
                 f"{name}/{pfad.name}: Hier sind nur Markdown-Dateien "
                 "(*.md) erlaubt."

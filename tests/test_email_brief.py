@@ -159,7 +159,7 @@ def _brief_ablegen(ordner, email, plaetze=None):
 
     daten = {
         **lesen(SimpleNamespace(workdir=ordner, inputs={})),
-        "bogen": "anschreiben", "email": email,
+        "bogen": "anschreiben", "email": email, "runde": 0,
         "plaetze": plaetze or _brief()["plaetze"],
     }
     return brief_ablegen(SimpleNamespace(workdir=ordner, inputs=daten))

@@ -160,6 +160,7 @@ def _lies_und_lege_ab(ordner, antwort, vorher=None):
     assert ergebnis["event"] == "done", ergebnis
     daten["plaetze"] = antwort["anschreiben"]["plaetze"]
     daten["email"] = OHNE_EMAIL
+    daten["runde"] = ergebnis["runde"]
     ergebnis = brief_ablegen(SimpleNamespace(workdir=ordner, inputs=daten))
     assert ergebnis["event"] == "done", ergebnis
     return eingelesen, (ordner / "ausgabe" / "anschreiben.md").read_text(

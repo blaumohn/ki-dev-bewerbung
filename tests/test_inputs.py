@@ -84,6 +84,8 @@ def _erwartete_laufdaten():
         "answered_questions": [],
         "letter_check_rounds": 0,
         "letter_notes": [],
+        "blind_notes": [],
+        "blind_findings": [], "blind_rejections": 0,
     }
 
 

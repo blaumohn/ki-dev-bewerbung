@@ -13,6 +13,12 @@ andere im Lebenslauf hat das Programm aus deinen Daten übernommen.
 Danach hat ein Brief-Leser den Brief mit einer Liste von Einzelfragen
 gelesen; ein Alarm führte höchstens einmal zu einer Korrektur. Bleibt ein
 Alarm, steht er unter „Übrige Alarme“ (falls vorhanden) mit seinem Zitat.
+Zuletzt hat ein Leser ohne Vorwissen Stelle, Anschreiben und Lebenslauf
+gelesen und offene Fragen beantwortet. Seine Eindrücke stehen unter „Eindruck
+eines Lesers ohne Vorwissen“ (falls vorhanden); sie sind keine Befunde und
+lösen keine Korrektur aus. Ein Zitat ohne Fundstelle ist als „Zitat nicht
+gefunden“ vermerkt. Was du davon ändern willst, gibst du mit brief_aendern
+an den Schreiber; der Leser liest dann die neue Fassung frisch.
 
 Antworte mit genau einem JSON-Objekt:
 - {"event": "freigeben"}

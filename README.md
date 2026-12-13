@@ -248,7 +248,7 @@ der Zahl der noch freien Fragen und schreibt ohne die Frage weiter.
 
 **Runden.** Jede Runde kostet Aufrufe der KI. Ihre Zahl im ganzen Lauf
 begrenzt `max_agent_calls` unter `[limits]` im Profil, damit auch die
-Zahl der Runden; `beispiele/profil.toml` setzt 10, ohne Angabe gilt die
+Zahl der Runden; `beispiele/profil.toml` setzt 14, ohne Angabe gilt die
 Vorgabe von ki-dev (6). Was eine Runde kostet, steht unter
 [Rollen und Kosten](#rollen-und-kosten). Ist die Grenze erreicht, hält
 der Lauf. Erhöhe
@@ -285,13 +285,13 @@ und ruft ki-dev für den alten Lauf nicht auf.
   Meldung ab bei unbekannter Nummer, fehlender oder unvollständiger
   `record.json`, fehlendem `stelle.md`, einer Bewerbung ohne Anschreiben
   und leerem `--hinweis`.
-- Kosten: Ohne Befund 3 Aufrufe der KI (Schreiber, Prüfer, Brief-Leser);
-  die Auswahl entfällt. Befunde und Alarme kosten wie sonst, siehe
+- Kosten: Ohne Befund 4 Aufrufe der KI (Schreiber, Prüfer, Brief-Leser,
+  Leser ohne Vorwissen); die Auswahl entfällt. Befunde und Alarme kosten wie sonst, siehe
   [Rollen und Kosten](#rollen-und-kosten).
 
 ## Rollen und Kosten
 
-Das Profil nennt fünf Rollen. Jede sieht nur, was sie braucht:
+Das Profil nennt sechs Rollen. Jede sieht nur, was sie braucht:
 
 - `auswaehler`: Stelle, alle Lebenslauf-Fassungen mit ihren Verweisen
   und alle Anschreiben-Bögen, dazu Befunde zur letzten Auswahl und nach
@@ -321,6 +321,13 @@ Das Profil nennt fünf Rollen. Jede sieht nur, was sie braucht:
   Er beantwortet jede Frage einzeln mit `yes` oder `no` und zitiert bei
   `yes` die Stelle wörtlich; er ändert und schlägt nichts vor. Er sieht
   nur `id` und Frage, nicht welche Antwort ein Alarm ist.
+- `blind_reader`: Stelle, das zusammengesetzte Anschreiben wie an der
+  Freigabe und die gebaute Fassung, dazu die offenen Fragen aus
+  `bewerbung_ops/blind_questions.yaml`, jedes Mal in frischer Sitzung. Er
+  liest wie jemand aus der Personalabteilung ohne Vorwissen. Er sieht keine
+  Belege, bestätigten Angaben, Hinweise, Befunde oder Antworten der
+  Fragenliste. Er soll ein starkes Modell sein, möglichst ein anderes als der
+  Schreiber.
 
 **Fragenliste zum Brief.** Nach der Prüfung (und nach der Rückfrage zu
 unbelegten Aussagen) liest der `letter_checker` den Brief mit den
@@ -339,6 +346,28 @@ ersetzt gezielt Sätze. Der Brief geht danach durch Ablage und Prüfer und
 noch einmal zur Fragenliste. Bleibt ein Alarm, korrigiert niemand weiter:
 Die Freigabe nennt ihn unter „Übrige Alarme“ mit Zitat, und du
 entscheidest.
+
+**Leser ohne Vorwissen.** Nach der Fragenliste (und nur mit Anschreiben)
+liest der `blind_reader` Stelle, Anschreiben und Lebenslauf und beantwortet
+vier offene Fragen: Was weiß er nach dem ersten Absatz über die Person und
+ihren Grund (`first_paragraph`), wo stockt er (`stumbles`), würde er
+einladen (`invite`) und welche wichtige Anforderung der Stelle fehlt im
+Lebenslauf (`resume_gap`). Je Frage antwortet er mit `id`, `text` und
+`quotes` (Liste, darf leer sein). Das Programm weist die Antwort mit einer
+Meldung ab, wenn eine Frage fehlt, doppelt steht oder eine `id` unbekannt
+ist; der Leser antwortet dann genau einmal erneut. Ist auch die zweite
+Antwort abgewiesen, geht der Lauf ohne Eindrücke zur Freigabe, die die
+Meldung zeigt; nach `brief_aendern` zählt es neu. Ein leeres Zitat und ein
+Zitat, das nicht wörtlich (Leerraum vereinheitlicht) in Anschreiben,
+Lebenslauf oder Stelle steht, ist nie gefunden. Die Freigabe zeigt ein
+solches Zitat als „Zitat nicht gefunden“; es hält den Lauf nicht an.
+
+Die Freigabe zeigt die Eindrücke im Abschnitt „Eindruck eines Lesers ohne
+Vorwissen“ nach den übrigen Alarmen, mit dem Satz, dass sie keine Befunde
+sind. Sie lösen keine Korrektur aus und zählen keine Runde; was du davon
+ändern willst, gibst du mit `brief_aendern` an den Schreiber. Danach (und
+nach `aendern`) liest eine frische Sitzung die neue Fassung; die Eindrücke
+der früheren sind weg.
 
 **E-Mail.** Der Schreiber gibt in `email` die Felder `kanal`
 (`email` oder `ausgeschlossen`), `fundstelle`, `an`, `kennzahl`,
@@ -370,17 +399,20 @@ Runde; wiederholt sich der Fehler, endet die Schleife erst an
 
 Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
 
-- eine Runde ohne Befund: 4 (Auswahl, Schreiber, Prüfer, Brief-Leser);
-  ohne Anschreiben 2 (Auswahl, Prüfer);
+- eine Runde ohne Befund: 5 (Auswahl, Schreiber, Prüfer, Brief-Leser,
+  Leser ohne Vorwissen); ohne Anschreiben 2 (Auswahl, Prüfer);
 - jede Korrekturrunde des Prüfers: 2 (Schreiber oder Korrektor, Prüfer);
-  den Brief-Leser ruft erst die Prüfung ohne Befund;
+  die beiden Leser ruft erst die Prüfung ohne Befund;
 - ein Alarm der Fragenliste: eine Korrektur, also 3 mehr (Schreiber oder
-  Korrektor, Prüfer, zweiter Aufruf des Brief-Lesers); danach keine
-  weitere, je Auswahl und je Hinweis höchstens diese eine;
+  Korrektor, Prüfer, zweiter Aufruf des Brief-Lesers); der Leser ohne
+  Vorwissen liest erst danach, einmal; danach keine weitere Korrektur, je
+  Auswahl und je Hinweis höchstens diese eine;
 - jeder Befund zur Auswahl: 3 (Auswahl, Schreiber, Prüfer);
-- jeder Hinweis mit `aendern`: wieder 4, dazu seine Korrekturrunden;
-- jeder Hinweis mit `brief_aendern`: 3 (Schreiber, Prüfer, Brief-Leser),
-  dazu seine Korrekturrunden;
+- jeder Hinweis mit `aendern`: wieder 5, dazu seine Korrekturrunden;
+- jeder Hinweis mit `brief_aendern`: 4 (Schreiber, Prüfer, Brief-Leser,
+  Leser ohne Vorwissen), dazu seine Korrekturrunden;
+- die Neufrage nach einer abgewiesenen Antwort des Lesers ohne Vorwissen: 1,
+  je Durchgang höchstens einmal;
 - jede Rückfrage: 0, erst die Streichungen danach kosten die Aufrufe der
   Rolle, an die sie gehen;
 - jede Frage des Schreibers: 1 zusätzlicher Aufruf des Schreibers, denn
@@ -392,7 +424,7 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
   die nachbessert.
 
 Ein Lauf mit einer Korrekturrunde und einem Hinweis braucht also
-4 + 2 + 4 = 10 Aufrufe. `beispiele/profil.toml` setzt 12 und lässt so
+5 + 2 + 5 = 12 Aufrufe. `beispiele/profil.toml` setzt 14 und lässt so
 Reserve für zwei Fehlschläge, etwa einen Ersetzungsfehler und einen
 Befund der Ablage. Der
 Schreiber ist teuer und wird selten gerufen; wer mehr Korrekturrunden

@@ -13,6 +13,7 @@ from .auswahl import (
     auswahl_befunde,
     bauen_mit_werten,
 )
+from .blind_read import evaluate_blind_read as evaluate_blind_read
 from .confirmation import decide as decide
 from .email import email_befunde, email_text
 from .evidence import befunde

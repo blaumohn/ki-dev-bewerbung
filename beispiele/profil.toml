@@ -44,13 +44,23 @@ executor = "claude"
 model = "MODELL"
 effort = "low"
 
+# Der Leser ohne Vorwissen sieht nur Stelle, fertiges Anschreiben und gebaute
+# Fassung, jedes Mal in frischer Sitzung, und beantwortet offene Fragen mit
+# Zitaten. Seine Eindrücke stehen nur in der Freigabe; er löst keine
+# Korrektur aus. Er soll ein starkes Modell sein, möglichst ein anderes als
+# der Schreiber; ein Aufruf je Durchgang nach der Fragenliste.
+[blind_reader]
+executor = "claude"
+model = "MODELL"
+effort = "medium"
+
 # Jeder Aufruf einer Rolle zählt; die Grenze gilt für den ganzen Lauf.
-# Ohne Befund kostet eine Runde 4 Aufrufe (Auswahl, Schreiber, Prüfer,
-# Brief-Leser), jede Korrekturrunde des Prüfers 2 mehr (Schreiber oder
-# Korrektor, Prüfer; den Brief-Leser ruft erst die Prüfung ohne Befund),
-# jeder Fehlschlag (Ersetzungsfehler, Befund der
+# Ohne Befund kostet eine Runde 5 Aufrufe (Auswahl, Schreiber, Prüfer,
+# Brief-Leser, Leser ohne Vorwissen), jede Korrekturrunde des Prüfers 2
+# mehr (Schreiber oder Korrektor, Prüfer; die beiden Leser ruft erst die
+# Prüfung ohne Befund), jeder Fehlschlag (Ersetzungsfehler, Befund der
 # Ablage) 1. Ein Lauf mit einer Korrekturrunde und einem Hinweis braucht
-# 4 + 2 + 4 = 10; mit Reserve für zwei Fehlschläge 10 + 2 = 12. Vorgabe
+# 5 + 2 + 5 = 12; mit Reserve für zwei Fehlschläge 12 + 2 = 14. Vorgabe
 # von ki-dev: 6.
 [limits]
-max_agent_calls = 12
+max_agent_calls = 14

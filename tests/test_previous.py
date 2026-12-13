@@ -48,8 +48,8 @@ def test_lauf_ab_previous_ruft_die_auswahl_nicht(gross):
     status = _starte(gross, _previous())
 
     assert status["state"] == "freigabe"
-    # Schreiber, Prüfer und Brief-Leser, je einmal.
-    assert status["usage"]["calls"] == 3
+    # Schreiber, Prüfer, Brief-Leser und Leser ohne Vorwissen, je einmal.
+    assert status["usage"]["calls"] == 4
     assert gross.uebergaben(ROLLENTEXT) == []
     wege = _wege(gross)
     assert ("einlesen", "revise", "previous") in wege

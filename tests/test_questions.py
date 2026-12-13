@@ -88,8 +88,8 @@ def test_writer_is_called_again_and_sees_answer_as_confirmed(fall):
     ersterbrief, zweiter = fall.uebergaben(SCHREIBER_TEXT)
     assert BLOCK not in ersterbrief
     assert _angabe(ANTWORT) in zweiter
-    # Nach der Antwort: Schreiber, Prüfer und Brief-Leser.
-    assert status["usage"]["calls"] == aufrufe + 3
+    # Nach der Antwort: Schreiber, Prüfer, Brief-Leser, Leser ohne Vorwissen.
+    assert status["usage"]["calls"] == aufrufe + 4
     wege = _wege(fall)
     assert ("question", "answered", "answering") in wege
     assert ("answering", "done", "brief") in wege
@@ -138,7 +138,7 @@ def test_run_without_question_takes_the_same_states_as_before(fall):
     assert [ziel for _, _, ziel in _wege(fall)] == [
         "auswahl", "auswahl_ablage", "brief", "brief_ablage", "pruefung",
         "auswertung", "letter_gate", "letter_check", "letter_check_result",
-        "freigabe",
+        "blind_read", "blind_result", "freigabe",
     ]
 
 
@@ -274,7 +274,7 @@ def test_invalid_answer_is_rejected_and_run_stays(fall, antwort):
     assert not fall.confirmed_file.exists()
     status = _answer(fall, (1, ANTWORT))
     assert status["state"] == "freigabe"
-    assert status["usage"]["calls"] == aufrufe + 3
+    assert status["usage"]["calls"] == aufrufe + 4
 
 
 GEHEIM = "Geheimer Eintrag."

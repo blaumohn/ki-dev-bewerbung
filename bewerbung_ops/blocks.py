@@ -7,6 +7,13 @@ import yaml
 
 from .anschreiben import zusammensetzen
 from .auswahl import mit_verweisen
+from .blind_blocks import (
+    blind_findings,
+    blind_letter,
+    blind_notes,
+    blind_notice,
+    blind_questions,
+)
 from .block_teile import befundliste as _befundliste
 from .email import AUSGESCHLOSSEN
 from .letter_check_blocks import letter_notes, letter_questions
@@ -333,6 +340,11 @@ BLOCKS = {
     "hint_findings": _hint_findings,
     "letter_questions": letter_questions,
     "letter_notes": letter_notes,
+    "blind_letter": blind_letter,
+    "blind_questions": blind_questions,
+    "blind_findings": blind_findings,
+    "blind_notes": blind_notes,
+    "blind_notice": blind_notice,
     "freigabe_anschreiben": _freigabe_anschreiben,
     "freigabe_markdown": _freigabe_markdown,
 }

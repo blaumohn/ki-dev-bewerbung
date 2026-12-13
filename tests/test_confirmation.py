@@ -78,18 +78,20 @@ def test_all_confirmed_goes_to_approval_with_only_the_letter_check(fall):
     status = _answer(fall, [1, 2])
 
     assert status["state"] == "freigabe"
-    # Nur die Fragenliste zum Brief ruft die KI; Auswahl, Schreiber und
-    # Prüfer nicht.
-    assert status["usage"]["calls"] == aufrufe + 1
+    # Nur die Fragenliste zum Brief und der Leser ohne Vorwissen rufen die
+    # KI; Auswahl, Schreiber und Prüfer nicht.
+    assert status["usage"]["calls"] == aufrufe + 2
     assert _entries(fall) == [{"text": UNBELEGT}, {"text": FREI}]
     ablauf = json.loads((fall.ordner / "eingabe/ablauf.json").read_text("utf-8"))
     assert ablauf["confirmed_file"] == str(fall.confirmed_file)
-    assert _wege(fall)[-5:] == [
+    assert _wege(fall)[-7:] == [
         ("confirmation", "decided", "decision"),
         ("decision", "ok", "letter_gate"),
         ("letter_gate", "with_letter", "letter_check"),
         ("letter_check", "done", "letter_check_result"),
-        ("letter_check_result", "ok", "freigabe"),
+        ("letter_check_result", "ok", "blind_read"),
+        ("blind_read", "done", "blind_result"),
+        ("blind_result", "done", "freigabe"),
     ]
 
 
@@ -196,9 +198,9 @@ def test_invalid_answer_is_rejected_and_run_stays(fall, antwort):
 
     assert not fall.confirmed_file.exists()
     status = _answer(fall, [1, 2])
-    # Eine abgewiesene Antwort kostet nichts; danach nur der Brief-Leser.
+    # Eine abgewiesene Antwort kostet nichts; danach nur die beiden Leser.
     assert (status["state"], status["usage"]["calls"]) == (
-        "freigabe", aufrufe + 1,
+        "freigabe", aufrufe + 2,
     )
 
 

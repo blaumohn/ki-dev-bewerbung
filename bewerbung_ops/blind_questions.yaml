@@ -1,0 +1,14 @@
+# Offene Fragen an den Leser ohne Vorwissen (blind_read.py).
+# Der Rollentext nennt keine Beispiele für Fehler.
+- id: first_paragraph
+  question: >-
+    Was weißt du nach dem ersten Absatz über die Person und ihren Grund?
+- id: stumbles
+  question: >-
+    Wo stockst du, was klingt seltsam, übertrieben oder missverständlich?
+- id: invite
+  question: >-
+    Würdest du einladen? Was spricht dafür, was dagegen?
+- id: resume_gap
+  question: >-
+    Welche wichtige Anforderung der Stelle findest du im Lebenslauf nicht?

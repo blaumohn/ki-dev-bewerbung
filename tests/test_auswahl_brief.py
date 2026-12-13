@@ -48,7 +48,7 @@ def test_lauf_geht_ueber_auswahl_brief_und_pruefung_zur_freigabe(fall):
     assert [w[0] for w in _wege(fall)] == [
         "einlesen", "auswahl", "auswahl_ablage", "brief", "brief_ablage",
         "pruefung", "auswertung", "letter_gate", "letter_check",
-        "letter_check_result",
+        "letter_check_result", "blind_read", "blind_result",
     ]
     assert sorted(p.name for p in fall.ausgabe.iterdir()) == [
         "anschreiben.md", "lebenslauf.yaml", "vorschlag.yaml",
@@ -71,6 +71,7 @@ def test_auswahl_und_brief_sind_eigene_zustaende_und_rollen():
     assert rollen["nachbesserung"] == "korrektor"
     assert set(ablauf["roles"]) == {
         "auswaehler", "schreiber", "pruefer", "korrektor", "letter_checker",
+        "blind_reader",
     }
     assert ablauf["roles"]["pruefer"] == {
         "beads": "none", "worktree": "read", "purpose": "review",
@@ -80,6 +81,7 @@ def test_auswahl_und_brief_sind_eigene_zustaende_und_rollen():
     profil = tomllib.loads((BEISPIELE / "profil.toml").read_text("utf-8"))
     assert {
         "auswaehler", "schreiber", "pruefer", "korrektor", "letter_checker",
+        "blind_reader",
     } <= set(profil)
 
 

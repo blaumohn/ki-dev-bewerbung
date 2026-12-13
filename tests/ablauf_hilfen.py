@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
+from blind_hilfen import OHNE_EINDRUCK
 
 from bewerbung_ops.anschreiben import (
     plaetze,
@@ -140,9 +141,11 @@ class Fall:
         return json.loads(ergebnis.stdout)
 
     def starte(self, *antworten, schreiber=None, pruefer=(OHNE_BEFUND,),
-               korrektor=(), letter_checker=OHNE_ALARM, ordner=None):
+               korrektor=(), letter_checker=OHNE_ALARM,
+               blind_reader=OHNE_EINDRUCK, ordner=None):
         """Lauf mit den Antworten von Auswahl, Schreiber, Prüfer,
-        Korrektor und Brief-Leser (ohne Angabe ohne Alarm).
+        Korrektor, Brief-Leser (ohne Angabe ohne Alarm) und Leser ohne
+        Vorwissen.
 
         Eine Antwort aus ``_antwort`` trägt die Plätze ihres Briefs mit;
         ohne ``schreiber`` füllt der Schreiber jedes Mal die Plätze der
@@ -163,6 +166,7 @@ class Fall:
             "auswaehler": auswahl, "schreiber": schreiber,
             "pruefer": pruefer, "korrektor": korrektor,
             "letter_checker": letter_checker,
+            "blind_reader": blind_reader,
         }
         profil.write_text(_profil(self.ordner, rollen), "utf-8")
         return self.rufe(

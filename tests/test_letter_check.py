@@ -1,7 +1,6 @@
 """Fragenliste im Ablauf: Rolle letter_checker, eine Korrektur, Freigabe."""
 
 import json
-import re
 import tomllib
 from types import SimpleNamespace
 
@@ -27,6 +26,7 @@ from ablauf_hilfen import (
     _pruefung,
     _unsupported,
 )
+from blind_hilfen import freigabe_meldung
 
 from bewerbung_ops import letter_gate
 from bewerbung_ops.letter_check import read_letter_questions
@@ -47,17 +47,6 @@ def _alarm(zitat=WIEDERHOLUNG):
 
 def _korrektur():
     return _ersetzung((WIEDERHOLUNG, ERSATZ))
-
-
-def _freigabe_meldung(fall):
-    """Die letzte Meldung der Freigabe, wie der Mensch sie liest."""
-    dateien = [
-        p for p in (fall.laufordner / "inbox").glob("*.md")
-        if "Antworte mit genau einem JSON-Objekt" in p.read_text("utf-8")
-        and "freigeben" in p.read_text("utf-8")
-    ]
-    letzte = max(dateien, key=lambda p: int(re.search(r":(\d+)-", p.name)[1]))
-    return letzte.read_text("utf-8")
 
 
 def _anzahl(fall, kante=KANTE):
@@ -86,11 +75,13 @@ def test_ohne_alarm_ruft_die_rolle_einmal_und_haelt_in_freigabe(fall):
     assert ("pruefung", "done", "auswertung") in wege
     assert ("auswertung", "ok", "letter_gate") in wege
     assert ("letter_gate", "with_letter", "letter_check") in wege
-    assert wege[-2:] == [
+    assert wege[-4:] == [
         ("letter_check", "done", "letter_check_result"),
-        ("letter_check_result", "ok", "freigabe"),
+        ("letter_check_result", "ok", "blind_read"),
+        ("blind_read", "done", "blind_result"),
+        ("blind_result", "done", "freigabe"),
     ]
-    assert "## Übrige Alarme" not in _freigabe_meldung(fall)
+    assert "## Übrige Alarme" not in freigabe_meldung(fall)
 
 
 def test_alarm_fuehrt_zu_einer_korrektur_mit_befund_und_zitat(fall):
@@ -105,7 +96,7 @@ def test_alarm_fuehrt_zu_einer_korrektur_mit_befund_und_zitat(fall):
     assert WIEDERHOLUNG not in _abgelegt(fall)[1]
     zweite = fall.uebergaben(LETTER_TEXT)[1]
     assert ERSATZ in zweite
-    assert "## Übrige Alarme" not in _freigabe_meldung(fall)
+    assert "## Übrige Alarme" not in freigabe_meldung(fall)
 
 
 def test_bleibt_der_alarm_haelt_der_lauf_ohne_weitere_korrektur(fall):
@@ -116,8 +107,8 @@ def test_bleibt_der_alarm_haelt_der_lauf_ohne_weitere_korrektur(fall):
     assert status["state"] == "freigabe"
     assert _anzahl(fall) == 1
     assert len(fall.uebergaben(LETTER_TEXT)) == 2
-    assert _wege(fall)[-1] == ("letter_check_result", "ok", "freigabe")
-    meldung = _freigabe_meldung(fall)
+    assert ("letter_check_result", "ok", "blind_read") in _wege(fall)
+    meldung = freigabe_meldung(fall)
     assert "## Übrige Alarme" in meldung
     assert f"- {FINDING} Fundstelle: „{ERSATZ}“" in meldung
 
@@ -148,7 +139,7 @@ def test_nach_aendern_ist_wieder_eine_korrektur_moeglich(fall):
     assert status["state"] == "freigabe"
     assert _anzahl(fall) == 2
     assert len(fall.uebergaben(LETTER_TEXT)) == 4
-    assert "## Übrige Alarme" not in _freigabe_meldung(fall)
+    assert "## Übrige Alarme" not in freigabe_meldung(fall)
 
 
 def test_nach_brief_aendern_ist_wieder_eine_korrektur_moeglich(fall):
@@ -182,7 +173,7 @@ def test_nach_bestaetigen_aller_aussagen_laeuft_die_fragenliste(fall):
     assert status["state"] == "freigabe"
     assert len(fall.uebergaben(LETTER_TEXT)) == 1
     assert ("decision", "ok", "letter_gate") in _wege(fall)
-    assert _wege(fall)[-1] == ("letter_check_result", "ok", "freigabe")
+    assert ("letter_check_result", "ok", "blind_read") in _wege(fall)
 
 
 def test_erfundenes_zitat_loest_keine_korrektur_aus(fall):
@@ -196,7 +187,7 @@ def test_erfundenes_zitat_loest_keine_korrektur_aus(fall):
     assert status["state"] == "freigabe"
     assert _anzahl(fall) == 0
     assert len(fall.uebergaben(LETTER_TEXT)) == 1
-    assert "## Übrige Alarme" not in _freigabe_meldung(fall)
+    assert "## Übrige Alarme" not in freigabe_meldung(fall)
 
 
 def test_ohne_anschreiben_entfaellt_die_fragenliste(fall):

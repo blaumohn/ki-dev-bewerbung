@@ -10,6 +10,7 @@ from pathlib import Path
 
 import yaml
 
+from .quotes import normalized
 from .routing import route
 from .validierung import pruefen
 
@@ -71,9 +72,14 @@ def _check_unique_ids(questions):
 
 
 def letter_check_reset():
-    """Zähler und Hinweise der Fragenliste für eine neue Auswahl oder einen
-    neuen Hinweis: wieder eine Korrektur möglich, keine alten Hinweise."""
-    return {"letter_check_rounds": 0, "letter_notes": []}
+    """Zähler und Hinweise der Fragenliste und die Eindrücke des Lesers ohne
+    Vorwissen für eine neue Auswahl oder einen neuen Hinweis: wieder eine
+    Korrektur und eine Neufrage des Lesers möglich, keine alten Hinweise,
+    keine alten Eindrücke und Meldungen."""
+    return {
+        "letter_check_rounds": 0, "letter_notes": [], "blind_notes": [],
+        "blind_findings": [], "blind_rejections": 0,
+    }
 
 
 def letter_gate(context):
@@ -123,7 +129,7 @@ def evaluate_letter_check(context):
 
 def alarm_findings(questions, answers, plaetze):
     """Je Alarm ein Befund: ``finding`` der Frage, bei ``yes`` mit Zitat."""
-    texts = [_normalized(text) for text in plaetze.values()]
+    texts = [normalized(text) for text in plaetze.values()]
     given = {}
     for answer in answers:
         given.setdefault(answer["id"], answer)
@@ -140,7 +146,7 @@ def _effective_answer(answer, texts):
     """``yes`` nur mit nicht leerem Zitat, das wörtlich im Brief steht."""
     if answer is None or answer["answer"] != "yes":
         return "no"
-    quote = _normalized(answer["quote"])
+    quote = normalized(answer["quote"])
     if quote and any(quote in text for text in texts):
         return "yes"
     return "no"
@@ -149,9 +155,4 @@ def _effective_answer(answer, texts):
 def _finding(question, answer, effective):
     if effective == "no":
         return question["finding"]
-    return f"{question['finding']} Fundstelle: „{_normalized(answer['quote'])}“"
-
-
-def _normalized(text):
-    """Leerraum vereinheitlicht: jede Folge wird ein Leerzeichen."""
-    return " ".join(text.split())
+    return f"{question['finding']} Fundstelle: „{normalized(answer['quote'])}“"

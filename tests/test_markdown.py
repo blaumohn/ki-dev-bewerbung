@@ -67,26 +67,33 @@ def test_befehl_mit_cd_laeuft_aus_jedem_ordner(tmp_path):
 
 
 MEHRSPRACHIG = {
-    "titel": {"default": "Entwicklung", "en": "Development"},
-    "punkte": [{"default": "Tests", "en": "Testing", "de-at": "Prüfungen"}],
+    "titel": {"default": "R&D", "de": "Entwicklung", "en": "Development"},
+    "punkte": [
+        {"default": "QA", "de": "Tests", "en": "Testing", "de-at": "Prüfungen"}
+    ],
     "ort": {"stadt": "Musterstadt", "en": "Sample City"},
+    "kontakt": {"default": "info@example.org", "de": "Büro"},
+    "sprachlos": {"default": "info@example.org"},
 }
 
 
 @pytest.mark.parametrize(
-    ("sprache", "titel", "punkt"),
+    ("sprache", "titel", "punkt", "kontakt"),
     [
-        ("en", "Development", "Testing"),
-        ("fr", "Entwicklung", "Tests"),
-        (None, "Entwicklung", "Tests"),
-        ("de-AT", "Entwicklung", "Prüfungen"),
+        ("en", "Development", "Testing", "info@example.org"),
+        ("de", "Entwicklung", "Tests", "Büro"),
+        ("fr", "R&D", "QA", "info@example.org"),
+        (None, "R&D", "QA", "info@example.org"),
+        ("de-AT", "R&D", "Prüfungen", "info@example.org"),
     ],
 )
-def test_mehrsprachige_werte(sprache, titel, punkt):
+def test_mehrsprachige_werte(sprache, titel, punkt, kontakt):
     text = markdown(MEHRSPRACHIG, sprache)
 
     assert f"# titel\n\n{titel}\n" in text
     assert f"# punkte\n\n- {punkt}\n" in text
+    assert f"# kontakt\n\n{kontakt}\n" in text
+    assert "# sprachlos\n\ninfo@example.org\n" in text
     # Andere Schlüssel als default und Sprachkürzel: nicht mehrsprachig.
     assert "## stadt" not in text
     assert "stadt: Musterstadt\n\nen: Sample City" in text
@@ -94,6 +101,19 @@ def test_mehrsprachige_werte(sprache, titel, punkt):
 
 def test_mehrsprachig_ohne_default_gilt_der_einzige_wert():
     assert markdown({"a": {"de": "Haus"}}, "en") == "# a\n\nHaus\n"
+
+
+def test_mehrere_sprachen_ohne_treffer_und_default_bleiben_zuordnung():
+    text = markdown({"a": {"de": "Haus", "en": "House"}}, "fr")
+
+    assert text == "# a\n\nde: Haus\n\nen: House\n"
+
+
+def test_anzeige_importiert_keine_eigene_erkennung():
+    quelle = (WURZEL / "bewerbung" / "markdown.py").read_text("utf-8")
+
+    assert "SPRACHKUERZEL" not in quelle
+    assert "a-z]{2}" not in quelle
 
 
 def test_sprache_als_argument(tmp_path):
@@ -105,8 +125,8 @@ def test_sprache_als_argument(tmp_path):
     ohne = _rufe(str(datei))
 
     assert "# titel\n\nDevelopment\n" in mit_en.stdout
-    assert "# titel\n\nEntwicklung\n" in mit_fr.stdout
-    assert "# titel\n\nEntwicklung\n" in ohne.stdout
+    assert "# titel\n\nR&D\n" in mit_fr.stdout
+    assert "# titel\n\nR&D\n" in ohne.stdout
     assert "stadt: Musterstadt" in ohne.stdout
 
 

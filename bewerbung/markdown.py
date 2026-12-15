@@ -3,16 +3,17 @@
 Schlüssel der obersten Ebene werden Überschriften, tiefere Zuordnungen
 Unterüberschriften oder Zeilen ``Schlüssel: Wert``, Listen Punkte.
 Ja/Nein-Felder fallen weg. Eine Zuordnung nur aus ``default`` und
-Sprachkürzeln (de, en, de-at) ist ein mehrsprachiger Wert: es gilt die
-Sprache, sonst ``default``, sonst der einzige Wert.
+Sprachkürzeln (de, en, de-at) ist ein mehrsprachiger Wert (Sprachkarte,
+siehe ``lang_map``): es gilt die Sprache, sonst ``default``, sonst der
+einzige Wert.
 """
 
 import re
 
 import yaml
 
-SPRACHKUERZEL = re.compile(r"[a-z]{2}(-[a-z]{2})?")
-VORGABE = "default"
+import lang_map
+
 # Zeichen, die Markdown sonst als Auszeichnung oder HTML liest.
 AUSZEICHNUNG = re.compile(r"([\\`*<\[\]])")
 
@@ -32,27 +33,14 @@ def markdown(daten, sprache=None):
     return "\n\n".join(_bloecke(daten, 1, sprache)) + "\n"
 
 
-def mehrsprachig(wert):
-    """Ob ``wert`` eine Zuordnung nur aus default und Sprachkürzeln ist."""
-    return (
-        isinstance(wert, dict) and bool(wert)
-        and all(
-            isinstance(s, str)
-            and (s == VORGABE or SPRACHKUERZEL.fullmatch(s.lower()))
-            for s in wert
-        )
-    )
-
-
 def aufloesen(wert, sprache):
     """Wert der Sprache, sonst default, sonst der einzige Wert; sonst
     bleibt die Zuordnung, wie sie ist."""
-    if not mehrsprachig(wert):
+    if not lang_map.is_lang_map(wert):
         return wert
-    nach_kuerzel = {s.lower(): w for s, w in wert.items()}
-    for schluessel in (sprache, VORGABE):
-        if schluessel in nach_kuerzel:
-            return nach_kuerzel[schluessel]
+    treffer = lang_map.lookup(wert, sprache)
+    if treffer is not None:
+        return treffer[1]
     if len(wert) == 1:
         return next(iter(wert.values()))
     return wert

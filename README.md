@@ -827,9 +827,11 @@ Arbeitsordner einer Bewerbung. Der Befehl kennt kein Schema: Schlüssel
 der obersten Ebene werden Überschriften, tiefere Zuordnungen
 Unterüberschriften oder Zeilen „Schlüssel: Wert“, Listen Punkte;
 Ja/Nein-Felder fallen weg. Eine Zuordnung nur aus `default` und
-Sprachkürzeln wie `de`, `en` oder `de-at` gilt als mehrsprachiger Wert:
-Es gilt der Wert der Sprache aus `--sprache`, sonst `default`, sonst
-der einzige Wert. Ohne `--sprache` gilt `default`. Eine fehlende oder
+Sprachkürzeln wie `de`, `en` oder `de-at` mit Text als Werten gilt als
+mehrsprachiger Wert (Sprachkarte, Modul `lang_map.py`): Es gilt der Wert
+der Sprache aus `--sprache`, sonst der Wert unter `default`, sonst der
+einzige Wert. `default` ist sprachneutraler Text und gilt für jede
+Sprache. Ohne `--sprache` gilt `default`. Eine fehlende oder
 ungültige Datei meldet der Befehl mit Exitcode 1.
 
 Die Freigabe-Meldung nennt den Befehl für die Bewerbung mit vollem

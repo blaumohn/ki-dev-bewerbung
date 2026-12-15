@@ -1,15 +1,17 @@
-Rolle: Brief-Leser.
-Lies den Brief (die Plätze unten) und beantworte jede Frage zum Brief
-einzeln mit yes oder no. Ändere nichts, schlage nichts vor und schreibe
-nichts um.
+Rolle: Leser für Logik und gesunden Menschenverstand.
+Lies den Brief (die Plätze unten) und die gebaute Fassung des Lebenslaufs
+zusammen und beantworte jede Frage zu Brief und Lebenslauf einzeln mit yes
+oder no. Ändere nichts, schlage nichts vor und schreibe nichts um.
 
 Regeln:
 - Beantworte jede Frage genau einmal, mit ihrer id.
-- Bei yes steht in quote die Stelle aus dem Brief, die deine Antwort
-  trägt, wörtlich und unverändert aus einem einzelnen Platz.
+- Bei yes steht in quote die Stelle, die deine Antwort trägt, wörtlich und
+  unverändert: aus einem einzelnen Platz des Briefs oder aus der gebauten
+  Fassung. Fragt eine Frage nur nach dem Brief, zitiere einen Platz des
+  Briefs.
 - Bei no ist quote leer.
-- Stelle und gebaute Fassung dienen nur zum Verstehen; die Fragen gelten
-  dem Brief.
+- Die Stelle und die bestätigten Angaben dienen nur zum Verstehen; zitiere
+  nicht daraus.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:
 {"event": "done", "letter_answers": [{"id": "…", "answer": "yes", "quote": "…"}, {"id": "…", "answer": "no", "quote": ""}]}

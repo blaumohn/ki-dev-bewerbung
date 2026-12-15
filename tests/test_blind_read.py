@@ -72,11 +72,11 @@ def test_leser_wird_einmal_nach_der_fragenliste_gerufen_und_haelt_in_freigabe(
 
 
 def test_eindruck_steht_nach_den_uebrigen_alarmen_vor_dem_lebenslauf(fall):
-    alarm = _letter_check("repeated", zitat=ZITAT)
+    alarm = _letter_check("same_facts", zitat=ZITAT)
     status = fall.starte(
         _antwort(), schreiber=(_brief(ERSTER_BRIEF), _ersetzung((ZITAT, ERSATZ))),
         pruefer=(OHNE_BEFUND,) * 2,
-        letter_checker=(alarm, _letter_check("repeated", zitat=ERSATZ)),
+        letter_checker=(alarm, _letter_check("same_facts", zitat=ERSATZ)),
     )
 
     meldung = freigabe_meldung(fall)
@@ -124,8 +124,8 @@ def test_uebergabe_zeigt_nichts_von_belegen_bestaetigtem_hinweisen_und_alarmen(
             OHNE_BEFUND, OHNE_BEFUND,
         ),
         letter_checker=(
-            _letter_check("repeated", zitat=ZITAT),
-            _letter_check("repeated", zitat=ERSATZ), _letter_check(),
+            _letter_check("same_facts", zitat=ZITAT),
+            _letter_check("same_facts", zitat=ERSATZ), _letter_check(),
         ),
     )
     gross.rufe(
@@ -139,7 +139,7 @@ def test_uebergabe_zeigt_nichts_von_belegen_bestaetigtem_hinweisen_und_alarmen(
     verboten = [
         BELEG, "lebenslauf:kenntnisse.0.wert", "## Belege",
         "## Vom Menschen bestätigte Angaben", "## Hinweis des Menschen",
-        HINWEIS, "## Fragen zum Brief", "## Übrige Alarme", "Fundstelle",
+        HINWEIS, "## Fragen zu Brief und Lebenslauf", "## Übrige Alarme", "Fundstelle",
         "## Befunde", "## Fragen an den Menschen",
         *(f["question"] for f in read_letter_questions()),
         *(f["finding"] for f in read_letter_questions()),

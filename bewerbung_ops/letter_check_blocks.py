@@ -1,4 +1,4 @@
-"""Kontextblöcke zur Fragenliste zum Brief.
+"""Kontextblöcke zur Fragenliste zu Brief und Lebenslauf.
 
 ``letter_questions`` gehört zur Übergabe an die Rolle ``letter_checker``,
 ``letter_notes`` zur Freigabe. Wie ``blocks`` importiert dieses Modul kein
@@ -14,7 +14,7 @@ def letter_questions(_turn):
 
     Die Rolle soll nicht wissen, welche Antwort der Alarm ist.
     """
-    zeilen = ["", "## Fragen zum Brief", ""]
+    zeilen = ["", "## Fragen zu Brief und Lebenslauf", ""]
     zeilen += [
         f"- {frage['id']}: {frage['question']}"
         for frage in read_letter_questions()

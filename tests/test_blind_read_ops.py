@@ -68,6 +68,17 @@ def test_ungueltige_liste_wird_mit_dateiname_und_feldpfad_abgelehnt(
         read_blind_questions(_liste(tmp_path, daten))
 
 
+def test_fuenf_fragen_werden_mit_dateiname_feldpfad_und_obergrenze_abgewiesen(
+    tmp_path,
+):
+    fragen = [{"id": f"f{n}", "question": f"Wert {n}?"} for n in range(5)]
+
+    with pytest.raises(ValueError) as fehler:
+        read_blind_questions(_liste(tmp_path, fragen))
+
+    assert str(fehler.value) == "fragen.yaml: blind_questions: höchstens 4 Fragen"
+
+
 def test_alle_fragen_genau_einmal_ergeben_done_mit_eindruecken(tmp_path):
     ergebnis = _lauf(tmp_path, _antworten())
 

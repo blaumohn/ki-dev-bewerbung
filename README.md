@@ -318,26 +318,46 @@ Das Profil nennt sechs Rollen. Jede sieht nur, was sie braucht:
   günstiges Modell sein.
 - `letter_checker`: Stelle, gebaute Fassung, bestätigte Angaben, die
   Plätze des Briefs und die Fragenliste, jedes Mal in frischer Sitzung.
-  Er beantwortet jede Frage einzeln mit `yes` oder `no` und zitiert bei
-  `yes` die Stelle wörtlich; er ändert und schlägt nichts vor. Er sieht
-  nur `id` und Frage, nicht welche Antwort ein Alarm ist.
+  Er liest Brief und Lebenslauf (gebaute Fassung) zusammen aus dem
+  Blickwinkel Logik und gesunder Menschenverstand, beantwortet jede Frage
+  einzeln mit `yes` oder `no` und zitiert bei `yes` die Stelle wörtlich aus
+  einem Platz des Briefs oder aus der gebauten Fassung; er ändert und
+  schlägt nichts vor. Er sieht nur `id` und Frage, nicht welche Antwort
+  ein Alarm ist.
 - `blind_reader`: Stelle, das zusammengesetzte Anschreiben wie an der
   Freigabe und die gebaute Fassung, dazu die offenen Fragen aus
   `bewerbung_ops/blind_questions.yaml`, jedes Mal in frischer Sitzung. Er
-  liest wie jemand aus der Personalabteilung ohne Vorwissen. Er sieht keine
+  liest wie jemand aus der Personalabteilung ohne Vorwissen (Blickwinkel
+  HR-Lesart). Er sieht keine
   Belege, bestätigten Angaben, Hinweise, Befunde oder Antworten der
   Fragenliste. Er soll ein starkes Modell sein, möglichst ein anderes als der
   Schreiber.
 
 **Fragenliste zum Brief.** Nach der Prüfung (und nach der Rückfrage zu
-unbelegten Aussagen) liest der `letter_checker` den Brief mit den
-Einzelfragen aus `bewerbung_ops/letter_questions.yaml`. Jede Frage hat
-eine `id`, den Fragetext, die Antwort `alarm_on`, die einen Alarm
-auslöst, und den Auftrag `finding` an den Schreiber. Das Programm wertet
-die Antworten aus: Ein `yes` zählt nur mit einem Zitat, das wörtlich in
-einem Platz des Briefs steht; ein erfundenes Zitat zählt als `no` und
-löst keine Korrektur aus. Ohne Anschreiben entfällt die Fragenliste, und
-der Lauf geht wie bisher zur Freigabe.
+unbelegten Aussagen) liest der `letter_checker` Brief und gebaute Fassung
+des Lebenslaufs mit den Einzelfragen aus
+`bewerbung_ops/letter_questions.yaml`. Jeder Leser hat **höchstens vier
+Fragen**; eine neue Frage ersetzt eine alte, und das Programm weist beim
+Lesen eine längere Liste ab. Es gibt zwei Blickwinkel: die HR-Lesart (der
+Leser ohne Vorwissen, unten) und die Logik samt gesundem Menschenverstand
+(diese Liste). Die Logik-Fragen gelten Brief und Lebenslauf zusammen:
+`key_requirements` (Nachweis zu einer der drei wichtigsten Anforderungen),
+`same_facts` (weicht der Brief vom Lebenslauf ab, auch kleiner oder
+enger), `career_question` (lässt der Werdegang eine Frage offen, die der
+Brief nicht beantwortet) und `plausible` (passt eine Aussage
+logisch nicht zusammen oder bleibt sie unklar, etwa bei Zeiten, Zahlen,
+Umfang oder Rollen; der Ton gehört zur HR-Lesart). Wiederkehrende Einzelfehler gehören ins Programm
+(Floskelliste), nicht in eine neue Frage. Jede Frage hat eine `id`, den
+Fragetext, die Antwort `alarm_on`, die einen Alarm auslöst, und den
+Auftrag `finding` an den Schreiber. Das Programm wertet die Antworten aus:
+Ein `yes` zählt nur mit einem Zitat, das wörtlich in einem Platz des
+Briefs oder in der gebauten Fassung des Lebenslaufs steht; ein erfundenes
+Zitat zählt als `no` und löst keine Korrektur aus. Ein `yes`, das einen
+Alarm aufhebt (`key_requirements`), braucht ein Zitat aus einem Platz des
+Briefs. Der Befund nennt die Fundstelle „im Brief“ oder „im Lebenslauf“;
+bei einer Fundstelle im Lebenslauf ändert der Schreiber den Brief, nicht
+den Lebenslauf. Ohne Anschreiben entfällt die Fragenliste, und der Lauf
+geht wie bisher zur Freigabe.
 
 Ein Alarm führt je Auswahl und je Hinweis (`aendern`, `brief_aendern`)
 **höchstens einmal** zu einer Korrektur: Der Schreiber, nach
@@ -349,7 +369,8 @@ entscheidest.
 
 **Leser ohne Vorwissen.** Nach der Fragenliste (und nur mit Anschreiben)
 liest der `blind_reader` Stelle, Anschreiben und Lebenslauf und beantwortet
-vier offene Fragen: Was weiß er nach dem ersten Absatz über die Person und
+höchstens vier offene Fragen (HR-Lesart; eine neue Frage ersetzt eine
+alte, das Programm prüft die Obergrenze beim Lesen): Was weiß er nach dem ersten Absatz über die Person und
 ihren Grund (`first_paragraph`), wo stockt er (`stumbles`), würde er
 einladen (`invite`) und welche wichtige Anforderung der Stelle fehlt im
 Lebenslauf (`resume_gap`). Je Frage antwortet er mit `id`, `text` und

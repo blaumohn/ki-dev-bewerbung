@@ -11,7 +11,8 @@ from pathlib import Path
 
 import yaml
 
-from .quotes import normalized
+from .quotes import fassung_texts, normalized
+from .reader_limits import QUESTION_LIMIT_SCHEMA
 from .store import ANSCHREIBEN_DATEI, AUSGABE_ORDNER
 from .validierung import pruefen
 
@@ -24,6 +25,7 @@ _TEXT = {
 
 QUESTIONS_SCHEMA = {
     "type": "array", "description": "Liste erwartet", "minItems": 1,
+    "allOf": [QUESTION_LIMIT_SCHEMA],
     "items": {
         "type": "object", "description": "Objekt erwartet",
         "required": ["id", "question"], "additionalProperties": False,
@@ -36,8 +38,8 @@ def read_blind_questions(path=QUESTIONS_FILE):
     """Die Fragen aus ``path`` lesen und prüfen.
 
     Jede Frage hat ``id`` und ``question``; die ``id`` kommt nur einmal
-    vor. Ein Fehler ist ein ``ValueError`` mit Dateiname und Feldpfad,
-    nie mit einem Wert.
+    vor, und es sind höchstens ``MAX_READER_QUESTIONS``. Ein Fehler ist
+    ein ``ValueError`` mit Dateiname und Feldpfad, nie mit einem Wert.
     """
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -71,11 +73,6 @@ def read_letter_text(workdir):
     return datei.read_text(encoding="utf-8")
 
 
-def resume_text(fassung):
-    """Die gebaute Fassung als YAML, wie die Übergabe sie zeigt."""
-    return yaml.safe_dump(fassung, allow_unicode=True, sort_keys=False)
-
-
 def evaluate_blind_read(context):
     """Die Antwort des Lesers prüfen und die Eindrücke für die Freigabe bilden.
 
@@ -101,9 +98,10 @@ def evaluate_blind_read(context):
     problems = answer_problems(questions, data["blind_answers"])
     if problems:
         return _rejected(problems, data["blind_rejections"])
-    texts = _source_texts(
-        read_letter_text(context.workdir), data["fassung"], data["stelle"]
-    )
+    texts = [
+        normalized(read_letter_text(context.workdir)),
+        *fassung_texts(data["fassung"]), normalized(data["stelle"]),
+    ]
     return {
         "event": "done", "blind_findings": [],
         "blind_rejections": data["blind_rejections"],
@@ -136,26 +134,6 @@ def answer_problems(questions, answers):
                 "genau einmal."
             )
     return problems
-
-
-def _source_texts(letter, fassung, stelle):
-    """Die gezeigten Texte, Leerraum vereinheitlicht: Brief, Lebenslauf, Stelle."""
-    return [
-        normalized(text)
-        for text in (letter, resume_text(fassung), *_strings(fassung), stelle)
-    ]
-
-
-def _strings(value):
-    """Jeder Wert der Fassung als Text, auch Zahlen, einzeln."""
-    if isinstance(value, dict):
-        for inner in value.values():
-            yield from _strings(inner)
-    elif isinstance(value, list):
-        for inner in value:
-            yield from _strings(inner)
-    elif value is not None:
-        yield str(value)
 
 
 def _notes(questions, answers, texts):

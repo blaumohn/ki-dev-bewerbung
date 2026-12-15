@@ -1,16 +1,19 @@
-"""Fragenliste zum Brief: Leser und Auswertung der Antworten; ohne KI.
+"""Fragenliste zu Brief und Lebenslauf: Leser und Auswertung; ohne KI.
 
-Die Liste ``letter_questions.yaml`` stellt Einzelfragen zum Brief. Eine
-Rolle beantwortet sie mit ``yes`` oder ``no``; ``evaluate_letter_check``
-macht aus den Alarmen Befunde. Ein Alarm führt höchstens einmal zur
-Korrektur, danach stehen die Alarme nur als Hinweise in ``letter_notes``.
+Die Liste ``letter_questions.yaml`` stellt höchstens vier Fragen aus dem
+Blickwinkel Logik und gesunder Menschenverstand zu Anschreiben und gebauter
+Fassung des Lebenslaufs zusammen. Eine Rolle beantwortet sie mit ``yes``
+oder ``no``; ``evaluate_letter_check`` macht aus den Alarmen Befunde. Ein
+Alarm führt höchstens einmal zur Korrektur, danach stehen die Alarme nur
+als Hinweise in ``letter_notes``.
 """
 
 from pathlib import Path
 
 import yaml
 
-from .quotes import normalized
+from .quotes import fassung_texts, normalized
+from .reader_limits import QUESTION_LIMIT_SCHEMA
 from .routing import route
 from .validierung import pruefen
 
@@ -27,6 +30,7 @@ _TEXT = {
 
 QUESTIONS_SCHEMA = {
     "type": "array", "description": "Liste erwartet", "minItems": 1,
+    "allOf": [QUESTION_LIMIT_SCHEMA],
     "items": {
         "type": "object", "description": "Objekt erwartet",
         "required": ["id", "question", "alarm_on", "finding"],
@@ -43,8 +47,9 @@ def read_letter_questions(path=QUESTIONS_FILE):
     """Die Fragenliste aus ``path`` lesen und prüfen.
 
     Jede Frage hat ``id``, ``question``, ``alarm_on`` (``yes`` oder
-    ``no``) und ``finding``; die ``id`` kommt nur einmal vor. Ein Fehler
-    ist ein ``ValueError`` mit Dateiname und Feldpfad, nie mit einem Wert.
+    ``no``) und ``finding``; die ``id`` kommt nur einmal vor, und es sind
+    höchstens ``MAX_READER_QUESTIONS``. Ein Fehler ist ein ``ValueError``
+    mit Dateiname und Feldpfad, nie mit einem Wert.
     """
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -98,9 +103,12 @@ def evaluate_letter_check(context):
 
     Eine Frage gilt als Alarm, wenn ihre wirksame Antwort ``alarm_on``
     ist. Ein ``yes`` ist nur wirksam, wenn das Zitat nicht leer ist und
-    (Leerraum vereinheitlicht) wörtlich in einem Platz steht; ein Zitat
-    über zwei Plätze hinweg zählt als ``no``. Der Befund zeigt das Zitat
-    mit vereinheitlichtem Leerraum.
+    (Leerraum vereinheitlicht) wörtlich in einem Platz des Briefs oder in
+    einem Text der gebauten Fassung steht; ein Zitat über zwei Plätze
+    hinweg zählt als ``no``. Bei ``alarm_on`` ``no`` hebt ein ``yes`` den
+    Alarm nur mit einem Zitat aus einem Platz auf: Die Frage gilt dem
+    Brief. Der Befund zeigt das Zitat mit vereinheitlichtem Leerraum und
+    nennt, ob es im Brief oder im Lebenslauf steht.
 
     Die Form der Antworten (``id``, ``answer``, ``quote``) prüft das
     ``answer_schema`` der Rolle, nicht diese Op. Eine fehlende Antwort
@@ -114,7 +122,8 @@ def evaluate_letter_check(context):
     """
     data = context.inputs
     findings = alarm_findings(
-        read_letter_questions(), data["letter_answers"], data["plaetze"]
+        read_letter_questions(), data["letter_answers"], data["plaetze"],
+        data["fassung"],
     )
     rounds = data["letter_check_rounds"]
     if findings and rounds == 0:
@@ -127,32 +136,58 @@ def evaluate_letter_check(context):
     return {**routing, "letter_check_rounds": rounds, "letter_notes": findings}
 
 
-def alarm_findings(questions, answers, plaetze):
+def alarm_findings(questions, answers, plaetze, fassung):
     """Je Alarm ein Befund: ``finding`` der Frage, bei ``yes`` mit Zitat."""
-    texts = [normalized(text) for text in plaetze.values()]
+    place_texts = [normalized(text) for text in plaetze.values()]
+    resume_texts = fassung_texts(fassung)
     given = {}
     for answer in answers:
         given.setdefault(answer["id"], answer)
     findings = []
     for question in questions:
         answer = given.get(question["id"])
-        effective = _effective_answer(answer, texts)
+        source = _quote_source(answer, place_texts, resume_texts)
+        effective = _effective_answer(question, source)
         if effective == question["alarm_on"]:
-            findings.append(_finding(question, answer, effective))
+            findings.append(_finding(question, answer, source))
     return findings
 
 
-def _effective_answer(answer, texts):
-    """``yes`` nur mit nicht leerem Zitat, das wörtlich im Brief steht."""
+def _quote_source(answer, place_texts, resume_texts):
+    """Wo das Zitat eines ``yes`` steht: ``brief``, ``lebenslauf`` oder ``None``.
+
+    Ein Zitat in einem Platz und zugleich in der Fassung gilt als Brief:
+    Die Korrektur ersetzt nur Text in den Plätzen.
+    """
     if answer is None or answer["answer"] != "yes":
-        return "no"
+        return None
     quote = normalized(answer["quote"])
-    if quote and any(quote in text for text in texts):
+    if not quote:
+        return None
+    if any(quote in text for text in place_texts):
+        return "brief"
+    if any(quote in text for text in resume_texts):
+        return "lebenslauf"
+    return None
+
+
+def _effective_answer(question, source):
+    """``yes`` nur mit Fundstelle; bei ``alarm_on`` ``no`` nur im Brief."""
+    if source == "brief":
+        return "yes"
+    if source == "lebenslauf" and question["alarm_on"] == "yes":
         return "yes"
     return "no"
 
 
-def _finding(question, answer, effective):
-    if effective == "no":
+def _finding(question, answer, source):
+    """Befund einer Frage; bei einem ``yes``-Alarm mit Zitat und Quelle."""
+    if question["alarm_on"] == "no":
         return question["finding"]
-    return f"{question['finding']} Fundstelle: „{normalized(answer['quote'])}“"
+    quote = normalized(answer["quote"])
+    if source == "brief":
+        return f"{question['finding']} Fundstelle im Brief: „{quote}“"
+    return (
+        f"{question['finding']} Fundstelle im Lebenslauf: „{quote}“ "
+        "(ändere den Brief, nicht den Lebenslauf)"
+    )

@@ -17,17 +17,18 @@
 # oder mit einem Hinweis eine Änderung verlangt: aendern wiederholt die
 # Auswahl, brief_aendern geht mit einem Hinweis nur zum Brief direkt an
 # den Schreiber (der geprüfte Lebenslauf bleibt). Vor der Freigabe liest
-# eine eigene Rolle (letter_checker) den Brief mit den Einzelfragen aus
-# letter_questions.yaml; ein Alarm führt je Auswahl und je Hinweis
-# höchstens einmal zur Korrektur, danach stehen übrige Alarme als Hinweise
-# in der Freigabe. Ohne Anschreiben entfällt die Fragenliste. Liegt
+# eine eigene Rolle (letter_checker) Brief und gebaute Fassung mit höchstens
+# vier Logikfragen aus letter_questions.yaml; ein Alarm führt je Auswahl
+# und je Hinweis höchstens einmal zur Korrektur, danach stehen übrige
+# Alarme als Hinweise in der Freigabe. Ohne Anschreiben entfällt die Fragenliste. Liegt
 # eingabe/previous.json vor (Auswahl, Brief und E-Mail einer früheren
 # Bewerbung samt Hinweis), beginnt der Lauf ohne Auswahl: previous legt sie
 # als letzte Antworten ab, die Ablage prüft sie gegen die jetzigen
 # Lebenslauf-Daten, dann schreibt der Schreiber mit dem Hinweis neu. Nach der
 # Fragenliste liest eine frische Sitzung (blind_reader) Stelle, fertiges
 # Anschreiben und Lebenslauf ohne Vorwissen und beantwortet die offenen
-# Fragen aus blind_questions.yaml; ihre Eindrücke stehen nur in der Freigabe,
+# Fragen (höchstens vier, HR-Lesart) aus blind_questions.yaml; ihre
+# Eindrücke stehen nur in der Freigabe,
 # ohne Korrektur und ohne Runde.
 name = "bewerbung"
 ops = "./bewerbung_ops"
@@ -296,12 +297,14 @@ events = ["with_letter", "no_letter"]
 # nachbessern, zählt eine Runde); die Korrektur läuft über anwenden,
 # brief_ablage und pruefung zurück zur Fragenliste. Danach ist das
 # Ereignis ok, und die Alarme stehen in letter_notes. Ein Alarm braucht
-# bei yes ein wörtliches Zitat aus den Plätzen.
+# bei yes ein wörtliches Zitat aus den Plätzen oder aus der gebauten
+# Fassung; ein yes, das einen Alarm aufhebt (alarm_on no), braucht eines
+# aus den Plätzen.
 [op.evaluate_letter_check]
 do = "evaluate_letter_check"
 input = [
-  "letter_answers", "plaetze", "bogen", "runde", "korrekturrunden",
-  "letter_check_rounds",
+  "letter_answers", "plaetze", "fassung", "bogen", "runde",
+  "korrekturrunden", "letter_check_rounds",
 ]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.brief_befunde = ["brief_befunde"]

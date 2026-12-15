@@ -12,17 +12,18 @@ PLAETZE = {
     "einleitung": "Ich leite   seit 2019 mehrere Teams.\nDas gefällt mir.",
     "schluss": "Deshalb bewerbe ich mich bei Ihnen.",
 }
-IDS = [
-    "own_reason", "key_requirements", "repeated", "retells_posting",
-    "empty_phrase", "understated",
-]
+FASSUNG = {
+    "berufserfahrung": [{"punkte": ["Webdienste in Python entwickelt"]}],
+}
+IDS = ["key_requirements", "same_facts", "career_question", "plausible"]
+NUR_FASSUNG = "Webdienste in Python entwickelt"
 
 
 def _antworten(**abweichend):
-    """Keine Alarme: ``no`` bei repeated-Fragen, ``yes`` bei den anderen."""
+    """Keine Alarme: ``yes`` bei key_requirements, ``no`` bei den anderen."""
     standard = {
-        "own_reason": "yes", "key_requirements": "yes", "repeated": "no",
-        "retells_posting": "no", "empty_phrase": "no", "understated": "no",
+        "key_requirements": "yes", "same_facts": "no",
+        "career_question": "no", "plausible": "no",
     }
     standard.update(abweichend)
     return [
@@ -31,10 +32,21 @@ def _antworten(**abweichend):
     ]
 
 
-def _lauf(antworten, runden=0, runde=0, bogen="de/web", plaetze=PLAETZE):
+def _zitat(antworten, frage, text):
+    """Die Antwort zu ``frage`` mit dem Zitat ``text``."""
+    (antwort,) = (a for a in antworten if a["id"] == frage)
+    antwort["quote"] = text
+    return antworten
+
+
+def _lauf(
+    antworten, runden=0, runde=0, bogen="de/web", plaetze=PLAETZE,
+    fassung=FASSUNG,
+):
     return evaluate_letter_check(SimpleNamespace(inputs={
-        "letter_answers": antworten, "plaetze": plaetze, "bogen": bogen,
-        "runde": runde, "korrekturrunden": 2, "letter_check_rounds": runden,
+        "letter_answers": antworten, "plaetze": plaetze, "fassung": fassung,
+        "bogen": bogen, "runde": runde, "korrekturrunden": 2,
+        "letter_check_rounds": runden,
     }))
 
 
@@ -51,21 +63,19 @@ def _frage(**felder):
     }
 
 
-def test_package_list_has_the_six_questions():
+def test_package_list_has_the_four_questions():
     fragen = read_letter_questions(QUESTIONS_FILE)
 
     assert [f["id"] for f in fragen] == IDS
-    assert [f["alarm_on"] for f in fragen] == [
-        "no", "no", "yes", "yes", "yes", "yes",
-    ]
+    assert [f["alarm_on"] for f in fragen] == ["no", "yes", "yes", "yes"]
 
 
 def test_first_round_alarm_gives_findings_and_route_event():
     antworten = _antworten(
-        own_reason="no", repeated="yes", empty_phrase="yes",
+        key_requirements="no", same_facts="yes", plausible="yes",
     )
-    antworten[2]["quote"] = "Ich leite seit 2019 mehrere Teams."
-    antworten[4]["quote"] = "Deshalb bewerbe ich mich bei Ihnen."
+    _zitat(antworten, "same_facts", "Ich leite seit 2019 mehrere Teams.")
+    _zitat(antworten, "plausible", "Deshalb bewerbe ich mich bei Ihnen.")
 
     ergebnis = _lauf(antworten)
 
@@ -76,28 +86,32 @@ def test_first_round_alarm_gives_findings_and_route_event():
     assert ergebnis["auswahl_befunde"] == []
     befunde = ergebnis["brief_befunde"]
     assert len(befunde) == 3
-    assert "eigenen Grund" in befunde[0]
+    assert "Nachweis aus dem Lebenslauf" in befunde[0]
     assert "Fundstelle" not in befunde[0]
-    assert "„Ich leite seit 2019 mehrere Teams.“" in befunde[1]
-    assert "„Deshalb bewerbe ich mich bei Ihnen.“" in befunde[2]
+    assert "Fundstelle im Brief: „Ich leite seit 2019 mehrere Teams.“" in (
+        befunde[1]
+    )
+    assert "Fundstelle im Brief: „Deshalb bewerbe ich mich bei Ihnen.“" in (
+        befunde[2]
+    )
 
 
 def test_first_round_alarm_after_correction_rounds_goes_to_corrector():
-    ergebnis = _lauf(_antworten(own_reason="no"), runde=2)
+    ergebnis = _lauf(_antworten(key_requirements="no"), runde=2)
 
     assert ergebnis["event"] == "nachbessern"
     assert ergebnis["runde"] == 3
 
 
 def test_second_round_alarm_is_ok_and_only_a_note():
-    ergebnis = _lauf(_antworten(own_reason="no"), runden=1, runde=1)
+    ergebnis = _lauf(_antworten(key_requirements="no"), runden=1, runde=1)
 
     assert ergebnis["event"] == "ok"
     assert ergebnis["brief_befunde"] == []
     assert ergebnis["runde"] == 1
     assert ergebnis["letter_check_rounds"] == 1
     assert len(ergebnis["letter_notes"]) == 1
-    assert "eigenen Grund" in ergebnis["letter_notes"][0]
+    assert "Nachweis aus dem Lebenslauf" in ergebnis["letter_notes"][0]
 
 
 def test_without_alarm_event_is_ok_and_notes_are_empty():
@@ -111,44 +125,93 @@ def test_without_alarm_event_is_ok_and_notes_are_empty():
 
 @pytest.mark.parametrize("quote", ["", "   ", "steht nirgends im Brief"])
 def test_yes_without_valid_quote_counts_as_no(quote):
-    antworten = _antworten(repeated="yes", own_reason="yes")
-    for antwort in antworten:
-        if antwort["id"] in ("repeated", "own_reason"):
-            antwort["quote"] = quote
+    antworten = _antworten(same_facts="yes", key_requirements="yes")
+    _zitat(antworten, "same_facts", quote)
+    _zitat(antworten, "key_requirements", quote)
 
     ergebnis = _lauf(antworten)
 
-    # repeated: yes -> no, kein Alarm; own_reason: yes -> no, Alarm.
+    # same_facts: yes -> no, kein Alarm; key_requirements: yes -> no, Alarm.
     assert len(ergebnis["brief_befunde"]) == 1
-    assert "eigenen Grund" in ergebnis["brief_befunde"][0]
+    assert "Nachweis aus dem Lebenslauf" in ergebnis["brief_befunde"][0]
 
 
 def test_quote_within_one_place_matches_across_whitespace():
-    antworten = _antworten(repeated="yes")
-    antworten[2]["quote"] = "seit 2019  mehrere\nTeams"
+    antworten = _antworten(same_facts="yes")
+    _zitat(antworten, "same_facts", "seit 2019  mehrere\nTeams")
 
     ergebnis = _lauf(antworten)
 
     assert len(ergebnis["brief_befunde"]) == 1
-    assert "Fundstelle: „seit 2019 mehrere Teams“" in (
+    assert "Fundstelle im Brief: „seit 2019 mehrere Teams“" in (
         ergebnis["brief_befunde"][0]
     )
 
 
 def test_quote_across_two_places_counts_as_no():
-    antworten = _antworten(repeated="yes")
-    antworten[2]["quote"] = "Das gefällt mir. Deshalb bewerbe ich mich"
+    antworten = _antworten(same_facts="yes")
+    _zitat(antworten, "same_facts", "Das gefällt mir. Deshalb bewerbe ich mich")
 
     assert _lauf(antworten)["brief_befunde"] == []
 
 
+def test_quote_from_resume_gives_finding_that_changes_the_letter():
+    antworten = _antworten(same_facts="yes")
+    _zitat(antworten, "same_facts", NUR_FASSUNG)
+
+    (befund,) = _lauf(antworten)["brief_befunde"]
+
+    assert f"Fundstelle im Lebenslauf: „{NUR_FASSUNG}“" in befund
+    assert "ändere den Brief, nicht den Lebenslauf" in befund
+    assert "Fundstelle im Brief" not in befund
+
+
+def test_quote_from_place_gives_finding_from_the_letter():
+    antworten = _antworten(same_facts="yes")
+    _zitat(antworten, "same_facts", "Das gefällt mir.")
+
+    (befund,) = _lauf(antworten)["brief_befunde"]
+
+    assert "Fundstelle im Brief: „Das gefällt mir.“" in befund
+    assert "Fundstelle im Lebenslauf" not in befund
+
+
+def test_quote_in_place_and_resume_counts_as_letter():
+    antworten = _antworten(same_facts="yes")
+    _zitat(antworten, "same_facts", "Das gefällt mir.")
+    fassung = {"motivation": "Das gefällt mir."}
+
+    (befund,) = _lauf(antworten, fassung=fassung)["brief_befunde"]
+
+    assert "Fundstelle im Brief: „Das gefällt mir.“" in befund
+    assert "Fundstelle im Lebenslauf" not in befund
+
+
+def test_quote_in_neither_place_nor_resume_counts_as_no():
+    antworten = _antworten(same_facts="yes")
+    _zitat(antworten, "same_facts", "Das steht nirgends.")
+
+    assert _lauf(antworten)["brief_befunde"] == []
+
+
+def test_yes_that_lifts_an_alarm_needs_a_quote_from_a_place():
+    antworten = _antworten(key_requirements="yes")
+    _zitat(antworten, "key_requirements", NUR_FASSUNG)
+
+    (befund,) = _lauf(antworten)["brief_befunde"]
+
+    assert "Nachweis aus dem Lebenslauf" in befund
+    assert "Fundstelle" not in befund
+    assert _lauf(_antworten())["brief_befunde"] == []
+
+
 def test_missing_answer_counts_as_no():
-    antworten = [a for a in _antworten() if a["id"] != "own_reason"]
+    antworten = [a for a in _antworten() if a["id"] != "key_requirements"]
 
     ergebnis = _lauf(antworten)
 
     assert len(ergebnis["brief_befunde"]) == 1
-    assert "eigenen Grund" in ergebnis["brief_befunde"][0]
+    assert "Nachweis aus dem Lebenslauf" in ergebnis["brief_befunde"][0]
 
 
 def test_unknown_id_changes_nothing():
@@ -161,11 +224,12 @@ def test_unknown_id_changes_nothing():
 
 def test_duplicate_id_first_answer_counts():
     erste_no = [
-        *_antworten(), {"id": "own_reason", "answer": "yes", "quote": "Das"},
+        *_antworten(),
+        {"id": "key_requirements", "answer": "yes", "quote": "Das"},
     ]
-    erste_yes = _antworten(own_reason="yes")
-    erste_yes.append({"id": "own_reason", "answer": "no", "quote": ""})
-    erste_no[0] = {"id": "own_reason", "answer": "no", "quote": ""}
+    erste_yes = _antworten(key_requirements="yes")
+    erste_yes.append({"id": "key_requirements", "answer": "no", "quote": ""})
+    erste_no[0] = {"id": "key_requirements", "answer": "no", "quote": ""}
 
     assert len(_lauf(erste_no)["brief_befunde"]) == 1
     assert _lauf(erste_yes)["brief_befunde"] == []
@@ -221,3 +285,19 @@ def test_reader_rejects_broken_yaml_without_content(tmp_path):
         read_letter_questions(datei)
 
     assert str(fehler.value) == "fragen.yaml ist kein gültiges YAML"
+
+
+def test_reader_rejects_five_questions_without_values(tmp_path):
+    fragen = [_frage(id=f"frage_{n}", question=f"Wert {n}?") for n in range(5)]
+    datei = _liste(tmp_path, fragen)
+
+    with pytest.raises(ValueError) as fehler:
+        read_letter_questions(datei)
+
+    assert str(fehler.value) == "fragen.yaml: letter_questions: höchstens 4 Fragen"
+
+
+def test_reader_accepts_four_questions(tmp_path):
+    fragen = [_frage(id=f"frage_{n}") for n in range(4)]
+
+    assert len(read_letter_questions(_liste(tmp_path, fragen))) == 4

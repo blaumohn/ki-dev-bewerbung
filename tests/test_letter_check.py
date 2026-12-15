@@ -35,13 +35,14 @@ from bewerbung_ops.letter_check_blocks import letter_notes, letter_questions
 LETTER_TEXT = (VORLAGEN / "letter-check.txt").read_text("utf-8")
 WIEDERHOLUNG = "Ich mag Python."
 ERSATZ = "Ich arbeite mit Python."
-ALARM = "repeated"
+ALARM = "same_facts"
+NUR_FASSUNG = "Webdienste in Python entwickelt"
 FINDING = {f["id"]: f["finding"] for f in read_letter_questions()}[ALARM]
 KANTE = ("letter_check_result", "ueberarbeiten", "ueberarbeitung")
 
 
 def _alarm(zitat=WIEDERHOLUNG):
-    """Antwort des Brief-Lesers mit dem Alarm ``repeated`` und Zitat."""
+    """Antwort des Brief-Lesers mit dem Alarm ``same_facts`` und Zitat."""
     return _letter_check(ALARM, zitat=zitat)
 
 
@@ -90,12 +91,28 @@ def test_alarm_fuehrt_zu_einer_korrektur_mit_befund_und_zitat(fall):
     assert status["state"] == "freigabe"
     assert _anzahl(fall) == 1
     (korrektur,) = fall.uebergaben(KORREKTUR_TEXT)
-    assert f"- {FINDING} Fundstelle: „{WIEDERHOLUNG}“" in korrektur
+    assert f"- {FINDING} Fundstelle im Brief: „{WIEDERHOLUNG}“" in korrektur
     # Der Brief wurde geändert und ging erneut durch die Fragenliste.
     assert ERSATZ in _abgelegt(fall)[1]
     assert WIEDERHOLUNG not in _abgelegt(fall)[1]
     zweite = fall.uebergaben(LETTER_TEXT)[1]
     assert ERSATZ in zweite
+    assert "## Übrige Alarme" not in freigabe_meldung(fall)
+
+
+def test_alarm_nur_aus_der_fassung_fuehrt_einmal_in_die_korrektur(fall):
+    alarm = _letter_check()
+    for eintrag in alarm["letter_answers"]:
+        if eintrag["id"] == ALARM:
+            eintrag.update(answer="yes", quote=NUR_FASSUNG)
+
+    status = _lauf_mit_alarm(fall, letter_checker=(alarm, _letter_check()))
+
+    assert status["state"] == "freigabe"
+    assert _anzahl(fall) == 1
+    (korrektur,) = fall.uebergaben(KORREKTUR_TEXT)
+    assert f"Fundstelle im Lebenslauf: „{NUR_FASSUNG}“" in korrektur
+    assert "ändere den Brief, nicht den Lebenslauf" in korrektur
     assert "## Übrige Alarme" not in freigabe_meldung(fall)
 
 
@@ -110,7 +127,7 @@ def test_bleibt_der_alarm_haelt_der_lauf_ohne_weitere_korrektur(fall):
     assert ("letter_check_result", "ok", "blind_read") in _wege(fall)
     meldung = freigabe_meldung(fall)
     assert "## Übrige Alarme" in meldung
-    assert f"- {FINDING} Fundstelle: „{ERSATZ}“" in meldung
+    assert f"- {FINDING} Fundstelle im Brief: „{ERSATZ}“" in meldung
 
 
 def test_uebergabe_zeigt_jede_frage_mit_id_aber_nicht_den_alarm(fall):
@@ -121,6 +138,7 @@ def test_uebergabe_zeigt_jede_frage_mit_id_aber_nicht_den_alarm(fall):
     for frage in read_letter_questions():
         assert f"- {frage['id']}: {frage['question']}" in uebergabe
         assert frage["finding"] not in uebergabe
+    assert "## Fragen zu Brief und Lebenslauf" in uebergabe
     assert "alarm_on" not in uebergabe
     assert "finding" not in uebergabe
     assert "Text." in uebergabe
@@ -237,3 +255,12 @@ def test_block_letter_notes_ist_ohne_alarm_leer():
     assert letter_notes(SimpleNamespace(data={})) == []
     zeilen = letter_notes(SimpleNamespace(data={"letter_notes": ["A", "B"]}))
     assert zeilen[-2:] == ["- A", "- B"]
+
+
+def test_rollentext_nennt_brief_und_fassung_als_gegenstand_und_beide_zitatquellen():
+    text = " ".join(LETTER_TEXT.split())
+
+    assert "Brief" in text
+    assert "gebaute Fassung des Lebenslaufs" in text
+    assert "wörtlich und unverändert: aus einem einzelnen Platz des Briefs "  \
+        "oder aus der gebauten Fassung" in text

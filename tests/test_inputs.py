@@ -17,7 +17,7 @@ from bewerbung_ops.inputs import lesen, runden_pruefen, sprachen_pruefen
 BEISPIELE = Path(__file__).parent.parent / "beispiele"
 CONFIRMED = "/daten/confirmed/0001.yaml"
 SPRACHEN = tomllib.loads(
-    (BEISPIELE / "config.toml").read_text("utf-8")
+    (BEISPIELE.parent / "bewerbung" / "sprachen.toml").read_text("utf-8")
 )["sprachen"]
 
 

@@ -60,6 +60,15 @@ Angabe gelten 60000 Zeichen. Ohne `--titel` heißt die Bewerbung
 bricht den Befehl ab, bevor er etwas anlegt; der Titel steht im
 Anschreiben für `{{bewerbung.titel}}`, siehe
 [Felder der Bewerbung](#felder-der-bewerbung).
+`--sprache XX` legt die Sprache der Bewerbung fest, zwei Kleinbuchstaben
+wie ein Sprachordner (`de`, `en`); ohne die Angabe hat die Bewerbung
+keine Sprache. Das Paket liefert die Datumsformen für `de` und `en`
+mit, siehe [Felder der Bewerbung](#felder-der-bewerbung). Möglich sind
+nur Sprachen der Karriere-Vorlage (`CONTENT_LANGS`): Du wählst nur
+Stellen, die du lesen kannst. Das Paket prüft `CONTENT_LANGS` nicht; die
+Regel gilt für dich. Hat die Sprache keine Datumsform oder besteht sie
+nicht aus zwei Kleinbuchstaben, bricht der Befehl ab, bevor er etwas
+anlegt; die Meldung nennt `[sprachen.XX]`.
 `python -m bewerbung pfad` zeigt die Pfade und jede Bewerbung.
 
 Deine Einstellungen liegen unter `$XDG_CONFIG_HOME/ki-dev-bewerbung/`,
@@ -73,8 +82,8 @@ sonst unter `~/.config/ki-dev-bewerbung/`:
   Ebenso freiwillig nennt `schema = "/absoluter/pfad.json"` ein
   JSON-Schema für die Lebenslauf-Daten, siehe [Schema](#schema).
   Tabellen `[sprachen.XX]` legen die Sprachen der Sprachordner und ihr
-  Datum fest, siehe [Felder der Bewerbung](#felder-der-bewerbung);
-  ohne `config.toml` gelten die aus `beispiele/config.toml`.
+  Datum fest, siehe [Felder der Bewerbung](#felder-der-bewerbung); für
+  `de` und `en` liefert das Paket sie in `bewerbung/sprachen.toml` mit.
   `korrekturrunden = 1` legt fest, wie viele Korrekturrunden der
   Schreiber übernimmt, bevor der Korrektor folgt; eine ganze Zahl ab 0,
   ohne Angabe 1, siehe [Rollen und Kosten](#rollen-und-kosten). Ein
@@ -265,7 +274,7 @@ python -m bewerbung revise NUMMER --hinweis "Anschreiben kürzer, drei Absätze.
 `revise` legt wie `start` eine neue Nummer an und startet den Ablauf bei
 der früheren Bewerbung `NUMMER`, ohne die Auswahl zu wiederholen.
 `--hinweis` ist Pflicht und nicht leer (bis 2000 Zeichen); `--max-zeichen`
-gilt wie bei `start`. Die Ausgabe ist die von `start`, dazu die Zeile
+und `--sprache` gelten wie bei `start`. Die Ausgabe ist die von `start`, dazu die Zeile
 `Überarbeitet: NUMMER`. Die frühere Bewerbung, ihr Arbeitsordner und ihr
 Lauf bleiben unverändert; das gilt auch, wenn sich dieses Paket
 (`bewerbung.toml`) seither geändert hat, denn der Befehl liest nur Dateien
@@ -276,6 +285,11 @@ und ruft ki-dev für den alten Lauf nicht auf.
   E-Mail aus `laeufe/NUMMER/record.json`. Zusammen mit dem Hinweis steht
   das in `eingabe/previous.json` der neuen Bewerbung; der Hinweis kommt
   wie bei `aendern` nach `ausgabe/hinweise.yaml`.
+- Die Sprache steht ebenfalls in `eingabe/previous.json`: `--sprache`
+  geht vor, sonst gilt `sprache` aus `eingabe/bewerbung.json` der
+  früheren Bewerbung, sonst `sprache` aus ihrem Datensatz. Hat keine
+  der drei eine Sprache (die Bewerbung entstand vor `--sprache`), bricht
+  `revise` ab und nennt `--sprache`.
 - Neu gelesen werden Lebenslauf-Daten, Anschreiben-Bögen,
   `confirmed/`, Schema, Sprachen, `korrekturrunden` und Profil, wie bei
   `start` aus Datenordner und `config.toml`. Geänderte Lebenslauf-Daten
@@ -611,9 +625,10 @@ Sprachordner unter `anschreiben/`, benannt mit zwei Kleinbuchstaben wie
   einen Bogen.
 - `anschreiben/<sprache>/bausteine/*.md` sind die Bausteine dieser
   Sprache, siehe [Bausteine](#bausteine).
-- Jeder Sprachordner braucht einen Eintrag `[sprachen.XX]` in
-  `config.toml`, siehe [Felder der Bewerbung](#felder-der-bewerbung);
-  sonst hält der Lauf beim Einlesen.
+- Jeder Sprachordner braucht eine Datumsform, mitgeliefert (`de`, `en`)
+  oder als `[sprachen.XX]` in `config.toml`, siehe
+  [Felder der Bewerbung](#felder-der-bewerbung); sonst hält der Lauf
+  beim Einlesen.
 - Eine Datei `*.md` direkt in `anschreiben/` ist ein Fehler; der
   Startbefehl bricht dann ab, bevor er etwas anlegt. Ein anderer
   Unterordner neben den Sprachordnern hält den Lauf beim Einlesen.
@@ -755,10 +770,13 @@ Felder ein:
 - `{{bewerbung.datum}}`: das Datum der Ablage (heute) in der Form der
   Sprache des gewählten Bogens.
 
-Das Paket kennt keine Sprache. Welche Sprachen es gibt und wie ihr
-Datum aussieht, legst du in `config.toml` fest, je Sprachordner eine
-Tabelle `[sprachen.XX]`, `XX` wie der Sprachordner aus zwei
-Kleinbuchstaben (Muster: `beispiele/config.toml`):
+Das Paket liefert die Datumsformen für `de` und `en` in
+`bewerbung/sprachen.toml` mit; das ist die einzige Quelle dafür. Eine
+weitere Sprache oder eine andere Form legst du in `config.toml` fest,
+je Sprache eine Tabelle `[sprachen.XX]`, `XX` wie der Sprachordner aus
+zwei Kleinbuchstaben. Ein solcher Eintrag ersetzt den mitgelieferten
+Eintrag derselben Sprache ganz, ohne Mischen auf Feldebene. Die
+mitgelieferte Form für `de`:
 
 ```toml
 [sprachen.de]
@@ -780,6 +798,12 @@ Leerraum bestehendes `datum`, eine geschweifte Klammer in `monate` oder
 eine andere geschweifte Klammer in `datum`, etwa `{tag:02}` oder
 `{woche}`, bricht den Startbefehl ab, bevor er etwas anlegt; die
 Meldung nennt Sprache und Feld, etwa `sprachen.de.monate`.
+
+`--sprache XX` verlangt nur die Datumsform dieser Sprache; fehlt sie,
+hält der Start mit der Meldung `--sprache XX: keine Datumsform; trage
+[sprachen.XX] in config.toml ein`, bevor er etwas anlegt. Mit
+`--sprache` schreibt der Startbefehl `sprache` in
+`eingabe/bewerbung.json`; ohne fehlt das Feld.
 
 Der Startbefehl schreibt die Sprachen nach `eingabe/sprachen.json`, den
 Titel nach `eingabe/bewerbung.json` und die Korrekturrunden nach

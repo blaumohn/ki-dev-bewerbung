@@ -29,12 +29,16 @@ def _starten(orte, optionen):
     from .start import starten
 
     if optionen.befehl == "revise":
-        frueher = frueher_lesen(orte, optionen.nummer, optionen.hinweis)
+        frueher = frueher_lesen(
+            orte, optionen.nummer, optionen.hinweis, optionen.sprache
+        )
         return starten(
-            orte, frueher.stelle, frueher.titel, optionen.max_zeichen, frueher
+            orte, frueher.stelle, frueher.titel, optionen.max_zeichen,
+            frueher.sprache, frueher,
         )
     return starten(
-        orte, optionen.stelle, optionen.titel, optionen.max_zeichen
+        orte, optionen.stelle, optionen.titel, optionen.max_zeichen,
+        optionen.sprache,
     )
 
 
@@ -59,6 +63,11 @@ def _parser():
         befehl.add_argument(
             "--max-zeichen", type=_positiv, default=60000,
             help="Grenze der Übergabe in Zeichen (Vorgabe %(default)s)",
+        )
+        befehl.add_argument(
+            "--sprache", metavar="XX",
+            help="Sprache der Bewerbung, zwei Kleinbuchstaben wie de oder "
+                 "en; braucht eine Datumsform (sprachen.toml, config.toml)",
         )
     befehle.add_parser("pfad", help="Pfade und Bewerbungen zeigen")
     markdown = befehle.add_parser(

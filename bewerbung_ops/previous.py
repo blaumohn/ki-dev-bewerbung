@@ -2,15 +2,17 @@
 
 Die Datei hat die Form der Antworten von Auswahl und Brief (``vorschlag``,
 ``bogen``, ``lebenslauf``, ``plaetze``, ``email``) und dazu den ``hinweis``
-des Menschen. Die Teilschemata der Antworten stehen einmal in
-``bewerbung.toml`` und werden von dort gelesen; hier kommen nur ``bogen``
-(ohne Anschreiben gibt es nichts zu überarbeiten) und ``hinweis`` dazu.
+des Menschen und die ``sprache`` der Bewerbung. Die Teilschemata der
+Antworten stehen einmal in ``bewerbung.toml`` und werden von dort gelesen;
+hier kommen nur ``bogen`` (ohne Anschreiben gibt es nichts zu überarbeiten),
+``hinweis`` und ``sprache`` dazu.
 """
 
 import tomllib
 from functools import cache
 from pathlib import Path
 
+from .sprachen import SPRACHE_SCHEMA
 from .store import hinweise_merken
 from .validierung import pruefen
 
@@ -71,6 +73,7 @@ def _vertrag():
         "plaetze": schemata["brief"]["plaetze"],
         "email": schemata["brief"]["email"],
         "hinweis": _HINWEIS,
+        "sprache": SPRACHE_SCHEMA,
     }
     return {
         "type": "object", "description": "Objekt erwartet",

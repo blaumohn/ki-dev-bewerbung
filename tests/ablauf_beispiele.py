@@ -47,7 +47,7 @@ BAUSTEINE = {
 
 
 SPRACHEN = tomllib.loads(
-    (BEISPIELE / "config.toml").read_text("utf-8")
+    (BEISPIELE.parent / "bewerbung" / "sprachen.toml").read_text("utf-8")
 )["sprachen"]
 
 

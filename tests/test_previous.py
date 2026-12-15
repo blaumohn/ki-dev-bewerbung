@@ -29,6 +29,7 @@ def _previous(antwort=None, **geaendert):
         "plaetze": brief["plaetze"],
         "email": OHNE_EMAIL,
         "hinweis": ERSTER,
+        "sprache": "de",
         **geaendert,
     }
 
@@ -106,9 +107,12 @@ def test_passt_ein_beleg_nicht_mehr_geht_der_lauf_zur_auswahl(gross):
         ({"bogen": None}, "bogen"),
         ({"plaetze": "Text"}, "plaetze"),
         ({"zusatz": 1}, "zusatz: unbekanntes Feld"),
+        ({"sprache": "DE"}, "sprache"),
+        ({"sprache": None}, "sprache"),
     ],
     ids=["leerer-hinweis", "hinweis-leerraum", "ohne-anschreiben",
-         "plaetze-kein-objekt", "unbekanntes-feld"],
+         "plaetze-kein-objekt", "unbekanntes-feld", "sprache-gross",
+         "sprache-null"],
 )
 def test_ungueltige_previous_haelt_vor_dem_ersten_aufruf(
     gross, aenderung, feld
@@ -123,7 +127,8 @@ def test_ungueltige_previous_haelt_vor_dem_ersten_aufruf(
 
 
 @pytest.mark.parametrize(
-    "feld", ["vorschlag", "bogen", "lebenslauf", "plaetze", "email", "hinweis"]
+    "feld", ["vorschlag", "bogen", "lebenslauf", "plaetze", "email", "hinweis",
+            "sprache"]
 )
 def test_fehlendes_feld_von_previous_haelt_vor_dem_ersten_aufruf(gross, feld):
     previous = _previous()

@@ -11,9 +11,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bewerbung_ops.previous import previous_pruefen
+from bewerbung_ops.sprachen import SPRACHE_SCHEMA
 from bewerbung_ops.validierung import pruefen
 
 from .daten import NUMMER, StartFehler
+from .laufsprache import sprache_pruefen
 
 # Die fünf Antwortfelder von Auswahl und Brief, wie sie in ``data`` stehen.
 FELDER = ("vorschlag", "bogen", "lebenslauf", "plaetze", "email")
@@ -25,6 +27,8 @@ _RECORD = {
         "data": {
             "type": "object", "description": "Objekt erwartet",
             "required": list(FELDER),
+            # Ältere Bewerbungen kennen keine Sprache.
+            "properties": {"sprache": SPRACHE_SCHEMA},
         },
     },
 }
@@ -37,6 +41,7 @@ _BEWERBUNG = {
             "type": "string", "minLength": 1,
             "description": "nicht leerer Text erwartet",
         },
+        "sprache": SPRACHE_SCHEMA,
     },
 }
 
@@ -48,11 +53,16 @@ class FruehereBewerbung:
     nummer: str
     stelle: Path
     titel: str
+    sprache: str
     previous: dict
 
 
-def frueher_lesen(orte, nummer, hinweis):
-    """Stelle, Titel und ``previous.json`` der Bewerbung ``nummer``.
+def frueher_lesen(orte, nummer, hinweis, sprache=None):
+    """Stelle, Titel, Sprache und ``previous.json`` der Bewerbung ``nummer``.
+
+    Die Sprache ist ``sprache`` (``--sprache``), sonst die aus
+    ``eingabe/bewerbung.json`` der früheren Bewerbung, sonst die aus dem
+    Datensatz des Laufs; fehlen alle drei, bricht das Lesen ab.
 
     Prüft alles, bevor der Aufrufer etwas anlegt; ein Fehler nennt die
     Datei oder den Feldpfad, nie einen Wert.
@@ -63,19 +73,26 @@ def frueher_lesen(orte, nummer, hinweis):
         raise StartFehler(
             f"{nummer}: keine Nummer einer Bewerbung, erwartet wie 0001"
         )
+    sprache_pruefen(sprache, orte.sprachen)
     arbeit = orte.bewerbungen / nummer
     if not arbeit.is_dir():
         raise StartFehler(f"Bewerbung {nummer} gibt es nicht: {arbeit} fehlt")
-    titel = _titel_lesen(arbeit / "eingabe" / "bewerbung.json")
+    bewerbung = _bewerbung_lesen(arbeit / "eingabe" / "bewerbung.json")
     daten = _daten_lesen(orte.laeufe / nummer / "record.json")
-    previous = {**{name: daten[name] for name in FELDER}, "hinweis": hinweis}
+    sprache = _geltende_sprache(sprache, bewerbung, daten)
+    previous = {
+        **{name: daten[name] for name in FELDER},
+        "hinweis": hinweis, "sprache": sprache,
+    }
     try:
         previous_pruefen(previous)
     except ValueError as fehler:
         raise StartFehler(
             f"Bewerbung {nummer} lässt sich nicht überarbeiten: {fehler}"
         ) from fehler
-    return FruehereBewerbung(nummer, arbeit / "stelle.md", titel, previous)
+    return FruehereBewerbung(
+        nummer, arbeit / "stelle.md", bewerbung["titel"], sprache, previous
+    )
 
 
 def previous_schreiben(previous, ziel):
@@ -84,10 +101,21 @@ def previous_schreiben(previous, ziel):
     (ziel / "eingabe" / "previous.json").write_text(f"{text}\n", "utf-8")
 
 
-def _titel_lesen(pfad):
+def _bewerbung_lesen(pfad):
+    """Titel und, wenn vorhanden, Sprache der früheren Bewerbung."""
     inhalt = _json_lesen(pfad)
     _gueltig(pfad, _BEWERBUNG, inhalt)
-    return inhalt["titel"]
+    return inhalt
+
+
+def _geltende_sprache(angegeben, bewerbung, daten):
+    """``--sprache`` vor der Eingabe der Bewerbung vor dem Datensatz."""
+    for quelle in (angegeben, bewerbung.get("sprache"), daten.get("sprache")):
+        if quelle is not None:
+            return quelle
+    raise StartFehler(
+        "Die frühere Bewerbung hat keine Sprache; gib sie mit --sprache XX an"
+    )
 
 
 def _daten_lesen(pfad):

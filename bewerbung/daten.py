@@ -13,7 +13,10 @@ from bewerbung_ops.inputs import (
     KORREKTURRUNDEN_REGEL,
     SPRACHEN_SCHEMA,
 )
+from bewerbung_ops.sprachen import SPRACHE
 from bewerbung_ops.validierung import pruefen
+
+from .sprachen import sprachen_zusammenlegen
 
 WURZEL = Path(__file__).resolve().parent.parent
 BEISPIELORDNER = WURZEL / "beispiele" / "fall"
@@ -54,7 +57,8 @@ class Orte:
     daten: Path
     config_fehlt: bool
     schema: Path | None = None
-    # Einträge aus [sprachen.XX] in config.toml, geprüft.
+    # Mitgelieferte Sprachen, je Sprache ersetzt durch [sprachen.XX] aus
+    # config.toml; geprüft.
     sprachen: dict = field(default_factory=dict)
     # Korrekturrunden des Schreibers, danach übernimmt der Korrektor.
     korrekturrunden: int = 1
@@ -150,7 +154,7 @@ def orte_lesen():
         _config_pruefen(BEISPIELCONFIG, beispiel, BEISPIEL_SCHEMA)
         return Orte(
             config, BEISPIELORDNER, config_fehlt=True, schema=BEISPIELSCHEMA,
-            sprachen=beispiel.get("sprachen", {}),
+            sprachen=_sprachen(beispiel.get("sprachen", {})),
             korrekturrunden=beispiel.get("korrekturrunden", KORREKTURRUNDEN),
         )
     if config.is_symlink():
@@ -168,9 +172,17 @@ def orte_lesen():
         raise StartFehler(f"{config}: daten: kein Ordner: {daten}")
     return Orte(
         config, daten, False, schema,
-        sprachen=inhalt.get("sprachen", {}),
+        sprachen=_sprachen(inhalt.get("sprachen", {})),
         korrekturrunden=inhalt.get("korrekturrunden", KORREKTURRUNDEN),
     )
+
+
+def _sprachen(eigene):
+    """Mitgelieferte Sprachen, je Sprache ersetzt durch die der config."""
+    try:
+        return sprachen_zusammenlegen(eigene)
+    except ValueError as fehler:
+        raise StartFehler(str(fehler)) from fehler
 
 
 def _vermerk_pruefen(config, inhalt):
@@ -290,8 +302,6 @@ def _ordner_pruefen(ordner, endung, art, sprachen=False):
 
 
 def _sprachordner(ordner):
-    from bewerbung_ops.reading import SPRACHE
-
     return any(
         p.is_dir() and SPRACHE.fullmatch(p.name) for p in ordner.iterdir()
     )
@@ -368,18 +378,22 @@ def schema_kopieren(schema, namen, ziel):
 
 
 def bewerbung_schreiben(sprachen, titel, ziel, korrekturrunden,
-                        confirmed_file):
+                        confirmed_file, sprache=None):
     """``ziel/eingabe/sprachen.json``, ``ziel/eingabe/bewerbung.json``
-    mit dem Titel und ``ziel/eingabe/ablauf.json`` mit den
-    Korrekturrunden und der Datei der bestätigten Angaben."""
+    mit dem Titel (und der Sprache, wenn es eine gibt) und
+    ``ziel/eingabe/ablauf.json`` mit den Korrekturrunden und der Datei
+    der bestätigten Angaben."""
     eingabe = ziel / "eingabe"
     eingabe.mkdir(exist_ok=True)
     ablauf = {
         "korrekturrunden": korrekturrunden,
         "confirmed_file": str(confirmed_file),
     }
+    bewerbung = {"titel": titel}
+    if sprache is not None:
+        bewerbung["sprache"] = sprache
     for name, inhalt in (
-        ("sprachen.json", sprachen), ("bewerbung.json", {"titel": titel}),
+        ("sprachen.json", sprachen), ("bewerbung.json", bewerbung),
         ("ablauf.json", ablauf),
     ):
         text = json.dumps(inhalt, ensure_ascii=False, indent=2)

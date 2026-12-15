@@ -13,6 +13,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from ablauf_beispiele import SPRACHEN
 from ablauf_hilfen import OHNE_ALARM, OHNE_EINDRUCK
 from ki_dev.runner.profile import load_profile
 
@@ -54,7 +55,6 @@ BRIEF = {
 }
 OHNE_BEFUND = {"event": "done", "befunde": [], "unsupported": []}
 BEISPIELCONFIG = (WURZEL / "beispiele" / "config.toml").read_text("utf-8")
-SPRACHEN = tomllib.loads(BEISPIELCONFIG)["sprachen"]
 
 
 def _rolle(name, *antworten):
@@ -738,7 +738,7 @@ def test_titel_mit_klammern_bricht_vor_dem_anlegen_ab(anwender, titel):
     assert anwender.stand(anwender.wurzel) == vorher
 
 
-def test_ohne_config_gelten_die_sprachen_der_beispiele(tmp_path, monkeypatch):
+def test_ohne_config_gelten_die_mitgelieferten_sprachen(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
 
     orte = orte_lesen()
@@ -747,13 +747,13 @@ def test_ohne_config_gelten_die_sprachen_der_beispiele(tmp_path, monkeypatch):
     assert orte.sprachen == SPRACHEN
 
 
-def test_config_ohne_sprachen_ergibt_keine(tmp_path, monkeypatch):
+def test_config_ohne_sprachen_ergibt_die_mitgelieferten(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     config = tmp_path / "ki-dev-bewerbung" / "config.toml"
     config.parent.mkdir()
     config.write_text(f'daten = "{tmp_path}"\n', "utf-8")
 
-    assert orte_lesen().sprachen == {}
+    assert orte_lesen().sprachen == SPRACHEN
 
 
 def _runden(wert):

@@ -1,7 +1,8 @@
 """Sprachen der Bögen aus ``[sprachen.XX]`` in config.toml.
 
-Das Paket kennt keine Sprache: Welche es gibt, wie ihre Monate heißen
-und wie ihr Datum aussieht, legt der Anwender fest. Ein Eintrag hat
+Welche Sprachen es gibt, wie ihre Monate heißen und wie ihr Datum
+aussieht, steht für de und en in ``bewerbung/sprachen.toml``; ein
+Eintrag in config.toml ersetzt oder ergänzt sie. Ein Eintrag hat
 ``monate`` (zwölf Texte, der erste Monat des Jahres zuerst) und
 ``datum``, ein Muster nur mit den Feldern ``{tag}``, ``{monat}`` und
 ``{jahr}``.
@@ -9,6 +10,14 @@ und wie ihr Datum aussieht, legt der Anwender fest. Ein Eintrag hat
 
 import re
 
+# Ein Sprachordner unter anschreiben/ heißt wie die Sprache, etwa de.
+SPRACHE = re.compile(r"[a-z]{2}")
+# Die Regel für ein Sprachkürzel: Sprachordner, Namen in ``[sprachen.XX]``
+# und das Feld ``sprache`` nutzen sie.
+SPRACHE_SCHEMA = {
+    "type": "string", "pattern": rf"^{SPRACHE.pattern}\Z",
+    "description": "Sprache heißt wie ihr Sprachordner, zwei Kleinbuchstaben",
+}
 DATUMSFELDER = ("tag", "monat", "jahr")
 _FELD = re.compile(r"\{(" + "|".join(DATUMSFELDER) + r")\}")
 

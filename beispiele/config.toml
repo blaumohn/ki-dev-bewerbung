@@ -1,5 +1,6 @@
-# Muster für $XDG_CONFIG_HOME/ki-dev-bewerbung/config.toml. Ohne
-# config.toml gelten die Sprachen hier.
+# Muster für $XDG_CONFIG_HOME/ki-dev-bewerbung/config.toml. Die Sprachen
+# de und en liefert das Paket in bewerbung/sprachen.toml mit; hier trägt
+# nur eine weitere Sprache oder eine geänderte Form [sprachen.XX] ein.
 #
 # daten = "/absoluter/pfad/zum/datenordner"
 # schema = "/absoluter/pfad/lebenslauf.schema.json"
@@ -9,20 +10,3 @@
 # ganze Zahl ab 0, ohne Angabe 1; 0 gibt jeden Befund gleich an den
 # Korrektor.
 korrekturrunden = 1
-
-# Je Sprachordner unter anschreiben/ ein Eintrag: die Namen der Monate,
-# Januar zuerst, und das Muster des Datums für {{bewerbung.datum}} mit
-# den Feldern {tag} (ohne führende Null), {monat} und {jahr}.
-[sprachen.de]
-monate = [
-  "Januar", "Februar", "März", "April", "Mai", "Juni",
-  "Juli", "August", "September", "Oktober", "November", "Dezember",
-]
-datum = "{tag}. {monat} {jahr}"
-
-[sprachen.en]
-monate = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-]
-datum = "{tag} {monat} {jahr}"

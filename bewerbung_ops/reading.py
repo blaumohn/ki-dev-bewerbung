@@ -11,6 +11,7 @@ import yaml
 
 from .anschreiben import baustein_pruefen, bogen_pruefen, genannte_bausteine
 from .phrases import parse_phrases
+from .sprachen import SPRACHE
 
 STELLE_DATEI = "stelle.md"
 LEBENSLAUF_DATEI = "lebenslauf.yaml"
@@ -19,8 +20,6 @@ BOGEN_DATEI = "anschreiben.md"
 BOGEN_ORDNER = "anschreiben"
 BAUSTEIN_ORDNER = "bausteine"
 FLOSKELN_DATEI = "floskeln.txt"
-# Ein Sprachordner unter anschreiben/ heißt wie die Sprache, etwa de.
-SPRACHE = re.compile(r"[a-z]{2}")
 _BAUSTEINNAME = re.compile(r"[a-z0-9_]+")
 
 _FASSUNG = re.compile(r"[\w-]+")

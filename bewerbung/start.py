@@ -23,6 +23,7 @@ from .daten import (
     schema_pruefen,
     toml_lesen,
 )
+from .laufsprache import sprache_pruefen
 from .previous import previous_schreiben
 
 ABLAUF = WURZEL / "bewerbung.toml"
@@ -150,12 +151,16 @@ def _ablauf_starten(programme, argumente):
     return code if code >= 0 else 128 - code
 
 
-def starten(orte, stelle, titel, max_zeichen, frueher=None):
+def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
     """Exitcode des Ablaufs.
 
-    Mit ``frueher`` (eine ``FruehereBewerbung``) beginnt der Lauf bei
-    dieser Bewerbung: ``eingabe/previous.json`` kommt dazu.
+    ``sprache`` ist die Sprache der Bewerbung, ohne Angabe ``None``; sie
+    braucht eine Datumsform in ``orte.sprachen`` und steht dann in
+    ``eingabe/bewerbung.json``. Mit ``frueher`` (eine
+    ``FruehereBewerbung``) beginnt der Lauf bei dieser Bewerbung:
+    ``eingabe/previous.json`` kommt dazu.
     """
+    sprache_pruefen(sprache, orte.sprachen)
     programme = Programme.finden()
     profiltext = _profil_lesen(orte.profil)
     quellen = eingaben_pruefen(Path(os.path.abspath(stelle)), orte.daten)
@@ -192,10 +197,10 @@ def starten(orte, stelle, titel, max_zeichen, frueher=None):
         if orte.schema is not None:
             with _schritt("Schema kopieren"):
                 schema_kopieren(orte.schema, schemadateien, arbeit)
-        with _schritt("Sprachen, Titel und Korrekturrunden schreiben"):
+        with _schritt("Sprachen, Titel, Sprache und Korrekturrunden schreiben"):
             bewerbung_schreiben(
                 orte.sprachen, titel, arbeit, orte.korrekturrunden,
-                orte.confirmed / f"{nummer}.yaml",
+                orte.confirmed / f"{nummer}.yaml", sprache,
             )
         if frueher is not None:
             with _schritt("Frühere Bewerbung schreiben (previous.json)"):

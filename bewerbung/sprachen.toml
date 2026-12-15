@@ -1,0 +1,17 @@
+# Mitgelieferte Sprachen der Bewerbung: Namen der Monate, Januar zuerst,
+# und das Muster des Datums für {{bewerbung.datum}} mit den Feldern {tag}
+# (ohne führende Null), {monat} und {jahr}. Ein Eintrag [sprachen.XX] in
+# config.toml ersetzt den Eintrag dieser Sprache ganz.
+[sprachen.de]
+monate = [
+  "Januar", "Februar", "März", "April", "Mai", "Juni",
+  "Juli", "August", "September", "Oktober", "November", "Dezember",
+]
+datum = "{tag}. {monat} {jahr}"
+
+[sprachen.en]
+monate = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+]
+datum = "{tag} {monat} {jahr}"

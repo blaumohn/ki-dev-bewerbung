@@ -16,7 +16,7 @@ HINWEIS = "Anschreiben kürzer, drei Absätze."
 def frueher(tmp_path):
     """Anwender mit Bewerbung 0001, die an der Freigabe wartet."""
     anwender = Anwender(tmp_path)
-    erster = anwender.starte("--titel", "Erste")
+    erster = anwender.starte("--titel", "Erste", "--sprache", "de")
     assert erster.returncode == 0, erster.stderr
     return anwender
 
@@ -66,7 +66,10 @@ def test_revise_legt_neue_nummer_an_und_haelt_an_der_freigabe(frueher):
     assert previous["hinweis"] == HINWEIS
     assert previous["bogen"] == "anschreiben"
     alt = _record(frueher, "0001")["data"]
-    assert {n: previous[n] for n in previous if n != "hinweis"} == {
+    assert previous["sprache"] == "de"
+    assert {
+        n: previous[n] for n in previous if n not in ("hinweis", "sprache")
+    } == {
         n: alt[n] for n in ("vorschlag", "bogen", "lebenslauf", "plaetze",
                             "email")
     }
@@ -102,7 +105,7 @@ def test_revise_geht_auch_nach_geaenderter_ablaufdatei(tmp_path):
     _kopie_des_pakets(paket)
     (tmp_path / "anwender").mkdir()
     anwender = Anwender(tmp_path / "anwender")
-    assert anwender.starte().returncode == 0
+    assert anwender.starte("--sprache", "de").returncode == 0
     vorher = _stand_alt(anwender)
     ablauf = paket / "bewerbung.toml"
     ablauf.write_text(
@@ -131,7 +134,7 @@ def test_revise_geht_auch_nach_geaenderter_ablaufdatei(tmp_path):
 
 def test_seither_geaenderte_daten_gelten_im_neuen_lauf(tmp_path):
     anwender = Anwender(tmp_path)
-    assert anwender.starte().returncode == 0
+    assert anwender.starte("--sprache", "de").returncode == 0
     lebenslauf = anwender.daten / "lebenslauf.yaml"
     lebenslauf.write_text(
         lebenslauf.read_text("utf-8").replace("Radfahren", "Schach"), "utf-8"
@@ -184,6 +187,12 @@ def _kein_json(anwender):
     pfad.write_text("{", "utf-8")
 
 
+def _ohne_sprache(anwender):
+    """Eine Bewerbung aus der Zeit vor der Sprache."""
+    pfad = _eingabe(anwender, "0001") / "bewerbung.json"
+    pfad.write_text(json.dumps({"titel": "Erste"}), "utf-8")
+
+
 def _ohne_stelle(anwender):
     (anwender.daten / "bewerbungen" / "0001" / "stelle.md").unlink()
 
@@ -199,6 +208,7 @@ FEHLER = [
     ("0001", HINWEIS, _ohne_stelle, "stelle.md"),
     ("0001", "  ", None, "--hinweis ist leer"),
     ("0001", "x" * 2001, None, "hinweis: nicht leerer Text"),
+    ("0001", HINWEIS, _ohne_sprache, "gib sie mit --sprache XX an"),
 ]
 
 
@@ -208,7 +218,7 @@ FEHLER = [
 )
 def test_fehler_vor_dem_anlegen(tmp_path, nummer, hinweis, aendern, genannt):
     anwender = Anwender(tmp_path)
-    assert anwender.starte().returncode == 0
+    assert anwender.starte("--sprache", "de").returncode == 0
     if aendern is not None:
         aendern(anwender)
     vorher = anwender.stand(anwender.wurzel)
@@ -227,3 +237,70 @@ def test_hinweis_ist_pflicht(frueher):
 
     assert ergebnis.returncode == 2
     assert "--hinweis" in ergebnis.stderr
+
+
+def _previous_sprache(anwender, nummer):
+    pfad = _eingabe(anwender, nummer) / "previous.json"
+    return json.loads(pfad.read_text("utf-8"))["sprache"]
+
+
+def _bewerbung_sprache(anwender, nummer):
+    pfad = _eingabe(anwender, nummer) / "bewerbung.json"
+    return json.loads(pfad.read_text("utf-8")).get("sprache")
+
+
+def test_revise_uebernimmt_die_sprache_der_fruehen_bewerbung(tmp_path):
+    anwender = Anwender(tmp_path)
+    assert anwender.starte("--sprache", "en").returncode == 0
+
+    ergebnis = _revise(anwender)
+
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    assert _previous_sprache(anwender, "0002") == "en"
+    assert _bewerbung_sprache(anwender, "0002") == "en"
+
+
+def test_sprache_von_revise_geht_der_fruehen_bewerbung_vor(tmp_path):
+    anwender = Anwender(tmp_path)
+    assert anwender.starte("--sprache", "en").returncode == 0
+
+    ergebnis = _revise(anwender, "0001", HINWEIS, "--sprache", "de")
+
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    assert _previous_sprache(anwender, "0002") == "de"
+    assert _bewerbung_sprache(anwender, "0002") == "de"
+
+
+def test_revise_mit_sprache_laeuft_auch_ohne_fruehe_sprache(tmp_path):
+    anwender = Anwender(tmp_path)
+    assert anwender.starte().returncode == 0
+    assert _bewerbung_sprache(anwender, "0001") is None
+
+    ergebnis = _revise(anwender, "0001", HINWEIS, "--sprache", "en")
+
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    assert _previous_sprache(anwender, "0002") == "en"
+
+
+def test_revise_nimmt_die_sprache_aus_dem_datensatz_zuletzt(tmp_path):
+    anwender = Anwender(tmp_path)
+    assert anwender.starte().returncode == 0
+    _record_aendern(lambda r: r["data"].update(sprache="en"))(anwender)
+
+    ergebnis = _revise(anwender)
+
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    assert _previous_sprache(anwender, "0002") == "en"
+
+
+@pytest.mark.parametrize("sprache", ["fr", "EN"])
+def test_revise_mit_ungueltiger_sprache_bricht_vor_dem_anlegen_ab(
+    frueher, sprache
+):
+    vorher = frueher.stand(frueher.wurzel)
+
+    ergebnis = _revise(frueher, "0001", HINWEIS, "--sprache", sprache)
+
+    assert ergebnis.returncode == 1
+    assert "--sprache" in ergebnis.stderr
+    assert frueher.stand(frueher.wurzel) == vorher

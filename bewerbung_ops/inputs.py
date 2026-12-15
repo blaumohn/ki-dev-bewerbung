@@ -16,9 +16,9 @@ from .auswahl import eindeutig_pruefen
 from .confirmation import read_confirmed_dir
 from .letter_check import letter_check_reset
 from .previous import previous_pruefen
-from .reading import SPRACHE, eingaben_lesen
+from .reading import eingaben_lesen
 from .schema import beschreiben, buendel_lesen, pruefer, verstoesse
-from .sprachen import DATUMSFELDER
+from .sprachen import DATUMSFELDER, SPRACHE_SCHEMA
 from .store import hinweise_loeschen
 from .validierung import pruefen
 
@@ -275,12 +275,15 @@ ABLAUF_SCHEMA = {
 BEWERBUNG_SCHEMA = {
     "type": "object", "description": "Objekt erwartet",
     "required": ["titel"], "additionalProperties": False,
-    "properties": {"titel": {"allOf": [
-        {"type": "string", "pattern": rf"^{_NICHT_LEER}",
-         "description": "kein Text oder nur Leerraum"},
-        {"pattern": r"^(?![\s\S]*(?:\{\{|\}\}))",
-         "description": "doppelte geschweifte Klammern nicht erlaubt"},
-    ]}},
+    "properties": {
+        "titel": {"allOf": [
+            {"type": "string", "pattern": rf"^{_NICHT_LEER}",
+             "description": "kein Text oder nur Leerraum"},
+            {"pattern": r"^(?![\s\S]*(?:\{\{|\}\}))",
+             "description": "doppelte geschweifte Klammern nicht erlaubt"},
+        ]},
+        "sprache": SPRACHE_SCHEMA,
+    },
 }
 
 _MONATE = "genau zwölf nicht leere Texte ohne geschweifte Klammern"
@@ -288,11 +291,7 @@ _DATUM_FELDER = "|".join(DATUMSFELDER)
 
 SPRACHEN_SCHEMA = {
     **_TABELLE,
-    "propertyNames": {
-        "pattern": rf"^{SPRACHE.pattern}\Z",
-        "description": "Sprache heißt wie ihr Sprachordner, zwei "
-                       "Kleinbuchstaben",
-    },
+    "propertyNames": SPRACHE_SCHEMA,
     "additionalProperties": {
         **_TABELLE,
         "required": ["monate", "datum"], "additionalProperties": False,

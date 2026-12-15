@@ -5,12 +5,15 @@ from pathlib import Path
 
 import pytest
 
+from bewerbung import sprachen
 from bewerbung.daten import Orte, StartFehler, orte_lesen
 
 WURZEL = Path(__file__).resolve().parent.parent
 FALL = WURZEL / "beispiele" / "fall"
 BEISPIELCONFIG = (WURZEL / "beispiele" / "config.toml").read_text("utf-8")
-SPRACHEN = tomllib.loads(BEISPIELCONFIG)["sprachen"]
+SPRACHEN = tomllib.loads(
+    (WURZEL / "bewerbung" / "sprachen.toml").read_text("utf-8")
+)["sprachen"]
 
 
 def _config_lesen(tmp_path, monkeypatch, text):
@@ -125,3 +128,50 @@ def test_config_ohne_daten_ist_ein_sichtbarer_fehler(
         orte_lesen()
 
     assert str(fehler.value) == f"{config}: daten: fehlt"
+
+
+def test_ohne_sprachen_in_config_gelten_die_mitgelieferten_formen(
+    tmp_path, monkeypatch
+):
+    _config_lesen(tmp_path, monkeypatch, f'daten = "{tmp_path}"\n')
+
+    assert orte_lesen().sprachen == SPRACHEN
+    assert set(SPRACHEN) == {"de", "en"}
+    assert SPRACHEN["en"]["datum"] == "{tag} {monat} {jahr}"
+
+
+def test_eintrag_der_config_ersetzt_die_mitgelieferte_sprache_ganz(
+    tmp_path, monkeypatch
+):
+    monate = ", ".join(f'"m{n}"' for n in range(12))
+    _config_lesen(
+        tmp_path, monkeypatch,
+        f'daten = "{tmp_path}"\n[sprachen.en]\nmonate = [{monate}]\n'
+        'datum = "{monat}/{jahr}"\n[sprachen.fr]\nmonate = '
+        f'[{monate}]\ndatum = "{{tag}} {{monat}}"\n',
+    )
+
+    orte = orte_lesen()
+
+    assert orte.sprachen["de"] == SPRACHEN["de"]
+    assert orte.sprachen["en"] == {
+        "monate": [f"m{n}" for n in range(12)], "datum": "{monat}/{jahr}",
+    }
+    assert set(orte.sprachen) == {"de", "en", "fr"}
+
+
+def test_fehlerhafte_mitgelieferte_datei_nennt_datei_und_feldpfad(
+    tmp_path, monkeypatch
+):
+    _config_lesen(tmp_path, monkeypatch, f'daten = "{tmp_path}"\n')
+    kaputt = tmp_path / "sprachen.toml"
+    kaputt.write_text(
+        '[sprachen.de]\nmonate = ["a"]\ndatum = "{tag}"\n', "utf-8"
+    )
+    monkeypatch.setattr(sprachen, "DATEI", kaputt)
+
+    with pytest.raises(StartFehler) as fehler:
+        orte_lesen()
+
+    assert str(fehler.value).startswith(f"{kaputt}: ")
+    assert "sprachen.de.monate" in str(fehler.value)

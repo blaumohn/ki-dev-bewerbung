@@ -7,6 +7,7 @@ from .anschreiben import (
     bogen_befunde,
     felder_einsetzen,
     plaetze_befunde,
+    sprache_des_bogens,
     zusammensetzen,
 )
 from .auswahl import (
@@ -136,7 +137,7 @@ def brief_ablegen(context):
     )
     if floskeln:
         return _floskel_runde(floskeln, daten)
-    sprache = name.partition("/")[0]
+    sprache = sprache_des_bogens(name)
     anschreiben = zusammensetzen(
         boegen, {"bogen": name, "plaetze": daten["plaetze"]}
     )
@@ -162,9 +163,10 @@ def _floskeln_der_sprache(floskeln, name):
     Ein Bogen ohne Sprachordner hat keine Floskelprüfung; eine Sprache
     ohne ``floskeln.txt`` hat eine leere Liste.
     """
-    if "/" not in name:
+    sprache = sprache_des_bogens(name)
+    if sprache is None:
         return []
-    return floskeln[name.partition("/")[0]]
+    return floskeln[sprache]
 
 
 def _floskel_runde(floskeln, daten):
@@ -190,6 +192,11 @@ def _feldwerte(daten, sprache, heute):
                     "{{bewerbung.titel}} ohne Titel in den Laufdaten"
                 )
             return daten["bewerbung"]["titel"]
+        if sprache is None:
+            raise ValueError(
+                f"{{{{bewerbung.datum}}}}: Bogen {daten['bogen']} ohne "
+                "Sprachordner, die Sprache der Bewerbung fehlt."
+            )
         if sprache not in daten["sprachen"]:
             raise ValueError(
                 f"{{{{bewerbung.datum}}}}: Sprache {sprache} fehlt in den "

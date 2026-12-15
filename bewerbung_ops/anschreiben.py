@@ -90,6 +90,16 @@ def befunde(boegen, anschreiben):
     )
 
 
+def sprache_des_bogens(bogen):
+    """Die Sprache der Bewerbung: der Sprachordner von ``SPRACHE/NAME``.
+
+    Ohne Bogen (``None``) oder bei einem Bogen ohne Sprachordner hat die
+    Bewerbung keine Sprache (``None``).
+    """
+    sprache, schraeg, _ = (bogen or "").partition("/")
+    return sprache if schraeg else None
+
+
 def bogen_befunde(boegen, name):
     """Den Bogen ``name`` gibt es, oder ``name`` ist ``None``."""
     if name is None or name in boegen:

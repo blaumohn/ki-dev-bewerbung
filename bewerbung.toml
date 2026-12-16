@@ -399,7 +399,8 @@ required = ["vorschlag", "bogen", "lebenslauf", "sprache"]
 # (--sprache) geht vor. Form wie SPRACHE_SCHEMA in bewerbung_ops/sprachen.py.
 [state.answer_schema.properties.sprache]
 type = "string"
-pattern = "^[a-z]{2}\\Z"
+pattern = "^[a-z]{2}$"
+maxLength = 2
 description = "Sprache heißt wie ihr Sprachordner, zwei Kleinbuchstaben"
 
 # Gewählter Bogen (Name ohne Endung, etwa de/web) oder null für kein

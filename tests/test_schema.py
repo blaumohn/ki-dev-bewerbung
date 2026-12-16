@@ -1,14 +1,18 @@
 """Schema laden und prüfen; Dateien des Schemas für den Startbefehl."""
 
 import json
+import re
 import socket
+import tomllib
 import urllib.request
 
 import pytest
+from ablauf_hilfen import ABLAUF
 from jsonschema import Draft7Validator, Draft202012Validator
 
 from bewerbung.daten import StartFehler, schema_kopieren, schema_pruefen
 from bewerbung_ops.schema import buendel_lesen, schema_laden, verstoesse
+from bewerbung_ops.sprachen import SPRACHE_SCHEMA
 
 DRAFT_07 = "http://json-schema.org/draft-07/schema#"
 DRAFT_2020 = "https://json-schema.org/draft/2020-12/schema"
@@ -214,3 +218,101 @@ def test_schemaordner_ohne_zeiger_haelt(tmp_path):
 
     with pytest.raises(ValueError, match="schema.txt fehlt"):
         buendel_lesen(tmp_path)
+
+
+# Muster in Antwortschemas prüft die Claude-CLI nach ECMA-262 mit u-Flag;
+# diese Teile gelten nur in Python.
+_NUR_PYTHON = re.compile(r"\\[AZ]|\(\?P|\(\?[aiLmsux-]+[:)]")
+
+
+def _nur_python_muster(schema, pfad="answer_schema"):
+    """Pfade und Muster, die ECMA-262 nicht kennt (Pfad wie ``a.b[0]``)."""
+    if isinstance(schema, list):
+        return [
+            fund for nr, teil in enumerate(schema)
+            for fund in _nur_python_muster(teil, f"{pfad}[{nr}]")
+        ]
+    if not isinstance(schema, dict):
+        return []
+    funde = []
+    for name, wert in schema.items():
+        if name == "pattern" and isinstance(wert, str):
+            # Maskierte Zeichen außer \A und \Z fallen weg.
+            if _NUR_PYTHON.search(re.sub(r"\\[^AZ]", "", wert)):
+                funde.append(f"{pfad}.pattern: {wert}")
+        else:
+            funde += _nur_python_muster(wert, f"{pfad}.{name}")
+    return funde
+
+
+def _muster_pruefen(schema, pfad):
+    funde = _nur_python_muster(schema, pfad)
+    assert not funde, "Muster nur für Python: " + "; ".join(funde)
+
+
+def _antwortschemas():
+    ablauf = tomllib.loads(ABLAUF.read_text("utf-8"))
+    return {
+        zustand["id"]: zustand["answer_schema"]
+        for zustand in ablauf["state"] if "answer_schema" in zustand
+    }
+
+
+@pytest.mark.parametrize("zustand", sorted(_antwortschemas()))
+def test_antwortschema_hat_nur_muster_der_claude_cli(zustand):
+    _muster_pruefen(_antwortschemas()[zustand], f"{zustand}.answer_schema")
+
+
+def test_sprachschema_hat_nur_muster_der_claude_cli():
+    _muster_pruefen(SPRACHE_SCHEMA, "SPRACHE_SCHEMA")
+
+
+@pytest.mark.parametrize(
+    "muster",
+    [r"^[a-z]{2}\Z", r"\Aab", r"(?P<n>a)", r"(?i)ab", r"(?i:ab)",
+     r"\\\Z"],
+)
+def test_nur_python_muster_werden_erkannt(muster):
+    assert _nur_python_muster({"pattern": muster}) == [
+        f"answer_schema.pattern: {muster}"
+    ]
+
+
+@pytest.mark.parametrize(
+    "muster", [r"^[a-z]{2}$", r"\S", r"\\Z", r"\(?P", r"^(?![\s\S]*(?:\{\{))"]
+)
+def test_ecma_muster_werden_nicht_beanstandet(muster):
+    assert _nur_python_muster({"pattern": muster}) == []
+
+
+def test_verschachteltes_muster_mit_z_scheitert_mit_pfad():
+    schema = {
+        "properties": {"a": {"type": "string"}, "b": {"items": {
+            "allOf": [{"type": "string"}, {"pattern": r"^x\Z"}],
+        }}},
+    }
+
+    with pytest.raises(AssertionError) as fehler:
+        _muster_pruefen(schema, "erfunden")
+
+    assert "erfunden.properties.b.items.allOf[1].pattern" in str(fehler.value)
+
+
+def _sprache_im_antwortschema():
+    return _antwortschemas()["auswahl"]["properties"]["sprache"]
+
+
+def test_antwortschema_und_sprachschema_haben_dieselbe_form():
+    assert _sprache_im_antwortschema() == SPRACHE_SCHEMA
+
+
+@pytest.mark.parametrize(
+    "schema", [_sprache_im_antwortschema(), SPRACHE_SCHEMA],
+    ids=["antwortschema", "sprachschema"],
+)
+@pytest.mark.parametrize(
+    ("sprache", "gueltig"),
+    [("de", True), ("deu", False), ("De", False), ("de\n", False)],
+)
+def test_sprachmuster_nimmt_nur_zwei_kleinbuchstaben(schema, sprache, gueltig):
+    assert Draft202012Validator(schema).is_valid(sprache) is gueltig

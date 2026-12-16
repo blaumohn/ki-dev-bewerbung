@@ -13,9 +13,12 @@ import re
 # Ein Sprachordner unter anschreiben/ heißt wie die Sprache, etwa de.
 SPRACHE = re.compile(r"[a-z]{2}")
 # Die Regel für ein Sprachkürzel: Sprachordner, Namen in ``[sprachen.XX]``
-# und das Feld ``sprache`` nutzen sie.
+# und das Feld ``sprache`` nutzen sie. Das Muster steht auch in einem
+# Antwortschema, das die Claude-CLI nach ECMA-262 prüft: kein ``\Z``. Dort
+# heißt ``$`` ohne m-Flag das Textende; Pythons ``re.search`` lässt es auch
+# vor einem letzten Zeilenumbruch gelten, den ``maxLength`` ausschließt.
 SPRACHE_SCHEMA = {
-    "type": "string", "pattern": rf"^{SPRACHE.pattern}\Z",
+    "type": "string", "pattern": rf"^{SPRACHE.pattern}$", "maxLength": 2,
     "description": "Sprache heißt wie ihr Sprachordner, zwei Kleinbuchstaben",
 }
 DATUMSFELDER = ("tag", "monat", "jahr")

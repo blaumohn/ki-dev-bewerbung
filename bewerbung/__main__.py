@@ -1,8 +1,10 @@
-"""Befehle: ``python -m bewerbung start``, ``revise``, ``pfad``, ``markdown``."""
+"""Befehle: ``python -m bewerbung`` mit ``start``, ``revise``, ``stand``,
+``pfad`` oder ``markdown``."""
 
 import argparse
 import sys
 
+from .config_schema import MAX_ZEICHEN
 from .daten import StartFehler, orte_lesen
 
 
@@ -15,6 +17,8 @@ def main(argumente=None):
         print(*orte.zeilen(), sep="\n", flush=True)
         if optionen.befehl == "pfad":
             return _pfad(orte)
+        if optionen.befehl == "stand":
+            return _stand(orte)
         return _starten(orte, optionen)
     except (StartFehler, OSError) as fehler:
         print(f"Fehler: {fehler}", file=sys.stderr)
@@ -28,18 +32,58 @@ def _starten(orte, optionen):
     from .previous import frueher_lesen
     from .start import starten
 
+    if optionen.max_zeichen is None:
+        optionen.max_zeichen = orte.max_zeichen
     if optionen.befehl == "revise":
         frueher = frueher_lesen(
-            orte, optionen.nummer, optionen.hinweis, optionen.sprache
+            orte, optionen.nummer, optionen.hinweis, optionen.sprache,
+            optionen.lebenslauf,
         )
         return starten(
             orte, frueher.stelle, frueher.titel, optionen.max_zeichen,
             frueher.sprache, frueher,
         )
-    return starten(
-        orte, optionen.stelle, optionen.titel, optionen.max_zeichen,
-        optionen.sprache,
-    )
+    if len(optionen.stelle) == 1:
+        return starten(
+            orte, optionen.stelle[0], optionen.titel, optionen.max_zeichen,
+            optionen.sprache,
+        )
+    if optionen.titel is not None:
+        raise StartFehler("--titel gilt nur für eine einzelne STELLE")
+    return _mehrere_starten(orte, optionen)
+
+
+def _mehrere_starten(orte, optionen):
+    """Eine Stelle nach der anderen, jede bis zu ihrem Halt.
+
+    Scheitert eine, laufen die übrigen weiter; am Ende stehen die
+    gescheiterten und die Übersicht. Exitcode 1, wenn eine scheitert.
+    """
+    from .start import starten
+
+    gescheitert = []
+    for stelle in optionen.stelle:
+        print(f"\nStelle: {stelle}", flush=True)
+        try:
+            code = starten(
+                orte, stelle, None, optionen.max_zeichen, optionen.sprache,
+            )
+        except (StartFehler, OSError) as fehler:
+            gescheitert.append(f"{stelle}: {fehler}")
+            continue
+        if code != 0:
+            gescheitert.append(f"{stelle}: ki-dev endet mit Exitcode {code}")
+    _stand(orte)
+    for meldung in gescheitert:
+        print(f"Fehler: {meldung}", file=sys.stderr)
+    return 1 if gescheitert else 0
+
+
+def _stand(orte):
+    from .overview import overview
+
+    print(*overview(orte), sep="\n", flush=True)
+    return 0
 
 
 def _parser():
@@ -48,8 +92,15 @@ def _parser():
     start = befehle.add_parser(
         "start", help="Bewerbung anlegen und Ablauf starten"
     )
-    start.add_argument("stelle", metavar="STELLE", help="Datei der Stelle")
-    start.add_argument("--titel", help="Titel der Bewerbung")
+    start.add_argument(
+        "stelle", metavar="STELLE", nargs="+",
+        help="Datei der Stelle; mehrere laufen nacheinander",
+    )
+    start.add_argument(
+        "--titel",
+        help="Titel der Bewerbung; gilt als Stellentitel, wenn die Stelle "
+             "keinen nennt (nur bei einer STELLE)",
+    )
     revise = befehle.add_parser(
         "revise", help="Eine frühere Bewerbung mit Hinweis überarbeiten"
     )
@@ -59,16 +110,24 @@ def _parser():
     revise.add_argument(
         "--hinweis", required=True, help="Was anders werden soll"
     )
+    revise.add_argument(
+        "--lebenslauf", action="store_true",
+        help="Auch den Lebenslauf neu an die Stelle anpassen",
+    )
     for befehl in (start, revise):
         befehl.add_argument(
-            "--max-zeichen", type=_positiv, default=60000,
-            help="Grenze der Übergabe in Zeichen (Vorgabe %(default)s)",
+            "--max-zeichen", type=_positiv,
+            help="Grenze der Übergabe in Zeichen (Vorgabe: max_zeichen aus "
+                 f"config.toml, sonst {MAX_ZEICHEN})",
         )
         befehl.add_argument(
             "--sprache", metavar="XX",
             help="Sprache der Bewerbung, zwei Kleinbuchstaben wie de oder "
                  "en; braucht eine Datumsform (sprachen.toml, config.toml)",
         )
+    befehle.add_parser(
+        "stand", help="Offene Bewerbungen, Kosten und nächste Befehle"
+    )
     befehle.add_parser("pfad", help="Pfade und Bewerbungen zeigen")
     markdown = befehle.add_parser(
         "markdown", help="Lebenslauf-YAML als Markdown nach stdout"

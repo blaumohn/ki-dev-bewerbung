@@ -25,11 +25,11 @@ from ablauf_hilfen import (
     SCHREIBER_TEXT,
     WURZEL,
     _abgelegt,
-    _ablauf_schreiben,
     _antwort,
     _bogen,
     _text,
 )
+from eingabe_hilfen import _ablauf_schreiben, _sprachen_schreiben
 
 from bewerbung_ops.anschreiben import zusammensetzen
 
@@ -194,6 +194,7 @@ def test_readme_beschreibt_bausteine_und_vermerk():
 def test_flacher_ordner_ergibt_bytegleich_das_anschreiben(tmp_path):
     ordner = Path(shutil.copytree(BEISPIELE / "fall", tmp_path / "flach"))
     _ablauf_schreiben(ordner)
+    _sprachen_schreiben(ordner)
     (ordner / "anschreiben").mkdir()
     (ordner / "anschreiben.md").rename(ordner / "anschreiben" / "web.md")
     (ordner / "anschreiben" / "alt").mkdir()

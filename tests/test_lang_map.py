@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-import lang_map
+from bewerbung_ops import lang_map
 
 
 @pytest.mark.parametrize(

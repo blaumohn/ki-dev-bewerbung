@@ -81,6 +81,16 @@ def test_revise_legt_neue_nummer_an_und_haelt_an_der_freigabe(frueher):
     assert hinweise == [HINWEIS]
 
 
+def test_revise_mit_lebenslauf_ruft_zuerst_den_auswaehler(frueher):
+    ergebnis = _revise(frueher, "0001", HINWEIS, "--lebenslauf")
+
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    assert _status(ergebnis)["state"] == "freigabe"
+    mit = _status(ergebnis)["usage"]["calls"]
+    ohne = _status(_revise(frueher))["usage"]["calls"]
+    assert mit == ohne + 1
+
+
 def test_revise_laesst_die_fruehere_bewerbung_unveraendert(frueher):
     vorher = _stand_alt(frueher)
 
@@ -188,9 +198,11 @@ def _kein_json(anwender):
 
 
 def _ohne_sprache(anwender):
-    """Eine Bewerbung aus der Zeit vor der Sprache."""
+    """Eine Bewerbung aus der Zeit vor der Sprache: weder Eingabe noch
+    Datensatz nennen eine."""
     pfad = _eingabe(anwender, "0001") / "bewerbung.json"
     pfad.write_text(json.dumps({"titel": "Erste"}), "utf-8")
+    _record_aendern(lambda record: record["data"].pop("sprache"))(anwender)
 
 
 def _ohne_stelle(anwender):

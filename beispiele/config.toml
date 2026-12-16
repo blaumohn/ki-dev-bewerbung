@@ -4,6 +4,7 @@
 #
 # daten = "/absoluter/pfad/zum/datenordner"
 # schema = "/absoluter/pfad/lebenslauf.schema.json"
+# max_zeichen = 220000  # Grenze der Übergabe, ohne Angabe 60000
 
 # Korrekturrunden des Schreibers nach Befunden des Prüfers zum Brief;
 # danach ändert der günstigere Korrektor die beanstandeten Sätze. Eine

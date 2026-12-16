@@ -2,7 +2,6 @@
 
 import json
 import shutil
-import tomllib
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -12,13 +11,13 @@ from ablauf_hilfen import (
     BOEGEN,
     OHNE_EMAIL,
     VORLAGEN,
-    _ablauf_schreiben,
     _antwort,
     _ereignisse,
     _nur_auswahl,
     _pruefung,
     _text,
 )
+from eingabe_hilfen import SPRACHEN, _ablauf_schreiben, _sprachen_schreiben
 
 from bewerbung_ops.anschreiben import (
     bausteine_einsetzen,
@@ -46,23 +45,15 @@ BAUSTEINE = {
 }
 
 
-SPRACHEN = tomllib.loads(
-    (BEISPIELE.parent / "bewerbung" / "sprachen.toml").read_text("utf-8")
-)["sprachen"]
-
-
 TITEL = "Bewerbung 0001"
 
 
 def _eingabe_schreiben(ordner, titel=TITEL):
     """Wie der Startbefehl: Ablauf, Sprachen und Titel unter eingabe/."""
     _ablauf_schreiben(ordner)
-    eingabe = ordner / "eingabe"
-    (eingabe / "sprachen.json").write_text(
-        json.dumps(SPRACHEN, ensure_ascii=False), "utf-8"
-    )
+    _sprachen_schreiben(ordner)
     if titel is not None:
-        (eingabe / "bewerbung.json").write_text(
+        (ordner / "eingabe" / "bewerbung.json").write_text(
             json.dumps({"titel": titel}, ensure_ascii=False), "utf-8"
         )
 

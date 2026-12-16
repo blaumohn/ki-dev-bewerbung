@@ -71,6 +71,25 @@ nicht aus zwei Kleinbuchstaben, bricht der Befehl ab, bevor er etwas
 anlegt; die Meldung nennt `[sprachen.XX]`.
 `python -m bewerbung pfad` zeigt die Pfade und jede Bewerbung.
 
+### Mehrere Bewerbungen am Tag
+
+```bash
+python -m bewerbung start stellen/a.md stellen/b.md stellen/c.md
+python -m bewerbung stand
+```
+
+`start` mit mehreren Stellen legt je Stelle eine Bewerbung an und fährt
+sie nacheinander, jede bis zu ihrem ersten Halt. Scheitert eine, laufen
+die übrigen weiter; am Ende stehen die Fehler und die Übersicht.
+`--titel` gilt nur für eine einzelne Stelle.
+
+`stand` zeigt die Übersicht jederzeit: zuerst die Bewerbungen, die auf
+dich warten, mit Ordner, möglichen Antworten und Befehl, danach
+abgebrochene mit Grund und die Kosten aller Läufe. Es ändert nichts.
+
+Nennt eine Stelle keinen Stellentitel, gib ihn mit `--titel` an. Ohne
+ihn fragt der Schreiber danach.
+
 Deine Einstellungen liegen unter `$XDG_CONFIG_HOME/ki-dev-bewerbung/`,
 sonst unter `~/.config/ki-dev-bewerbung/`:
 
@@ -84,6 +103,8 @@ sonst unter `~/.config/ki-dev-bewerbung/`:
   Tabellen `[sprachen.XX]` legen die Sprachen der Sprachordner und ihr
   Datum fest, siehe [Felder der Bewerbung](#felder-der-bewerbung); für
   `de` und `en` liefert das Paket sie in `bewerbung/sprachen.toml` mit.
+  `max_zeichen = 220000` ist die Vorgabe für `--max-zeichen`, ohne
+  Angabe 60000; viele Lebenslauf-Fassungen brauchen mehr.
   `korrekturrunden = 1` legt fest, wie viele Korrekturrunden der
   Schreiber übernimmt, bevor der Korrektor folgt; eine ganze Zahl ab 0,
   ohne Angabe 1, siehe [Rollen und Kosten](#rollen-und-kosten). Ein
@@ -272,7 +293,9 @@ python -m bewerbung revise NUMMER --hinweis "Anschreiben kürzer, drei Absätze.
 ```
 
 `revise` legt wie `start` eine neue Nummer an und startet den Ablauf bei
-der früheren Bewerbung `NUMMER`, ohne die Auswahl zu wiederholen.
+der früheren Bewerbung `NUMMER`, ohne die Auswahl zu wiederholen. Mit
+`--lebenslauf` passt die KI zuerst auch den Lebenslauf neu an die Stelle
+an, siehe [Anpassung an die Stelle](#anpassung-an-die-stelle).
 `--hinweis` ist Pflicht und nicht leer (bis 2000 Zeichen); `--max-zeichen`
 und `--sprache` gelten wie bei `start`. Die Ausgabe ist die von `start`, dazu die Zeile
 `Überarbeitet: NUMMER`. Die frühere Bewerbung, ihr Arbeitsordner und ihr
@@ -300,7 +323,8 @@ und ruft ki-dev für den alten Lauf nicht auf.
   `record.json`, fehlendem `stelle.md`, einer Bewerbung ohne Anschreiben
   und leerem `--hinweis`.
 - Kosten: Ohne Befund 4 Aufrufe der KI (Schreiber, Prüfer, Brief-Leser,
-  Leser ohne Vorwissen); die Auswahl entfällt. Befunde und Alarme kosten wie sonst, siehe
+  Leser ohne Vorwissen); die Auswahl entfällt, mit `--lebenslauf`
+  kommt sie dazu. Befunde und Alarme kosten wie sonst, siehe
   [Rollen und Kosten](#rollen-und-kosten).
 
 ## Rollen und Kosten
@@ -602,6 +626,21 @@ Jeder freie Platz der Fassung muss gefüllt werden. Der Text darf keine
 doppelten geschweiften Klammern enthalten. Der Prüfer liest ihn gegen
 Lebenslauf-Daten und Stelle.
 
+### Anpassung an die Stelle
+
+Die KI passt die gewählte Fassung an die Stelle an. Sie darf nur vier
+Dinge ändern: den `titel` und die `motivation` der Fassung sowie Einträge
+unter `tags` und `punkte`, dort auch neue ergänzen. Arbeitgeber,
+Stellentitel, Zeiträume, Orte und Abschlüsse bleiben, wie sie in deinen
+Daten stehen.
+
+Jede Änderung braucht einen Beleg: einen Wert aus deinen
+Lebenslauf-Dateien oder eine Angabe, die du bestätigt hast. Das Programm
+prüft, dass es den Beleg mit genau diesem Wert gibt; ob er die Änderung
+auch trägt, liest der Prüfer. Ohne gültigen Beleg geht die Auswahl zurück
+an die KI. An der Freigabe siehst du jede Änderung als vorher und nachher
+mit ihrem Beleg. Deine Dateien ändert der Ablauf nie.
+
 ## Anschreiben-Bögen
 
 Das Anschreiben entsteht aus einem **Bogen**: festem Text, den du
@@ -625,10 +664,10 @@ Sprachordner unter `anschreiben/`, benannt mit zwei Kleinbuchstaben wie
   einen Bogen.
 - `anschreiben/<sprache>/bausteine/*.md` sind die Bausteine dieser
   Sprache, siehe [Bausteine](#bausteine).
-- Jeder Sprachordner braucht eine Datumsform, mitgeliefert (`de`, `en`)
-  oder als `[sprachen.XX]` in `config.toml`, siehe
+- Die Sprache der Bewerbung braucht eine Datumsform, mitgeliefert (`de`,
+  `en`) oder als `[sprachen.XX]` in `config.toml`, siehe
   [Felder der Bewerbung](#felder-der-bewerbung); sonst hält der Lauf
-  beim Einlesen.
+  bei der Ablage der Auswahl.
 - Eine Datei `*.md` direkt in `anschreiben/` ist ein Fehler; der
   Startbefehl bricht dann ab, bevor er etwas anlegt. Ein anderer
   Unterordner neben den Sprachordnern hält den Lauf beim Einlesen.
@@ -638,7 +677,11 @@ Sprachordner unter `anschreiben/`, benannt mit zwei Kleinbuchstaben wie
   und jede Datei ohne `.md` den Lauf beim Einlesen, etwa
   `bausteine/kopf.txt`.
 
-Die KI wählt dann einen Bogen in der Sprache der Stelle.
+Jede Bewerbung hat eine Sprache: die aus `--sprache`, sonst wählt die KI
+die, in der die Stelle die Bewerbung erwartet. Lebenslauf, Brief und
+E-Mail entstehen nur in dieser Sprache. Wählt die KI einen Bogen einer
+anderen Sprache, geht die Auswahl an sie zurück. Der Lauf hält nur, wenn
+es zur Sprache der Bewerbung keinen Bogen gibt.
 
 Ein freier Platz heißt `{{frei.NAME}}`, `NAME` aus Kleinbuchstaben,
 Ziffern und Unterstrich:
@@ -824,7 +867,7 @@ unaufgelöst; der Prüfer meldet sie nicht als unbelegt.
 Beim Einlesen hält der Lauf vor dem ersten Aufruf der KI und nennt die
 Datei, wenn
 
-- ein Sprachordner keinen Eintrag in `eingabe/sprachen.json` hat,
+- die Sprache der Bewerbung keinen Eintrag in `eingabe/sprachen.json` hat,
 - `eingabe/bewerbung.json` kein JSON ist oder `titel` fehlt, kein Text
   ist, leer ist oder nur aus Leerraum besteht oder `{{` oder `}}`
   enthält,
@@ -852,7 +895,7 @@ der obersten Ebene werden Überschriften, tiefere Zuordnungen
 Unterüberschriften oder Zeilen „Schlüssel: Wert“, Listen Punkte;
 Ja/Nein-Felder fallen weg. Eine Zuordnung nur aus `default` und
 Sprachkürzeln wie `de`, `en` oder `de-at` mit Text als Werten gilt als
-mehrsprachiger Wert (Sprachkarte, Modul `lang_map.py`): Es gilt der Wert
+mehrsprachiger Wert (Sprachkarte, Modul `bewerbung_ops/lang_map.py`): Es gilt der Wert
 der Sprache aus `--sprache`, sonst der Wert unter `default`, sonst der
 einzige Wert. `default` ist sprachneutraler Text und gilt für jede
 Sprache. Ohne `--sprache` gilt `default`. Eine fehlende oder

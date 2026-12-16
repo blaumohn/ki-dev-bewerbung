@@ -4,7 +4,8 @@ Die Angaben der KI sind eine Zuordnung mit ``kanal`` (``email`` oder
 ``ausgeschlossen``), ``fundstelle``, ``an``, ``stellentitel``,
 ``kennzahl``, ``betreff`` und ``text``. Kennzahl, Adresse und Titel
 müssen wörtlich in der Stelle stehen; Folgen von Leerraum zählen dabei
-als ein Leerzeichen. Eigene Kontaktdaten stehen im Text nur als
+als ein Leerzeichen. Nennt die Stelle keinen Titel, gilt der des
+Menschen: aus ``--titel`` oder aus einer bestätigten Angabe. Eigene Kontaktdaten stehen im Text nur als
 ``{{kontakt.FELD}}``.
 """
 
@@ -16,6 +17,7 @@ AUSGESCHLOSSEN = "ausgeschlossen"
 _KLAMMERN = re.compile(r"\{\{[^{}]*\}\}")
 _ADRESSE = re.compile(r"[^@\s]*@[^@\s]*")
 _LEERRAUM = re.compile(r"\s+")
+_FOLDER_TITLE = re.compile(r"Bewerbung [0-9]{4}")
 _FELDER = ("an", "stellentitel", "kennzahl", "betreff", "text")
 
 
@@ -29,8 +31,24 @@ def _enthalten(wert, text):
     return _eben(wert) in _eben(text)
 
 
-def email_befunde(stelle, email):
-    """Angaben zur E-Mail prüfen; eine leere Liste heißt in Ordnung."""
+def given_title(bewerbung):
+    """Der Titel aus ``--titel`` oder ``None``.
+
+    Ohne ``--titel`` schreibt der Startbefehl „Bewerbung NNNN“; das ist
+    ein Name für den Ordner, kein Titel einer Stelle.
+    """
+    title = (bewerbung or {}).get("titel")
+    if title is None or _FOLDER_TITLE.fullmatch(title):
+        return None
+    return title
+
+
+def email_befunde(stelle, email, title_sources=()):
+    """Angaben zur E-Mail prüfen; eine leere Liste heißt in Ordnung.
+
+    ``title_sources`` sind Texte des Menschen, in denen der Stellentitel
+    ebenso stehen darf wie in der Stelle.
+    """
     if email["kanal"] == AUSGESCHLOSSEN:
         return _ausgeschlossen_befunde(stelle, email)
     ergebnis = []
@@ -43,10 +61,13 @@ def email_befunde(stelle, email):
         email["betreff"] or "",
     )
     if titel.strip():
-        if not _enthalten(titel, stelle):
+        if not any(
+            _enthalten(titel, text) for text in (stelle, *title_sources)
+        ):
             ergebnis.append(
                 f"E-Mail: Stellentitel {titel!r} steht nicht wörtlich in "
-                "der Stelle."
+                "der Stelle und kommt nicht vom Menschen; nennt die Stelle "
+                "keinen Titel, frage den Menschen danach."
             )
         if not _enthalten(titel, betreff):
             ergebnis.append(

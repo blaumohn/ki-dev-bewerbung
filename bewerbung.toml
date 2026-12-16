@@ -42,7 +42,7 @@ events = [
   "ueberarbeiten", "nachbessern", "freigeben", "ablehnen", "aendern",
   "gemerkt", "brief_aendern", "no_letter", "unsupported", "decided",
   "unclear", "question", "ask_human", "limit_reached", "answered",
-  "with_letter", "revise", "rejected", "gave_up",
+  "with_letter", "revise", "select", "rejected", "gave_up",
 ]
 operations = [
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
@@ -59,7 +59,8 @@ context = [
   "answer_findings", "question_findings", "answered_questions",
   "hint_findings", "letter_questions", "letter_notes",
   "blind_letter", "blind_questions", "blind_findings", "blind_notes",
-  "blind_notice",
+  "blind_notice", "language", "resume_changes",
+  "job_title",
 ]
 
 [roles.auswaehler]
@@ -139,28 +140,37 @@ events = ["eingelesen", "revise"]
 
 # Legt die frühere Bewerbung aus previous.json als letzte Antwort von
 # Auswahl und Brief ab und merkt den Hinweis des Menschen wie merken vor.
+# select: Der Auswähler passt zuerst den Lebenslauf neu an die Stelle an.
 [op.load_previous]
 do = "load_previous"
 input = ["previous"]
 output.vorschlag = ["vorschlag"]
 output.bogen = ["bogen"]
 output.lebenslauf = ["lebenslauf"]
+output.sprache = ["sprache"]
 output.plaetze = ["plaetze"]
 output.email = ["email"]
 output.hinweise = ["hinweise"]
-success = "done"
+events = ["done", "select"]
 
 # Prüft Belege, Auswahl, Schema und Bogen, baut die Fassung und legt
 # Vorschlag und Lebenslauf ab. Die gebaute Fassung geht als fassung
-# weiter; nur sie sieht der Schreiber.
+# weiter; nur sie sieht der Schreiber. sprache ist die Sprache der
+# Bewerbung: die vorgegebene aus bewerbung, sonst die des Auswählers.
+# resume_changes nennt jede Änderung am Lebenslauf mit vorher, nachher
+# und Beleg für Prüfer und Freigabe.
 [op.auswahl_ablage]
 do = "auswahl_ablegen"
 input = [
   "vorschlag", "bogen", "lebenslauf",
-  "lebenslauf_daten", "vorlage", "lebenslauf_schema",
+  "lebenslauf_daten", "vorlage", "lebenslauf_schema", "sprache",
+  "bewerbung", "sprachen", "confirmed_claims",
 ]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.fassung = ["fassung"]
+output.sprache = ["sprache"]
+output.resume_changes = ["resume_changes"]
+output.job_title = ["job_title"]
 # Der Zähler der Korrekturrunden beginnt mit jeder Auswahl bei 0, ebenso
 # der Zähler der Fragenliste zum Brief; letter_notes wird geleert.
 output.runde = ["runde"]
@@ -176,14 +186,15 @@ events = ["done", "korrektur", "ohne_brief"]
 # E-Mail aus, löscht sie email.md. email kommt wie plaetze aus brief
 # oder, nach einer Korrekturrunde, aus anwenden. Nur ohne Befund zu
 # Plätzen und E-Mail (korrektur, zurück an den Schreiber) vergleicht sie
-# die Plätze mit den Floskeln der Sprache des Bogens: Ein Treffer geht wie
+# die Plätze mit den Floskeln der Sprache der Bewerbung: Ein Treffer geht wie
 # ein Befund der Prüfung in die Korrekturrunde (ueberarbeiten oder
 # nachbessern, zählt eine Runde), auch nach anwenden.
 [op.brief_ablage]
 do = "brief_ablegen"
 input = [
   "bogen", "plaetze", "vorlage", "bausteine", "sprachen", "bewerbung",
-  "stelle", "email", "floskeln", "runde", "korrekturrunden",
+  "stelle", "email", "floskeln", "runde", "korrekturrunden", "sprache",
+  "confirmed_claims",
 ]
 output.brief_befunde = ["brief_befunde"]
 output.runde = ["runde"]
@@ -361,7 +372,7 @@ do = "turn"
 role = "auswaehler"
 template = "auswahl"
 context = [
-  { use = "stelle" }, { use = "lebenslauf" },
+  { use = "stelle" }, { use = "language" }, { use = "lebenslauf" },
   { use = "vorlage" }, { use = "auswahl_befunde" },
   { use = "letzte_auswahl" }, { use = "hinweis" },
   { use = "confirmed_claims" },
@@ -371,6 +382,9 @@ stelle = "einlesen"
 lebenslauf_daten = "einlesen"
 vorlage = "einlesen"
 confirmed_claims = "einlesen"
+sprachen = "einlesen"
+# Die vorgegebene Sprache; ohne bewerbung.json ist bewerbung null.
+bewerbung = { from = "einlesen", optional = true }
 auswahl_befunde = { from = "auswahl_ablage", optional = true }
 hinweise = { from = ["hinweise", "previous"], optional = true }
 # Die letzte Auswahl, sichtbar nach einem Hinweis des Menschen.
@@ -379,7 +393,14 @@ bogen = { from = ["auswahl", "previous"], optional = true }
 lebenslauf = { from = ["auswahl", "previous"], optional = true }
 
 [state.answer_schema]
-required = ["vorschlag", "bogen", "lebenslauf"]
+required = ["vorschlag", "bogen", "lebenslauf", "sprache"]
+
+# Die Sprache, in der die Stelle die Bewerbung erwartet; eine vorgegebene
+# (--sprache) geht vor. Form wie SPRACHE_SCHEMA in bewerbung_ops/sprachen.py.
+[state.answer_schema.properties.sprache]
+type = "string"
+pattern = "^[a-z]{2}\\Z"
+description = "Sprache heißt wie ihr Sprachordner, zwei Kleinbuchstaben"
 
 # Gewählter Bogen (Name ohne Endung, etwa de/web) oder null für kein
 # Anschreiben; ob es den Bogen gibt, prüft die Ablage.
@@ -429,6 +450,39 @@ additionalProperties = { type = "array", items = { type = "string" } }
 type = "object"
 additionalProperties = { type = "string" }
 
+# Anpassungen an die Stelle: ein Text der Fassung neu gefasst oder, wenn
+# ziel eine Liste ist, ein Eintrag ergänzt; je mit Beleg. Freiwillig, damit
+# frühere Bewerbungen ohne das Feld gültig bleiben. Ziel und Belege prüft
+# die Ablage.
+[state.answer_schema.properties.lebenslauf.properties.aenderungen]
+type = "array"
+maxItems = 12
+
+[state.answer_schema.properties.lebenslauf.properties.aenderungen.items]
+type = "object"
+required = ["ziel", "neu", "belege"]
+additionalProperties = false
+
+[state.answer_schema.properties.lebenslauf.properties.aenderungen.items.properties]
+ziel = { type = "string", minLength = 1 }
+neu = { type = "string", minLength = 1 }
+position = { type = "integer", minimum = 0 }
+
+# beleg ist ein Verweis der Lebenslauf-Daten oder bestaetigt; wert ist
+# der Wert dort oder der Wortlaut der bestätigten Angabe.
+[state.answer_schema.properties.lebenslauf.properties.aenderungen.items.properties.belege]
+type = "array"
+minItems = 1
+
+[state.answer_schema.properties.lebenslauf.properties.aenderungen.items.properties.belege.items]
+type = "object"
+required = ["beleg", "wert"]
+additionalProperties = false
+
+[state.answer_schema.properties.lebenslauf.properties.aenderungen.items.properties.belege.items.properties]
+beleg = { type = "string", minLength = 1 }
+wert = { type = ["string", "number", "boolean", "null"] }
+
 [[state]]
 id = "previous"
 kind = "work"
@@ -451,7 +505,8 @@ do = "turn"
 role = "schreiber"
 template = "schreiber"
 context = [
-  { use = "stelle" }, { use = "bogen" }, { use = "belege" },
+  { use = "stelle" }, { use = "job_title" }, { use = "language" },
+  { use = "bogen" }, { use = "belege" },
   { use = "fassung" }, { use = "brief_befunde" },
   { use = "letzter_brief" }, { use = "email" }, { use = "hinweis" },
   { use = "confirmed_claims" }, { use = "answered_questions" },
@@ -467,6 +522,8 @@ question_findings = { from = "question_check", optional = true }
 bogen = ["auswahl", "previous"]
 vorschlag = ["auswahl", "previous"]
 fassung = "auswahl_ablage"
+sprache = "auswahl_ablage"
+job_title = { from = "auswahl_ablage", optional = true }
 brief_befunde = { from = "auswertung", optional = true }
 hinweise = { from = ["hinweise", "previous"], optional = true }
 # Der letzte Brief, sichtbar nach einem Befund zum Brief, dann nur zum
@@ -592,13 +649,14 @@ session = "fresh"
 template = "pruefer"
 context = [
   { use = "stelle" }, { use = "fassung" }, { use = "confirmed_claims" },
-  { use = "ergebnis" },
+  { use = "resume_changes" }, { use = "ergebnis" },
 ]
 [state.operation.input]
 stelle = "einlesen"
 vorlage = "einlesen"
 confirmed_claims = "einlesen"
 fassung = "auswahl_ablage"
+resume_changes = "auswahl_ablage"
 vorschlag = ["auswahl", "previous"]
 # Ohne Anschreiben antwortet die Auswahl mit bogen null; null gilt bei
 # einer Pflichteingabe als nicht geliefert, darum optional.
@@ -759,6 +817,7 @@ context = [
   { use = "stelle" }, { use = "belege" }, { use = "fassung" },
   { use = "plaetze" }, { use = "email" }, { use = "brief_befunde" },
   { use = "ersetzung_befunde" }, { use = "confirmed_claims" },
+  { use = "language" }, { use = "job_title" },
 ]
 [state.operation.input]
 stelle = "einlesen"
@@ -766,6 +825,8 @@ confirmed_claims = "einlesen"
 vorschlag = ["auswahl", "previous"]
 bogen = ["auswahl", "previous"]
 fassung = "auswahl_ablage"
+sprache = "auswahl_ablage"
+job_title = { from = "auswahl_ablage", optional = true }
 plaetze = ["brief", "previous"]
 email = ["brief", "previous"]
 brief_befunde = ["auswertung", "brief_ablage"]
@@ -826,6 +887,7 @@ context = [
   { use = "stelle" }, { use = "belege" }, { use = "fassung" },
   { use = "plaetze" }, { use = "email" }, { use = "brief_befunde" },
   { use = "ersetzung_befunde" }, { use = "confirmed_claims" },
+  { use = "language" }, { use = "job_title" },
 ]
 [state.operation.input]
 stelle = "einlesen"
@@ -833,6 +895,8 @@ confirmed_claims = "einlesen"
 vorschlag = ["auswahl", "previous"]
 bogen = ["auswahl", "previous"]
 fassung = "auswahl_ablage"
+sprache = "auswahl_ablage"
+job_title = { from = "auswahl_ablage", optional = true }
 plaetze = ["brief", "previous"]
 email = ["brief", "previous"]
 brief_befunde = ["auswertung", "brief_ablage"]
@@ -936,7 +1000,7 @@ actor = "Mensch"
 do = "ask"
 template = "freigabe"
 context = [
-  { use = "hint_findings" },
+  { use = "hint_findings" }, { use = "resume_changes" },
   { use = "freigabe_anschreiben" }, { use = "letter_notes" },
   { use = "blind_notes" }, { use = "blind_notice" },
   { use = "freigabe_markdown" },
@@ -949,6 +1013,7 @@ context = [
 bogen = { from = ["auswahl", "previous"], optional = true }
 email = { from = ["brief", "previous"], optional = true }
 hint_findings = { from = "letter_hint", optional = true }
+resume_changes = { from = "auswahl_ablage", optional = true }
 # Die übrigen Alarme der Fragenliste; ki-dev liest den letzten Wert aus
 # den Laufdaten, auch den leeren von auswahl_ablage und letter_hint.
 letter_notes = { from = "letter_check_result", optional = true }
@@ -981,17 +1046,24 @@ event = "eingelesen"
 target = "auswahl"
 
 # Mit eingabe/previous.json beginnt der Lauf ohne Auswahl; die Ablage prüft
-# die frühere Auswahl gegen die jetzigen Lebenslauf-Daten.
+# die frühere Auswahl gegen die jetzigen Lebenslauf-Daten. Mit
+# revise --lebenslauf sieht sie zuerst der Auswähler und ändert sie.
 [[transition]]
 source = "einlesen"
 event = "revise"
 target = "previous"
-hint = "Frühere Bewerbung mit Hinweis, ohne neue Auswahl"
+hint = "Frühere Bewerbung mit Hinweis"
 
 [[transition]]
 source = "previous"
 event = "done"
 target = "auswahl_ablage"
+
+[[transition]]
+source = "previous"
+event = "select"
+target = "auswahl"
+hint = "Lebenslauf neu an die Stelle anpassen"
 
 [[transition]]
 source = "auswahl"

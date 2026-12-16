@@ -12,7 +12,7 @@ import re
 
 import yaml
 
-import lang_map
+from bewerbung_ops import lang_map
 
 # Zeichen, die Markdown sonst als Auszeichnung oder HTML liest.
 AUSZEICHNUNG = re.compile(r"([\\`*<\[\]])")

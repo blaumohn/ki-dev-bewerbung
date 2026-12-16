@@ -10,15 +10,15 @@ from ablauf_hilfen import _fall_anlegen
 @pytest.fixture
 def fall(tmp_path):
     # Der Aufbau der Karriere-Vorlage mit Verweisen je Ebene braucht
-    # etwas mehr als die Vorgabe der Übergabegrenze (5000).
-    return _fall_anlegen(tmp_path, "--handoff-max-chars", "8000")
+    # mehr als die Vorgabe der Übergabegrenze (5000).
+    return _fall_anlegen(tmp_path, "--handoff-max-chars", "14000")
 
 
 @pytest.fixture
 def mehrere(tmp_path):
     """Fallordner mit dem Ordner lebenslauf/ statt lebenslauf.yaml."""
     # Zwei Fassungen brauchen mehr als die Vorgabe der Übergabegrenze.
-    fall = _fall_anlegen(tmp_path, "--handoff-max-chars", "20000")
+    fall = _fall_anlegen(tmp_path, "--handoff-max-chars", "26000")
     for name in ("lebenslauf.yaml", "anschreiben.md"):
         (fall.ordner / name).unlink()
     for name in ("lebenslauf", "anschreiben"):
@@ -31,4 +31,4 @@ def mehrere(tmp_path):
 @pytest.fixture
 def gross(tmp_path):
     """Nach einem Hinweis kommt die letzte Auswahl in die Übergabe."""
-    return _fall_anlegen(tmp_path, "--handoff-max-chars", "20000")
+    return _fall_anlegen(tmp_path, "--handoff-max-chars", "26000")

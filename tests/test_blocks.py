@@ -118,7 +118,7 @@ def test_unsupported_claims_nummeriert_mit_ort_und_eingerueckt():
 
     assert "\n".join(zeilen) == (
         "\n## Unbelegte Aussagen\n\n1. Anschreiben oder E-Mail:\n\n"
-        "    Erste\n    ## Zeile\n\n2. Belege oder freie Texte:\n\n"
+        "    Erste\n    ## Zeile\n\n2. Belege oder Lebenslauf:\n\n"
         "    Zweite."
     )
 

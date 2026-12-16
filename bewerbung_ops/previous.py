@@ -1,18 +1,17 @@
 """Start ab einer früheren Bewerbung: ``eingabe/previous.json`` prüfen, ablegen.
 
 Die Datei hat die Form der Antworten von Auswahl und Brief (``vorschlag``,
-``bogen``, ``lebenslauf``, ``plaetze``, ``email``) und dazu den ``hinweis``
-des Menschen und die ``sprache`` der Bewerbung. Die Teilschemata der
-Antworten stehen einmal in ``bewerbung.toml`` und werden von dort gelesen;
-hier kommen nur ``bogen`` (ohne Anschreiben gibt es nichts zu überarbeiten),
-``hinweis`` und ``sprache`` dazu.
+``bogen``, ``lebenslauf``, ``sprache``, ``plaetze``, ``email``) und dazu den
+``hinweis`` des Menschen; ``select`` schickt sie zuerst an den Auswähler.
+Die Teilschemata der Antworten stehen einmal in ``bewerbung.toml`` und werden von dort gelesen;
+hier kommen nur ``bogen`` (ohne Anschreiben gibt es nichts zu überarbeiten)
+und ``hinweis`` dazu.
 """
 
 import tomllib
 from functools import cache
 from pathlib import Path
 
-from .sprachen import SPRACHE_SCHEMA
 from .store import hinweise_merken
 from .validierung import pruefen
 
@@ -31,7 +30,9 @@ _HINWEIS = {
 }
 
 
-_ANTWORTFELDER = ("vorschlag", "bogen", "lebenslauf", "plaetze", "email")
+_ANTWORTFELDER = (
+    "vorschlag", "bogen", "lebenslauf", "sprache", "plaetze", "email",
+)
 
 
 def previous_pruefen(daten):
@@ -45,16 +46,18 @@ def previous_pruefen(daten):
 def load_previous(context):
     """Die frühere Bewerbung als letzte Antwort von Auswahl und Brief ablegen.
 
-    Gibt ``vorschlag``, ``bogen``, ``lebenslauf``, ``plaetze`` und ``email``
-    unverändert weiter; die Ablage prüft sie danach gegen die jetzigen
+    Gibt ``vorschlag``, ``bogen``, ``lebenslauf``, ``sprache``, ``plaetze``
+    und ``email`` unverändert weiter; die Ablage prüft sie danach gegen die jetzigen
     Lebenslauf-Daten. Der Hinweis kommt wie bei ``merken`` an
     ``ausgabe/hinweise.yaml``; ``hinweise`` sind alle Hinweise der Datei.
+    Das Ereignis ist ``select`` mit ``select`` in der Datei, sonst ``done``.
     """
     previous = context.inputs["previous"]
     gesammelt = hinweise_merken(context.workdir, previous["hinweis"])
     return {
         **{name: previous[name] for name in _ANTWORTFELDER},
         "hinweise": gesammelt,
+        "event": "select" if previous.get("select") else "done",
     }
 
 
@@ -73,10 +76,13 @@ def _vertrag():
         "plaetze": schemata["brief"]["plaetze"],
         "email": schemata["brief"]["email"],
         "hinweis": _HINWEIS,
-        "sprache": SPRACHE_SCHEMA,
+        "sprache": schemata["auswahl"]["sprache"],
+    }
+    freiwillig = {
+        "select": {"type": "boolean", "description": "true oder false erwartet"},
     }
     return {
         "type": "object", "description": "Objekt erwartet",
         "required": list(eigenschaften), "additionalProperties": False,
-        "properties": eigenschaften,
+        "properties": {**eigenschaften, **freiwillig},
     }

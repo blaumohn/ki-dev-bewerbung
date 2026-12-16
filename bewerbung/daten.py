@@ -8,14 +8,11 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from bewerbung_ops.inputs import (
-    KORREKTURRUNDEN,
-    KORREKTURRUNDEN_REGEL,
-    SPRACHEN_SCHEMA,
-)
+from bewerbung_ops.inputs import KORREKTURRUNDEN
 from bewerbung_ops.sprachen import SPRACHE
 from bewerbung_ops.validierung import pruefen
 
+from .config_schema import BEISPIEL_SCHEMA, CONFIG_SCHEMA, MAX_ZEICHEN
 from .sprachen import sprachen_zusammenlegen
 
 WURZEL = Path(__file__).resolve().parent.parent
@@ -23,26 +20,6 @@ BEISPIELORDNER = WURZEL / "beispiele" / "fall"
 BEISPIELSCHEMA = WURZEL / "beispiele" / "schemas" / "lebenslauf.schema.json"
 BEISPIELCONFIG = WURZEL / "beispiele" / "config.toml"
 NUMMER = re.compile(r"[0-9]{4}")
-
-_PFAD = {"type": "string", "minLength": 1,
-         "description": "nicht leerer Text erwartet"}
-
-# Vertrag der config.toml; ``daten`` ist Pflicht, sonst landeten Bewerbungen
-# still im Beispielordner. Sprachen und Korrekturrunden haben ihre Regel
-# in bewerbung_ops.inputs, dieselbe wie für die Dateien des Laufs.
-CONFIG_SCHEMA = {
-    "type": "object", "description": "Tabelle erwartet",
-    "required": ["daten"], "additionalProperties": False,
-    "properties": {
-        "daten": _PFAD, "schema": _PFAD,
-        "sprachen": SPRACHEN_SCHEMA,
-        "korrekturrunden": KORREKTURRUNDEN_REGEL,
-    },
-}
-
-# Die Beispielkonfiguration nennt keinen Datenordner: Ohne config.toml
-# gilt der Beispielordner.
-BEISPIEL_SCHEMA = {**CONFIG_SCHEMA, "required": []}
 
 
 class StartFehler(Exception):
@@ -62,6 +39,7 @@ class Orte:
     sprachen: dict = field(default_factory=dict)
     # Korrekturrunden des Schreibers, danach übernimmt der Korrektor.
     korrekturrunden: int = 1
+    max_zeichen: int = MAX_ZEICHEN
 
     @property
     def profil(self):
@@ -174,6 +152,7 @@ def orte_lesen():
         config, daten, False, schema,
         sprachen=_sprachen(inhalt.get("sprachen", {})),
         korrekturrunden=inhalt.get("korrekturrunden", KORREKTURRUNDEN),
+        max_zeichen=inhalt.get("max_zeichen", MAX_ZEICHEN),
     )
 
 

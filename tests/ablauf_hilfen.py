@@ -9,6 +9,7 @@ from pathlib import Path
 
 import yaml
 from blind_hilfen import OHNE_EINDRUCK
+from eingabe_hilfen import _ablauf_schreiben, _sprachen_schreiben
 
 from bewerbung_ops.anschreiben import (
     plaetze,
@@ -251,6 +252,7 @@ def _fall_anlegen(tmp_path, *zusatz):
         env, ordner,
     )
     _ablauf_schreiben(ordner)
+    _sprachen_schreiben(ordner)
     return Fall(ordner, laeufe, bead, env)
 
 
@@ -277,11 +279,18 @@ def _antwort(text="Entwurf.", wert=5, beleg="lebenslauf:kenntnisse.0.wert",
 
 
 def _nur_auswahl(antwort):
-    """Die Antwort der Auswahl: ``anschreiben`` wird zu ``bogen``."""
+    """Die Antwort der Auswahl: ``anschreiben`` wird zu ``bogen``.
+
+    Ohne eigene ``sprache`` gilt die des Bogens, sonst ``de``.
+    """
     if not isinstance(antwort.get("anschreiben"), dict):
         return antwort
     auswahl = {k: v for k, v in antwort.items() if k != "anschreiben"}
-    return {**auswahl, "bogen": antwort["anschreiben"].get("bogen")}
+    bogen = antwort["anschreiben"].get("bogen")
+    ordner, schraeg, _ = str(bogen).partition("/")
+    return {
+        "sprache": ordner if schraeg else "de", **auswahl, "bogen": bogen,
+    }
 
 
 # Die E-Mail jeder gemockten Antwort des Schreibers, wenn ein Test sie
@@ -380,13 +389,3 @@ def _gefundene_kontaktwerte(*ordner):
         for wert in KONTAKT.values()
         if wert.encode() in pfad.read_bytes()
     ]
-
-
-def _ablauf_schreiben(ordner, korrekturrunden=1):
-    """Wie der Startbefehl: ablauf.json unter eingabe/."""
-    (ordner / "eingabe").mkdir(exist_ok=True)
-    ablauf = {
-        "korrekturrunden": korrekturrunden,
-        "confirmed_file": str(ordner.parent / "confirmed" / "0001.yaml"),
-    }
-    (ordner / "eingabe/ablauf.json").write_text(json.dumps(ablauf), "utf-8")

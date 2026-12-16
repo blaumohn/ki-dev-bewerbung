@@ -16,6 +16,7 @@ from ablauf_hilfen import (
     _fassung,
     _ohne_verweise,
 )
+from eingabe_hilfen import SPRACHEN
 
 
 @pytest.mark.parametrize("name", EINGABEDATEIEN)
@@ -81,7 +82,13 @@ def test_uebergabe_enthaelt_nur_rollentext_und_falldaten(fall):
     rest = erste.removeprefix(ROLLENTEXT.rstrip())
     vor_daten, _, daten_und_vorlage = rest.partition("## Lebenslauf-Daten")
     daten, _, vorlage = daten_und_vorlage.partition("## Anschreiben-Bögen")
-    assert vor_daten.strip() == f"## Stelle\n\n{stelle.strip()}"
+    # Die Sprache gibt der Fall nicht vor: Die Auswahl wählt eine der
+    # Sprachen aus eingabe/sprachen.json.
+    assert vor_daten.strip() == (
+        f"## Stelle\n\n{stelle.strip()}\n\n\n## Sprache der Bewerbung\n\n"
+        "Nicht vorgegeben: Nenne in sprache die, in der die Stelle die "
+        f"Bewerbung erwartet. Möglich: {', '.join(SPRACHEN)}"
+    )
     # Zurückgewandelt die Quelle: kein Wert fehlt oder steht doppelt.
     assert _ohne_verweise(yaml.safe_load(daten)) == LEBENSLAUF
     verweise = re.findall(r"^ *(lebenslauf:[^:]+):", daten, re.MULTILINE)

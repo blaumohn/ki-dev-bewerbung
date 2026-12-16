@@ -7,9 +7,11 @@ Das Ergebnis liegt im Arbeitsordner:
 Bitte lies alle Dateien; ohne Anschreiben fehlt anschreiben.md, siehe
 unten. email.md fehlt, wenn die Stelle E-Mail ausschließt oder es kein
 Anschreiben gibt. Ein KI-Prüfer hat Vorschlag, Anschreiben, E-Mail
-und die freien Texte im Lebenslauf gegen die gebaute Fassung und die
-Belege gelesen. Er kann Fehler übersehen. Alles
-andere im Lebenslauf hat das Programm aus deinen Daten übernommen.
+und die freien Texte und Änderungen im Lebenslauf gegen die gebaute
+Fassung und die Belege gelesen. Er kann Fehler übersehen. Was am
+Lebenslauf für diese Stelle geändert ist, steht unten als vorher und
+nachher mit Beleg (falls vorhanden); alles andere hat das Programm aus
+deinen Daten übernommen. Deine Daten selbst ändert der Ablauf nie.
 Danach hat ein Brief-Leser den Brief mit einer Liste von Einzelfragen
 gelesen; ein Alarm führte höchstens einmal zu einer Korrektur. Bleibt ein
 Alarm, steht er unter „Übrige Alarme“ (falls vorhanden) mit seinem Zitat.

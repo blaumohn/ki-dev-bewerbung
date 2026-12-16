@@ -162,6 +162,7 @@ def _ablage(ordner, plaetze, runde=0, email=OHNE_EMAIL, bogen="de/web"):
     daten = {
         **lesen(SimpleNamespace(workdir=ordner, inputs={})),
         "bogen": bogen, "plaetze": plaetze, "email": email, "runde": runde,
+        "sprache": bogen.partition("/")[0] if "/" in bogen else "de",
     }
     return brief_ablegen(SimpleNamespace(workdir=ordner, inputs=daten))
 

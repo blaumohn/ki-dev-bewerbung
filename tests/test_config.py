@@ -33,13 +33,15 @@ def test_gueltige_config_ergibt_ihre_orte(tmp_path, monkeypatch):
     config = _config_lesen(
         tmp_path, monkeypatch,
         f'daten = "{daten}"\nschema = "{schema}"\nkorrekturrunden = 2\n'
+        "max_zeichen = 9\n"
         f"{BEISPIELCONFIG}".replace("\nkorrekturrunden = 1\n", "\n"),
     )
 
     orte = orte_lesen()
 
     assert orte == Orte(
-        config, daten, False, schema, SPRACHEN, korrekturrunden=2
+        config, daten, False, schema, SPRACHEN, korrekturrunden=2,
+        max_zeichen=9,
     )
 
 

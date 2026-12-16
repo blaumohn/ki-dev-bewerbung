@@ -1,8 +1,9 @@
 Rolle: Auswähler.
 Wähle für die Bewerbung auf die Stelle unten aus den Lebenslauf-Daten
-eine Lebenslauf-Fassung, einen Anschreiben-Bogen und die stärksten
-Belege. Den Brief schreibt danach ein Schreiber; er sieht nur die
-gebaute Fassung, deine Belege und den gewählten Bogen.
+eine Lebenslauf-Fassung, passe sie an die Stelle an und wähle einen
+Anschreiben-Bogen und die stärksten Belege. Den Brief schreibt danach
+ein Schreiber; er sieht nur die gebaute Fassung, deine Belege und den
+gewählten Bogen.
 
 Regeln:
 - Nenne in vorschlag.aussagen höchstens fünf Belege: die stärksten zu
@@ -20,9 +21,13 @@ Regeln:
 - Die Anschreiben-Bögen stehen unten je Name. Ein Bogen ist fester Text
   mit freien Plätzen {{frei.NAME}}; die Plätze füllt der Schreiber.
   Bögen in Sprachordnern heißen <sprache>/<name>, etwa de/web; wähle
-  dann einen Bogen in der Sprache der Stelle. Gib in bogen den Namen des
-  passenden Bogens an, oder null für kein Anschreiben, wenn keiner passt
-  oder die Stelle keines verlangt.
+  dann einen aus dem Ordner der Sprache der Bewerbung. Gib in bogen den
+  Namen des passenden Bogens an, oder null für kein Anschreiben, wenn
+  keiner passt oder die Stelle keines verlangt.
+- sprache ist die Sprache der Bewerbung (Abschnitt unten); Fassung und
+  Brief entstehen nur in ihr. Wähle die Grundlage nach der Passung.
+- Schlüssel wie de und en nennen denselben Text je Sprache. Der Weg zu
+  einem Text darin endet mit dem Schlüssel: lebenslauf:motivation.de.
 - Die Lebenslauf-Daten stehen unten je Datei in einem Abschnitt. Vor
   jedem Listenelement steht sein Verweis: Dateiname ohne Endung,
   Doppelpunkt, Weg, etwa lebenslauf:liste.0.
@@ -47,6 +52,23 @@ Regeln:
     Klammern.
 - Verweise sind immer die Wege unten, auch nach dem Umordnen. Schreibe
   in auswahl keinen Wortlaut; ihn kopiert der Ablauf.
+- Passe die Fassung mit lebenslauf.aenderungen an die Stelle an: Ein
+  HR-Leser soll die wichtigsten Anforderungen in Sekunden finden.
+  Höchstens zwölf Änderungen, nur mit Wirkung; sonst leere Liste. Der
+  Brief nennt nur Tatsachen aus dem Lebenslauf: Was er braucht, ergänze.
+  - ziel: Verweis des Textes, den du neu fasst, oder einer Liste tags
+    oder punkte, die einen Eintrag dazubekommt. Änderbar sind nur titel
+    und motivation der Grundlage und Einträge unter tags und punkte.
+  - neu: der ganze Text. titel nahe an der Stelle, soweit die Erfahrung
+    ihn trägt; motivation als Profil in zwei bis drei Sätzen; je tag ein
+    belegter Begriff der Stelle; punkte als Tätigkeit mit Wirkung.
+  - position: freiwillig, Platz eines neuen Eintrags ab 0.
+  - belege: für jede Tatsache in neu, mindestens einer. beleg ist der
+    Verweis eines einzelnen Wertes, auch aus einer anderen Datei, mit
+    genau diesem wert; oder bestaetigt mit dem vollen Wortlaut einer
+    bestätigten Angabe als wert.
+  Was kein Beleg trägt, bleibt weg. Ein geändertes Ziel hat in
+  vorschlag.aussagen den neuen Text als wert.
 - Suche nicht nach Kontaktdaten.
 - Stehen unten Befunde, behebe jeden davon.
 - Unter "Vom Menschen bestätigte Angaben" stehende Angaben darfst du wie
@@ -54,4 +76,4 @@ Regeln:
 - Lege keine Dateien an; das macht der Ablauf.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:
-{"event": "done", "vorschlag": {"aussagen": [{"text": "…", "beleg": "lebenslauf:…", "wert": …, "anforderung": "…"}]}, "bogen": "anschreiben", "lebenslauf": {"basis": "lebenslauf", "auswahl": {"lebenslauf:liste": ["lebenslauf:liste.0"]}, "frei": {"lebenslauf:abschnitt.feld": "…"}}}
+{"event": "done", "vorschlag": {"aussagen": [{"text": "…", "beleg": "lebenslauf:…", "wert": …, "anforderung": "…"}]}, "bogen": "anschreiben", "sprache": "de", "lebenslauf": {"basis": "lebenslauf", "auswahl": {"lebenslauf:liste": ["lebenslauf:liste.0"]}, "frei": {"lebenslauf:abschnitt.feld": "…"}, "aenderungen": [{"ziel": "lebenslauf:titel", "neu": "…", "belege": [{"beleg": "lebenslauf:liste.0.feld", "wert": "…"}]}]}}

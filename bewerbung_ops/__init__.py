@@ -5,9 +5,9 @@ from datetime import date
 from .anschreiben import (
     bausteine_einsetzen,
     bogen_befunde,
+    bogen_sprache_befunde,
     felder_einsetzen,
     plaetze_befunde,
-    sprache_des_bogens,
     zusammensetzen,
 )
 from .auswahl import (
@@ -16,7 +16,7 @@ from .auswahl import (
 )
 from .blind_read import evaluate_blind_read as evaluate_blind_read
 from .confirmation import decide as decide
-from .email import email_befunde, email_text
+from .email import email_befunde, email_text, given_title
 from .evidence import befunde
 
 # Op der Datei bewerbung.toml; liegt in inputs, die Anbindung sucht sie hier.
@@ -29,6 +29,7 @@ from .phrases import phrase_findings
 from .previous import load_previous as load_previous
 from .questions import answer_questions as answer_questions
 from .questions import check_questions as check_questions
+from .resume_changes import check_changes
 from .routing import korrekturrolle, route
 from .schema import (
     beschreiben,
@@ -36,7 +37,7 @@ from .schema import (
     pruefer,
     verstoesse,
 )
-from .sprachen import datum
+from .sprachen import datum, laufsprache
 from .store import (
     anschreiben_schreiben,
     email_schreiben,
@@ -54,6 +55,12 @@ def auswahl_ablegen(context):
     Schema kommt nur aus den Laufdaten; liegt im Arbeitsordner ein
     Schema, die Laufdaten haben aber keines, hält der Lauf, statt ohne
     Prüfung abzulegen.
+
+    Die Sprache der Bewerbung bestimmt ``laufsprache``; Fassung und Brief
+    entstehen nur in ihr; ein Bogen einer anderen Sprache ist ein Befund
+    (``bogen_sprache_befunde``).
+    Änderungen am Lebenslauf prüft ``check_changes``; ihr Bericht geht als
+    ``resume_changes`` an Prüfer und Freigabe.
 
     Die gebaute Fassung geht als ``fassung`` an Schreiber und Prüfer.
     Ein altes ``ausgabe/anschreiben.md`` entfällt; ohne Bogen
@@ -73,28 +80,46 @@ def auswahl_ablegen(context):
     basis, auswahl, frei = (
         daten["lebenslauf"][t] for t in ("basis", "auswahl", "frei")
     )
-    zur_auswahl = auswahl_befunde(quelle, basis, auswahl, frei)
+    sprache = laufsprache(
+        daten["bewerbung"], daten["sprache"], daten["sprachen"]
+    )
+    zur_auswahl = auswahl_befunde(quelle, basis, auswahl, frei, sprache)
     gebaut = werte = None
-    gefunden = []
+    gefunden, bericht = [], []
     if not zur_auswahl:
-        gebaut, werte = bauen_mit_werten(quelle, basis, auswahl, frei)
+        zur_auswahl, changes, bericht = check_changes(
+            quelle, daten["lebenslauf"], sprache, daten["confirmed_claims"]
+        )
+    if not zur_auswahl:
+        gebaut, werte = bauen_mit_werten(
+            quelle, basis, auswahl, frei, sprache, changes
+        )
         gefunden += _ausgabe_befunde(schema, gebaut)
     gefunden = [
         *befunde(daten["vorschlag"], quelle, werte),
         *bogen_befunde(daten["vorlage"], daten["bogen"]),
+        *bogen_sprache_befunde(daten["vorlage"], daten["bogen"], sprache),
         *gefunden, *zur_auswahl,
     ]
     if gefunden:
         return {
             "event": "korrektur", "auswahl_befunde": gefunden,
-            "fassung": None, "runde": 0, **letter_check_reset(),
+            "fassung": None, "runde": 0, "sprache": sprache,
+            "resume_changes": [], "job_title": None, **letter_check_reset(),
         }
     schreiben(context.workdir, daten["vorschlag"], None, gebaut)
     ereignis = "ohne_brief" if daten["bogen"] is None else "done"
     return {
         "event": ereignis, "auswahl_befunde": [], "fassung": gebaut,
-        "runde": 0, **letter_check_reset(),
+        "runde": 0, "sprache": sprache, "resume_changes": bericht,
+        "job_title": given_title(daten["bewerbung"]),
+        **letter_check_reset(),
     }
+
+
+def _title_sources(bewerbung, confirmed):
+    title = given_title(bewerbung)
+    return [*confirmed, *([] if title is None else [title])]
 
 
 def brief_ablegen(context):
@@ -103,8 +128,8 @@ def brief_ablegen(context):
     Erst die Plätze, danach die E-Mail gegen die Stelle. Jeder Befund
     geht in ``brief_befunde`` an den Schreiber, und nichts wird
     geschrieben. Nur ohne solche Befunde prüft es die gefüllten Plätze
-    auf Floskeln der Sprache des Bogens (``floskeln``; ein Bogen ohne
-    Sprachordner hat keine). Ein Treffer geht über ``route`` mit dem
+    auf Floskeln der Sprache der Bewerbung (``floskeln``; ohne
+    Sprachordner gibt es keine). Ein Treffer geht über ``route`` mit dem
     Rundenzähler als ``ueberarbeiten`` oder ``nachbessern`` in die
     Korrekturrunde, der Schreiber schreibt den Brief nicht neu. Ohne
     Befund entstehen ``ausgabe/anschreiben.md`` und
@@ -112,7 +137,7 @@ def brief_ablegen(context):
     ``email.md``, auch die eines früheren Durchgangs.
 
     Die Bausteine setzt die Ablage nur aus den Laufdaten ein, nach den
-    Plätzen und aus der Sprache des Bogens; danach die Felder der
+    Plätzen und aus der Sprache der Bewerbung; danach die Felder der
     Bewerbung: den Titel aus ``bewerbung``, das Datum von heute nach dem
     Eintrag der Sprache in ``sprachen``.
 
@@ -124,7 +149,10 @@ def brief_ablegen(context):
     email = daten["email"]
     gefunden = [
         *plaetze_befunde(boegen, name, daten["plaetze"]),
-        *email_befunde(daten["stelle"], email),
+        *email_befunde(
+            daten["stelle"], email,
+            _title_sources(daten["bewerbung"], daten["confirmed_claims"]),
+        ),
     ]
     if gefunden:
         return {
@@ -132,12 +160,12 @@ def brief_ablegen(context):
             "brief_bogen": name, "question_findings": [],
             "runde": daten["runde"],
         }
+    sprache = daten["sprache"]
     floskeln = phrase_findings(
-        daten["plaetze"], _floskeln_der_sprache(daten["floskeln"], name),
+        daten["plaetze"], daten["floskeln"].get(sprache, []),
     )
     if floskeln:
         return _floskel_runde(floskeln, daten)
-    sprache = sprache_des_bogens(name)
     anschreiben = zusammensetzen(
         boegen, {"bogen": name, "plaetze": daten["plaetze"]}
     )
@@ -155,18 +183,6 @@ def brief_ablegen(context):
         "event": "done", "brief_befunde": [], "brief_bogen": name,
         "question_findings": [], "runde": daten["runde"],
     }
-
-
-def _floskeln_der_sprache(floskeln, name):
-    """Die Floskeln der Sprache des Bogens ``name`` (``SPRACHE/NAME``).
-
-    Ein Bogen ohne Sprachordner hat keine Floskelprüfung; eine Sprache
-    ohne ``floskeln.txt`` hat eine leere Liste.
-    """
-    sprache = sprache_des_bogens(name)
-    if sprache is None:
-        return []
-    return floskeln[sprache]
 
 
 def _floskel_runde(floskeln, daten):
@@ -192,16 +208,6 @@ def _feldwerte(daten, sprache, heute):
                     "{{bewerbung.titel}} ohne Titel in den Laufdaten"
                 )
             return daten["bewerbung"]["titel"]
-        if sprache is None:
-            raise ValueError(
-                f"{{{{bewerbung.datum}}}}: Bogen {daten['bogen']} ohne "
-                "Sprachordner, die Sprache der Bewerbung fehlt."
-            )
-        if sprache not in daten["sprachen"]:
-            raise ValueError(
-                f"{{{{bewerbung.datum}}}}: Sprache {sprache} fehlt in den "
-                "Laufdaten"
-            )
         return datum(daten["sprachen"][sprache], heute)
 
     return wert

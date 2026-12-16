@@ -37,6 +37,8 @@ E-Mail:
 - Der Betreff enthält den Stellentitel wie in der Anzeige und die
   Kennzahl, wenn die Stelle eine nennt.
 - Kennzahl, Adresse und Stellentitel stehen wörtlich wie in der Stelle.
+  Nennt sie keinen Titel, nimm den vom Menschen (unten oder bestätigt);
+  fehlt auch der, frage danach. Denselben Titel nennt der Brief.
 - Eigene Kontaktdaten stehen nur als {{kontakt.FELD}}.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:

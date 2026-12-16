@@ -168,7 +168,8 @@ def test_pruefer_erlaubt_passung_und_prueft_tatsachen():
 
 def test_rollentexte_nennen_bausteine_und_felder():
     auswahl = " ".join(ROLLENTEXT.split())
-    for teil in ("<sprache>/<name>", "de/web", "Sprache der Stelle",
+    for teil in ("<sprache>/<name>", "de/web",
+                 "aus dem Ordner der Sprache der Bewerbung",
                  "{{frei.NAME}}", "null", "höchstens fünf Belege"):
         assert teil in auswahl, teil
     schreiber = " ".join(SCHREIBER_TEXT.split())

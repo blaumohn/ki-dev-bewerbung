@@ -67,7 +67,7 @@ def test_unbelegte_aussage_haelt_mit_nummerierter_message(fall):
     assert status["answers"] == ["decided"]
     meldung = _message(fall)
     assert f"1. Anschreiben oder E-Mail:\n\n    {UNBELEGT}\n" in meldung
-    assert f"2. Belege oder freie Texte:\n\n    {FREI}" in meldung
+    assert f"2. Belege oder Lebenslauf:\n\n    {FREI}" in meldung
     assert BLOCK not in fall.uebergaben(PRUEFER_TEXT)[0]
     assert not fall.confirmed_file.exists()
 

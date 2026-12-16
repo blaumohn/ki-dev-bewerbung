@@ -23,12 +23,12 @@ from ablauf_hilfen import (
     OHNE_BEFUND,
     PRUEFER_TEXT,
     SCHREIBER_TEXT,
-    _ablauf_schreiben,
     _antwort,
     _brief,
     _gefundene_kontaktwerte,
     _ohne_bogen,
 )
+from eingabe_hilfen import _ablauf_schreiben
 
 FREMDE_ADRESSE = {**MIT_EMAIL, "an": "jobs@anderswo.example"}
 
@@ -158,7 +158,7 @@ def _brief_ablegen(ordner, email, plaetze=None):
     from bewerbung_ops import brief_ablegen, lesen
 
     daten = {
-        **lesen(SimpleNamespace(workdir=ordner, inputs={})),
+        **lesen(SimpleNamespace(workdir=ordner, inputs={})), "sprache": "de",
         "bogen": "anschreiben", "email": email, "runde": 0,
         "plaetze": plaetze or _brief()["plaetze"],
     }

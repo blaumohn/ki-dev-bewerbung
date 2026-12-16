@@ -13,8 +13,8 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from ablauf_beispiele import SPRACHEN
 from ablauf_hilfen import OHNE_ALARM, OHNE_EINDRUCK
+from eingabe_hilfen import SPRACHEN
 from ki_dev.runner.profile import load_profile
 
 from bewerbung import start
@@ -37,7 +37,7 @@ ANTWORT = {
              "wert": 5, "anforderung": "Python"}
         ]
     },
-    "bogen": "anschreiben",
+    "bogen": "anschreiben", "sprache": "de",
     "lebenslauf": {
         "basis": "lebenslauf",
         "auswahl": {},

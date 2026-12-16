@@ -1,4 +1,4 @@
-"""Sprachen der Bögen aus ``[sprachen.XX]`` in config.toml.
+"""Sprache der Bewerbung und Datumsformen aus ``[sprachen.XX]``.
 
 Welche Sprachen es gibt, wie ihre Monate heißen und wie ihr Datum
 aussieht, steht für de und en in ``bewerbung/sprachen.toml``; ein
@@ -20,6 +20,22 @@ SPRACHE_SCHEMA = {
 }
 DATUMSFELDER = ("tag", "monat", "jahr")
 _FELD = re.compile(r"\{(" + "|".join(DATUMSFELDER) + r")\}")
+
+
+def laufsprache(bewerbung, gewaehlt, sprachen):
+    """Die Sprache der Bewerbung; sie braucht eine Datumsform.
+
+    ``sprache`` aus ``eingabe/bewerbung.json`` (``--sprache``) geht vor,
+    sonst gilt ``gewaehlt``, die Antwort des Auswählers: die Sprache, in
+    der die Stelle die Bewerbung erwartet.
+    """
+    sprache = (bewerbung or {}).get("sprache") or gewaehlt
+    if sprache not in sprachen:
+        raise ValueError(
+            f"Sprache {sprache}: keine Datumsform; trage "
+            f"[sprachen.{sprache}] in config.toml ein"
+        )
+    return sprache
 
 
 def datum(eintrag, tag):

@@ -23,6 +23,7 @@ from .question_blocks import (
     question_findings,
     questions,
 )
+from .resume_blocks import job_title, language, resume_changes
 
 
 def _stelle(turn):
@@ -197,7 +198,7 @@ def _ergebnis(turn):
 
 
 CLAIM_PLACES = {
-    "brief": "Anschreiben oder E-Mail", "auswahl": "Belege oder freie Texte",
+    "brief": "Anschreiben oder E-Mail", "auswahl": "Belege oder Lebenslauf",
 }
 
 
@@ -347,6 +348,9 @@ BLOCKS = {
     "blind_notice": blind_notice,
     "freigabe_anschreiben": _freigabe_anschreiben,
     "freigabe_markdown": _freigabe_markdown,
+    "job_title": job_title,
+    "language": language,
+    "resume_changes": resume_changes,
 }
 
 

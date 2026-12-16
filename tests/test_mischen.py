@@ -52,9 +52,9 @@ def _quelle(dateien, verweis):
 
 
 def test_fassung_mischt_elemente_aus_beiden_dateien(dateien):
-    assert auswahl_befunde(dateien, "web", GEMISCHT, FREI) == []
+    assert auswahl_befunde(dateien, "web", GEMISCHT, FREI, "de") == []
 
-    fassung = bauen(dateien, "web", GEMISCHT, FREI)
+    fassung = bauen(dateien, "web", GEMISCHT, FREI, "de")
 
     web, test = dateien["web"], dateien["test"]
     assert [s["unternehmen"] for s in fassung["berufserfahrung"]] == [
@@ -85,7 +85,7 @@ def test_jedes_blatt_gleicht_der_quelle_am_verweis(dateien):
         ("kenntnisse", 0, "tags", 1): "test:kenntnisse.0.tags.1",
     }
 
-    blaetter = _blaetter(bauen(dateien, "web", GEMISCHT, FREI))
+    blaetter = _blaetter(bauen(dateien, "web", GEMISCHT, FREI, "de"))
 
     assert blaetter.pop(("motivation",)) == FREI[
         "web:motivation"
@@ -109,8 +109,8 @@ def test_gewaehltes_element_behaelt_seinen_aufbau():
                                                             "z": 5}]}}
     auswahl = {"a:l": ["b:l.0", "a:l.0"]}
 
-    assert auswahl_befunde(dateien, "a", auswahl, {}) == []
-    fassung = bauen(dateien, "a", auswahl, {})
+    assert auswahl_befunde(dateien, "a", auswahl, {}, "de") == []
+    fassung = bauen(dateien, "a", auswahl, {}, "de")
 
     assert fassung == {"l": [{"y": 3, "x": 4, "z": 5}, {"x": 1, "y": 2}]}
     assert list(fassung["l"][0]) == ["y", "x", "z"]
@@ -119,7 +119,7 @@ def test_gewaehltes_element_behaelt_seinen_aufbau():
 def test_nicht_genannte_liste_bleibt_wie_in_ihrer_datei(dateien):
     auswahl = {"web:berufserfahrung": ["test:berufserfahrung.1"]}
 
-    fassung = bauen(dateien, "web", auswahl, FREI)
+    fassung = bauen(dateien, "web", auswahl, FREI, "de")
 
     assert fassung["berufserfahrung"] == [
         dateien["test"]["berufserfahrung"][1]
@@ -153,14 +153,14 @@ def test_nicht_genannte_liste_bleibt_wie_in_ihrer_datei(dateien):
          "liste-nicht-gewaehlt", "liste-im-nicht-gewaehlten-element"],
 )
 def test_falsche_mischung_ist_ein_befund(dateien, auswahl, verweis, text):
-    [befund] = auswahl_befunde(dateien, "web", auswahl, FREI)
+    [befund] = auswahl_befunde(dateien, "web", auswahl, FREI, "de")
 
     assert f" {verweis} " in befund
     assert text in befund
 
 
 def test_unbekannte_grundlage_ist_ein_befund(dateien):
-    [befund] = auswahl_befunde(dateien, "alt", {}, FREI)
+    [befund] = auswahl_befunde(dateien, "alt", {}, FREI, "de")
 
     assert " alt " in befund
 
@@ -168,7 +168,7 @@ def test_unbekannte_grundlage_ist_ein_befund(dateien):
 def test_freie_plaetze_nur_der_gebauten_fassung(dateien):
     frei = {"test:motivation": "Text."}
 
-    befunde = auswahl_befunde(dateien, "web", {}, frei)
+    befunde = auswahl_befunde(dateien, "web", {}, frei, "de")
 
     assert len(befunde) == 2
     assert " web:motivation " in befunde[0]
@@ -180,8 +180,8 @@ def test_freier_platz_im_gewaehlten_element_traegt_seinen_vorsatz():
     auswahl = {"a:l": ["b:l.0"]}
     frei = {"b:l.0": "Eigener Text."}
 
-    assert auswahl_befunde(dateien, "a", auswahl, frei) == []
-    assert bauen(dateien, "a", auswahl, frei) == {"l": ["Eigener Text."]}
+    assert auswahl_befunde(dateien, "a", auswahl, frei, "de") == []
+    assert bauen(dateien, "a", auswahl, frei, "de") == {"l": ["Eigener Text."]}
 
 
 def test_einzelwerte_vergleichen_typgenau_ohne_freie_plaetze():
@@ -193,11 +193,11 @@ def test_einzelwerte_vergleichen_typgenau_ohne_freie_plaetze():
     gleich = {"a:l.0.p": ["a:l.0.p.0", "b:l.1.p.0"]}
     anders = {"a:l.0.p": ["b:l.0.p.0"]}
 
-    assert auswahl_befunde(dateien, "a", gleich, {"a:l.0.t": "T"}) == []
-    assert bauen(dateien, "a", gleich, {"a:l.0.t": "T"})["l"][0]["p"] == [
+    assert auswahl_befunde(dateien, "a", gleich, {"a:l.0.t": "T"}, "de") == []
+    assert bauen(dateien, "a", gleich, {"a:l.0.t": "T"}, "de")["l"][0]["p"] == [
         "eins", "drei",
     ]
-    [befund] = auswahl_befunde(dateien, "a", anders, {"a:l.0.t": "T"})
+    [befund] = auswahl_befunde(dateien, "a", anders, {"a:l.0.t": "T"}, "de")
     assert " b:l.0.p.0 " in befund
 
 
@@ -220,8 +220,8 @@ def test_elemente_ohne_einzelwerte_sind_nie_doppelt():
     auswahl = {"a:l": ["a:l.0", "a:l.1"]}
     frei = {"a:l.0.t": "A.", "a:l.1.t": "B."}
 
-    assert auswahl_befunde(OHNE_EINZELWERTE, "a", auswahl, frei) == []
-    assert bauen(OHNE_EINZELWERTE, "a", auswahl, frei) == {
+    assert auswahl_befunde(OHNE_EINZELWERTE, "a", auswahl, frei, "de") == []
+    assert bauen(OHNE_EINZELWERTE, "a", auswahl, frei, "de") == {
         "l": [{"t": "A.", "p": ["x"]}, {"t": "B.", "p": ["y"]}],
     }
 
@@ -232,11 +232,11 @@ def test_element_ohne_einzelwerte_mischt_sich_mit_keinem_anderen():
 
     for fremd in ("a:l.1.p.0", "b:l.0.p.0"):
         auswahl = {"a:l.0.p": ["a:l.0.p.0", fremd]}
-        [befund] = auswahl_befunde(dateien, "a", auswahl, frei)
+        [befund] = auswahl_befunde(dateien, "a", auswahl, frei, "de")
         assert f" {fremd} " in befund
         assert "anderen Element" in befund
     eigen = {"a:l.0.p": ["a:l.0.p.0"]}
-    assert auswahl_befunde(dateien, "a", eigen, frei) == []
+    assert auswahl_befunde(dateien, "a", eigen, frei, "de") == []
 
 
 def test_kein_folgebefund_zu_freien_plaetzen_eines_doppels():
@@ -247,7 +247,7 @@ def test_kein_folgebefund_zu_freien_plaetzen_eines_doppels():
     auswahl = {"a:l": ["a:l.0", "b:l.0"]}
     frei = {"a:l.0.t": "A.", "b:l.0.t": "B."}
 
-    [befund] = auswahl_befunde(dateien, "a", auswahl, frei)
+    [befund] = auswahl_befunde(dateien, "a", auswahl, frei, "de")
 
     assert " b:l.0 ist doppelt" in befund
 
@@ -256,6 +256,6 @@ def test_gleicher_wert_aus_einer_datei_ist_doppelt():
     dateien = {"a": {"k": ["Python", "Python"]}}
 
     [befund] = auswahl_befunde(dateien, "a", {"a:k": ["a:k.0", "a:k.1"]},
-                               {})
+                               {}, "de")
 
     assert " a:k.1 " in befund

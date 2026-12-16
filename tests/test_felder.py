@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 from ablauf_beispiele import (
-    SPRACHEN,
     TITEL,
     _anhaengen,
     _baustein,
@@ -20,6 +19,7 @@ from ablauf_beispiele import (
     _sprachordner,
 )
 from ablauf_hilfen import ABLAUF, BEISPIELE, WURZEL
+from eingabe_hilfen import SPRACHEN
 
 
 def _einlesen(ordner):
@@ -95,32 +95,30 @@ def test_felder_nach_dem_einlesen_wirken_nicht(tmp_path):
     assert "anders" not in anschreiben
 
 
-def test_sprachordner_ohne_sprachen_json_haelt_vor_dem_ersten_aufruf(
-    mehrere,
-):
+def test_ohne_datumsform_der_sprache_haelt_die_ablage(mehrere):
     fall = mehrere
     (fall.ordner / "eingabe" / "sprachen.json").unlink()
 
     status = fall.starte(_sprachantwort("de/web"))
 
-    assert (status["status"], status["state"]) == ("stopped", "einlesen")
-    meldung = json.dumps(status, ensure_ascii=False)
-    assert "anschreiben/de/: Die Sprache de fehlt in eingabe/sprachen.json" \
-        in meldung
-    assert fall.uebergaben() == []
+    assert (status["status"], status["state"]) == (
+        "stopped", "auswahl_ablage",
+    )
+    assert "[sprachen.de]" in json.dumps(status, ensure_ascii=False)
     assert not fall.ausgabe.exists()
 
 
-def test_sprachordner_ohne_eintrag_wird_abgewiesen(tmp_path):
+def test_sprachordner_ohne_datumsform_stoert_eine_andere_sprache_nicht(
+    tmp_path,
+):
     ordner = _sprachordner(tmp_path)
     (ordner / "eingabe" / "sprachen.json").write_text(
         json.dumps({"de": SPRACHEN["de"]}), "utf-8"
     )
 
-    with pytest.raises(ValueError, match=re.escape(
-        "anschreiben/en/: Die Sprache en fehlt in eingabe/sprachen.json"
-    )):
-        _einlesen(ordner)
+    _, anschreiben = _lies_und_lege_ab(ordner, _sprachantwort("de/web"))
+
+    assert _heute("de") in anschreiben
 
 
 @pytest.mark.parametrize(
@@ -194,26 +192,19 @@ def test_flacher_bogen_mit_feld_wird_abgewiesen(tmp_path, ordnerform, feld):
         _einlesen(ordner)
 
 
-def test_sprachen_und_bewerbung_nur_bei_einlesen_und_ablage():
+def test_sprachen_und_bewerbung_gibt_nur_das_einlesen_aus():
     ablauf = tomllib.loads(ABLAUF.read_text("utf-8"))
     for name in ("sprachen", "bewerbung"):
-        for op_name, op in ablauf["op"].items():
-            ausgabe = op.get("output", {})
-            if op_name == "einlesen":
-                assert ausgabe[name] == [name]
-            else:
-                assert name not in ausgabe, op_name
-                assert name not in json.dumps(list(ausgabe.values()))
-            if op_name == "brief_ablage":
-                assert name in op["input"]
-            else:
-                assert name not in op["input"], op_name
-        for zustand in ablauf["state"]:
-            for operation in zustand.get("operation", []):
-                assert name not in operation.get("input", {}), zustand["id"]
-                verwendet = [c["use"] for c in operation.get("context", [])]
-                assert name not in verwendet, zustand["id"]
-        assert name not in ablauf["vocabulary"]["context"]
+        quellen = [
+            op_name for op_name, op in ablauf["op"].items()
+            if name in op.get("output", {})
+        ]
+        leser = {
+            op_name for op_name, op in ablauf["op"].items()
+            if name in op["input"]
+        }
+        assert quellen == ["einlesen"]
+        assert leser == {"auswahl_ablage", "brief_ablage"}
 
 
 def test_paket_enthaelt_keinen_monatsnamen():

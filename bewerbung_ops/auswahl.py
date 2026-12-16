@@ -4,7 +4,11 @@ Die Lebenslauf-Daten sind eine oder mehrere Fassungen, je Datei eine.
 Die Auswahl wählt eine Grundlage und nennt Verweise wie
 ``web:stationen.1``; der Vorsatz ist der Dateiname ohne Endung. Wortlaut
 und Werte kommen aus den Daten. Nur freie Plätze, also Werte ganz in
-spitzen Klammern, füllt er mit eigenem Text.
+spitzen Klammern, füllt er mit eigenem Text. Änderungen mit Beleg
+(``resume_changes``) ersetzen einzelne Texte oder ergänzen einen Eintrag.
+
+Die Fassung hat genau eine Sprache: Von einer Sprachkarte kommt der Text
+der Sprache der Bewerbung hinein, sonst der unter ``default``.
 
 Ein Element darf nur in eine Liste am gleichen Weg: Der Weg ohne Vorsatz
 ist gleich, und an jeder Position haben die beiden umgebenden Elemente
@@ -12,6 +16,9 @@ dieselben Einzelwerte (Text, Zahl, Ja/Nein, leer; ohne freie Plätze).
 """
 
 import re
+
+from .lang_map import is_lang_map, lookup
+from .verweise import aufloesen, verweis_text
 
 _FREIER_PLATZ = re.compile(r"\s*<[^<>]+>\s*")
 
@@ -28,7 +35,7 @@ def eindeutig_pruefen(daten, datei, dateiname):
     """
     gesehen = set()
     for weg, _ in _ziele(daten, ()):
-        verweis = _verweis(datei, weg)
+        verweis = verweis_text(datei, weg)
         if verweis in gesehen:
             raise ValueError(
                 f"{dateiname}: Der Verweis {verweis} ist nicht "
@@ -37,7 +44,7 @@ def eindeutig_pruefen(daten, datei, dateiname):
         gesehen.add(verweis)
 
 
-def auswahl_befunde(dateien, basis, auswahl, frei):
+def auswahl_befunde(dateien, basis, auswahl, frei, sprache):
     """Grundlage, Auswahl und freie Texte prüfen; leer heißt in Ordnung."""
     if basis not in dateien:
         bekannt = ", ".join(dateien)
@@ -47,7 +54,7 @@ def auswahl_befunde(dateien, basis, auswahl, frei):
         )
         return [befund]
     gueltig, ergebnis, verworfen = _auswahl_pruefen(dateien, auswahl)
-    bau = _Bau(dateien, gueltig, lambda _: "")
+    bau = _Bau(dateien, gueltig, lambda _: "", sprache)
     bau.wert(basis, dateien[basis], ())
     for name in auswahl:
         if name in gueltig and name not in bau.listen:
@@ -59,7 +66,7 @@ def auswahl_befunde(dateien, basis, auswahl, frei):
     # Nach einem verworfenen doppelten Element kein Folgebefund zu den
     # freien Plätzen darin.
     ausgenommen = {
-        _verweis(datei, (*weg, *teil))
+        verweis_text(datei, (*weg, *teil))
         for datei, weg, wert in verworfen
         for teil, inhalt in _ziele(wert, ())
         if _ist_freier_platz(inhalt)
@@ -67,61 +74,110 @@ def auswahl_befunde(dateien, basis, auswahl, frei):
     return [*ergebnis, *_frei_befunde(bau.plaetze, frei, ausgenommen)]
 
 
-def bauen(dateien, basis, auswahl, frei):
+def bauen(dateien, basis, auswahl, frei, sprache):
     """Fassung bauen; setzt eine Auswahl ohne Befund voraus."""
-    return bauen_mit_werten(dateien, basis, auswahl, frei)[0]
+    return bauen_mit_werten(dateien, basis, auswahl, frei, sprache)[0]
 
 
-def bauen_mit_werten(dateien, basis, auswahl, frei):
+def bauen_mit_werten(dateien, basis, auswahl, frei, sprache, changes=None):
     """Fassung und je Einzelwert der Fassung sein Verweis in der Quelle.
 
-    Der Wert eines freien Platzes ist sein Text aus ``frei``. Setzt eine
-    Auswahl ohne Befund voraus.
+    Der Wert eines freien Platzes ist sein Text aus ``frei``. Von einer
+    Sprachkarte der Fassung gilt jeder Schlüssel als Wert: Ein Beleg darf
+    auf jede Sprache zeigen. ``changes`` sind geprüfte Änderungen
+    (``resume_changes.Changes``). Setzt eine Auswahl ohne Befund voraus;
+    fehlt ein Text in ``sprache``, ``ValueError`` mit allen Verweisen.
     """
     gueltig, _, _ = _auswahl_pruefen(dateien, auswahl)
-    bau = _Bau(dateien, gueltig, lambda verweis: frei[verweis])
-    return bau.wert(basis, dateien[basis], ()), bau.werte
+    bau = _Bau(
+        dateien, gueltig, lambda verweis: frei[verweis], sprache, changes
+    )
+    fassung = bau.wert(basis, dateien[basis], ())
+    if bau.unuebersetzt:
+        raise ValueError(
+            f"Lebenslauf: Kein Text in der Sprache {sprache} und kein "
+            f"default bei {', '.join(bau.unuebersetzt)}; ergänze die "
+            "Lebenslauf-Daten oder wähle mit --sprache eine andere Sprache "
+            "(Übersetzung folgt mit bewerbung-wml.67)."
+        )
+    return fassung, bau.werte
+
+
+def fassung_ziele(dateien, basis, auswahl, sprache):
+    """(Texte je Verweis, Verweise der Listen) der Fassung ohne Änderungen.
+
+    Setzt eine Auswahl ohne Befund voraus. Freie Plätze fehlen in den
+    Texten; von einer Sprachkarte zählt nur der Text der Fassung.
+    """
+    gueltig, _, _ = _auswahl_pruefen(dateien, auswahl)
+    bau = _Bau(dateien, gueltig, lambda _: "", sprache)
+    bau.wert(basis, dateien[basis], ())
+    frei = set(bau.plaetze)
+    return {k: v for k, v in bau.texte.items() if k not in frei}, bau.listen
 
 
 class _Bau:
     """Baut eine Fassung und merkt sich erreichte Listen und Plätze."""
 
-    def __init__(self, dateien, auswahl, fuellen):
+    def __init__(self, dateien, auswahl, fuellen, sprache, changes=None):
         self.dateien = dateien
         self.auswahl = auswahl
         self.fuellen = fuellen
+        self.sprache = sprache
+        self.changes = changes
         self.listen = set()
         self.plaetze = []
         self.werte = {}
+        self.texte = {}
+        self.unuebersetzt = []
 
     def wert(self, datei, wert, weg):
         """``weg`` ist der Weg in der Quelldatei ``datei``."""
+        if is_lang_map(wert):
+            return self._sprachkarte(datei, wert, weg)
         if isinstance(wert, dict):
             return {
                 k: self.wert(datei, v, (*weg, k)) for k, v in wert.items()
             }
         if isinstance(wert, list):
-            name = _verweis(datei, weg)
+            name = verweis_text(datei, weg)
             self.listen.add(name)
             elemente = self.auswahl.get(name)
             if elemente is None:
                 elemente = [
                     (datei, (*weg, i), w) for i, w in enumerate(wert)
                 ]
-            return [self.wert(d, w, wg) for d, wg, w in elemente]
+            fertig = [self.wert(d, w, wg) for d, wg, w in elemente]
+            if self.changes is not None:
+                self.changes.insert(name, fertig)
+            return fertig
+        verweis = verweis_text(datei, weg)
         if _ist_freier_platz(wert):
-            verweis = _verweis(datei, weg)
             self.plaetze.append(verweis)
             wert = self.fuellen(verweis)
-        self.werte[_verweis(datei, weg)] = wert
+        elif self.changes is not None:
+            wert = self.changes.text(verweis, wert)
+        self.werte[verweis] = self.texte[verweis] = wert
         return wert
+
+    def _sprachkarte(self, datei, karte, weg):
+        """Der Text der Sprache; jeder andere Schlüssel bleibt Beleg."""
+        treffer = lookup(karte, self.sprache)
+        gewaehlt = None if treffer is None else treffer[0]
+        for schluessel, text in karte.items():
+            if schluessel != gewaehlt and not _ist_freier_platz(text):
+                self.werte[verweis_text(datei, (*weg, schluessel))] = text
+        if treffer is None:
+            self.unuebersetzt.append(verweis_text(datei, weg))
+            return ""
+        return self.wert(datei, treffer[1], (*weg, gewaehlt))
 
 
 def _auswahl_pruefen(dateien, auswahl):
     """Gültige Elemente je Liste, Befunde und verworfene Doppel."""
     gueltig, ergebnis, verworfen = {}, [], []
     for name, verweise in auswahl.items():
-        liste = _aufloesen(dateien, name)
+        liste = aufloesen(dateien, name)
         if liste is None or not isinstance(liste[2], list):
             ergebnis.append(
                 f"Auswahl: {name} ist keine Liste der Lebenslauf-Daten."
@@ -176,8 +232,8 @@ def _doppel_pruefen(name, verweis, anzahl, element, gesehen):
 
 def _element_pruefen(dateien, liste, verweis):
     """Befund oder ``None`` und das Element als (Datei, Weg, Wert)."""
-    name = _verweis(liste[0], liste[1])
-    element = _aufloesen(dateien, verweis)
+    name = verweis_text(liste[0], liste[1])
+    element = aufloesen(dateien, verweis)
     if element is None or not _ist_position(element[1]):
         return f"{verweis} ist kein Element von {name}", None
     datei, weg = element[0], element[1][:-1]
@@ -213,40 +269,6 @@ def _kennung_bis(dateien, ziel, stelle):
     datei, weg = ziel
     teilweg = weg[: stelle + 1]
     return _kennung(datei, teilweg, _wert(dateien[datei], teilweg))
-
-
-def _aufloesen(dateien, verweis):
-    """(Datei, Weg, Wert) zum Verweis oder ``None``.
-
-    Im Weg sind Listenpositionen Zahlen; ein Verweis nennt sie ohne
-    führende Null.
-    """
-    datei, doppelpunkt, pfad = verweis.partition(":")
-    if not doppelpunkt or datei not in dateien:
-        return None
-    wert, weg = dateien[datei], []
-    for teil in pfad.split(".") if pfad else ():
-        schritt = _schritt(wert, teil)
-        if schritt is None:
-            return None
-        wert, wegteil = schritt
-        weg.append(wegteil)
-    return datei, tuple(weg), wert
-
-
-def _schritt(wert, teil):
-    """(Unterwert, Wegteil) oder ``None``, wenn ``teil`` nirgends hinführt."""
-    if isinstance(wert, dict):
-        return (wert[teil], teil) if teil in wert else None
-    if isinstance(wert, list) and _ist_listenposition(teil, len(wert)):
-        return wert[int(teil)], int(teil)
-    return None
-
-
-def _ist_listenposition(teil, laenge):
-    return (
-        teil.isdecimal() and teil == str(int(teil)) and int(teil) < laenge
-    )
 
 
 def _wert(daten, weg):
@@ -293,10 +315,6 @@ def _typgenau(wert):
     return type(wert).__name__, wert
 
 
-def _verweis(datei, weg):
-    return f"{datei}:{'.'.join(map(str, weg))}"
-
-
 def _ist_freier_platz(wert):
     return isinstance(wert, str) and bool(_FREIER_PLATZ.fullmatch(wert))
 
@@ -309,7 +327,7 @@ def _mit_verweisen(wert, datei, weg):
     # Eine leere Liste hat kein Element zu zeigen und bleibt Liste.
     if isinstance(wert, list) and wert:
         return {
-            _verweis(datei, (*weg, i)): _mit_verweisen(v, datei, (*weg, i))
+            verweis_text(datei, (*weg, i)): _mit_verweisen(v, datei, (*weg, i))
             for i, v in enumerate(wert)
         }
     return wert
@@ -342,12 +360,13 @@ def _frei_befunde(plaetze, frei, ausgenommen):
                 f"Freier Text: {verweis} ist kein freier Platz der "
                 "gebauten Fassung."
             )
-        elif mangel := _mangel(text):
+        elif mangel := text_mangel(text):
             ergebnis.append(f"Freier Text: {verweis} {mangel}.")
     return ergebnis
 
 
-def _mangel(text):
+def text_mangel(text):
+    """Was an einem freien Text nicht geht, sonst ``None``."""
     if not text.strip():
         return "ist leer"
     if "{{" in text or "}}" in text:

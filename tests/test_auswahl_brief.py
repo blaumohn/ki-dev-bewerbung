@@ -27,7 +27,6 @@ from ablauf_hilfen import (
     STATIONEN,
     VORLAGEN,
     _abgelegt,
-    _ablauf_schreiben,
     _antwort,
     _brief,
     _ereignisse,
@@ -35,6 +34,7 @@ from ablauf_hilfen import (
     _ohne_bogen,
     _text,
 )
+from eingabe_hilfen import _ablauf_schreiben
 
 
 def test_lauf_geht_ueber_auswahl_brief_und_pruefung_zur_freigabe(fall):

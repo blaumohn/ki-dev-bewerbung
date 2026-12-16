@@ -57,12 +57,13 @@ class FruehereBewerbung:
     previous: dict
 
 
-def frueher_lesen(orte, nummer, hinweis, sprache=None):
+def frueher_lesen(orte, nummer, hinweis, sprache=None, select=False):
     """Stelle, Titel, Sprache und ``previous.json`` der Bewerbung ``nummer``.
 
     Die Sprache ist ``sprache`` (``--sprache``), sonst die aus
     ``eingabe/bewerbung.json`` der früheren Bewerbung, sonst die aus dem
-    Datensatz des Laufs; fehlen alle drei, bricht das Lesen ab.
+    Datensatz des Laufs; fehlen alle drei, bricht das Lesen ab. Mit
+    ``select`` passt der Auswähler zuerst den Lebenslauf neu an.
 
     Prüft alles, bevor der Aufrufer etwas anlegt; ein Fehler nennt die
     Datei oder den Feldpfad, nie einen Wert.
@@ -83,6 +84,7 @@ def frueher_lesen(orte, nummer, hinweis, sprache=None):
     previous = {
         **{name: daten[name] for name in FELDER},
         "hinweis": hinweis, "sprache": sprache,
+        **({"select": True} if select else {}),
     }
     try:
         previous_pruefen(previous)

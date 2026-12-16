@@ -40,10 +40,10 @@ def lesen(context):
 
     ``sprachen`` (aus ``eingabe/sprachen.json``, fehlt sie: leer) und
     ``bewerbung`` (aus ``eingabe/bewerbung.json``, fehlt sie: ``None``)
-    schreibt der Startbefehl; nur die Ablage setzt sie ein. Hat ein
-    Sprachordner dort keinen Eintrag, oder nennt ein Bogen oder einer
-    seiner Bausteine ``{{bewerbung.titel}}`` ohne ``bewerbung.json``,
-    hält der Lauf ebenso.
+    schreibt der Startbefehl; nur die Ablage setzt sie ein. Nennt ein
+    Bogen oder einer seiner Bausteine ``{{bewerbung.titel}}`` ohne
+    ``bewerbung.json``, hält der Lauf ebenso. Eine Datumsform braucht nur
+    die Sprache der Bewerbung; das prüft die Ablage der Auswahl.
 
     ``korrekturrunden`` und ``confirmed_file`` kommen aus
     ``eingabe/ablauf.json``; die Datei schreibt der Startbefehl immer,
@@ -70,7 +70,7 @@ def lesen(context):
         Path(context.workdir) / EINGABE_ORDNER / "confirmed",
         f"{EINGABE_ORDNER}/confirmed",
     )
-    _felder_pruefen(eingaben, sprachen, bewerbung)
+    _felder_pruefen(eingaben, bewerbung)
     schema = buendel_lesen(context.workdir)
     geprueft = None if schema is None else pruefer(schema)
     # Hinweise gehören zu einem Lauf; ein neuer Lauf beginnt ohne.
@@ -172,16 +172,8 @@ def _datei_pruefen(datei, schema, daten, wurzel=""):
         raise ValueError(f"{datei}: {fehler}") from fehler
 
 
-def _felder_pruefen(eingaben, sprachen, bewerbung):
-    """Jeder Sprachordner hat eine Sprache; ``{{bewerbung.titel}}`` gibt
-    es nur mit ``bewerbung``."""
-    for sprache in eingaben["bausteine"]:
-        if sprache not in sprachen:
-            raise ValueError(
-                f"anschreiben/{sprache}/: Die Sprache {sprache} fehlt in "
-                f"{SPRACHEN_DATEI}; trage [sprachen.{sprache}] in "
-                "config.toml ein."
-            )
+def _felder_pruefen(eingaben, bewerbung):
+    """``{{bewerbung.titel}}`` gibt es nur mit ``bewerbung``."""
     if bewerbung is not None:
         return
     for name, bogen in eingaben["vorlage"].items():

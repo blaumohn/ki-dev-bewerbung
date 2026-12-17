@@ -62,8 +62,8 @@ def test_lauf_mit_bausteinen_haelt_zur_freigabe_mit_bausteinen(mehrere):
     schreiber = fall.uebergaben(SCHREIBER_TEXT)
     pruefer = fall.uebergaben(PRUEFER_TEXT)
     assert auswahl and schreiber and pruefer
-    assert "### Bogen de/web" in auswahl[0]
-    assert "### Bogen en/web" in auswahl[0]
+    assert "- anschreiben/de/web.md (Name: de/web, " in auswahl[0]
+    assert "- anschreiben/en/web.md (Name: en/web, " in auswahl[0]
     for uebergabe in (*auswahl, *schreiber, *pruefer):
         assert VERMERK_KENNUNG not in uebergabe
         assert "{{link." not in uebergabe

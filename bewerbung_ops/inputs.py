@@ -17,7 +17,13 @@ from .confirmation import read_confirmed_dir
 from .letter_check import letter_check_reset
 from .previous import previous_pruefen
 from .reading import eingaben_lesen
-from .schema import beschreiben, buendel_lesen, pruefer, verstoesse
+from .schema import (
+    SCHEMA_ORDNER,
+    beschreiben,
+    buendel_lesen,
+    pruefer,
+    verstoesse,
+)
 from .sprachen import DATUMSFELDER, SPRACHE_SCHEMA
 from .store import hinweise_loeschen
 from .validierung import pruefen
@@ -30,6 +36,11 @@ def lesen(context):
     Ist ein Schema eingestellt, hält ein Verstoß einer Fassung den Lauf
     vor dem ersten Aufruf der KI an. Das Schema geht als Bündel in
     ``lebenslauf_schema`` an die Ablage, ohne Schema ``None``.
+
+    ``selection_files`` ist die Übergabe an den Auswähler statt des
+    Inhalts: die Listen ``resumes`` und ``letters`` (je Datei ``path``,
+    ``name``, ``chars``) und ``schema``, der Pfad der Schemadatei unter
+    ``eingabe/schema/``, ohne eingestelltes Schema ``None``.
 
     Die Bausteine der Sprachordner gehen geprüft in ``bausteine``; nur
     die Ablage liest sie. Ein Fehler in Bogen oder Baustein hält den
@@ -77,6 +88,7 @@ def lesen(context):
     hinweise_loeschen(context.workdir)
     # Der Name lebenslauf gehört der Antwort der Auswahl; seine
     # Auswahl würde die Daten sonst in den Laufdaten ersetzen.
+    dateien = eingaben.pop("dateien")
     daten = {}
     for name, dateiname, inhalt in eingaben.pop("lebenslauf"):
         daten[name] = _als_json(inhalt, dateiname)
@@ -85,6 +97,7 @@ def lesen(context):
             _fassung_pruefen(geprueft, daten[name], dateiname)
     return {
         **eingaben, "lebenslauf_daten": daten, "lebenslauf_schema": schema,
+        "selection_files": {**dateien, "schema": _schema_pfad(schema)},
         "sprachen": sprachen, "bewerbung": bewerbung,
         "korrekturrunden": ablauf["korrekturrunden"],
         "confirmed_file": ablauf["confirmed_file"],
@@ -92,6 +105,13 @@ def lesen(context):
         "questions_asked": 0, "answered_questions": [],
         **letter_check_reset(),
     }
+
+
+def _schema_pfad(schema):
+    """Pfad der Hauptdatei des Schemas oder ``None`` ohne Schema."""
+    if schema is None:
+        return None
+    return f"{SCHEMA_ORDNER}/{schema['datei']}"
 
 
 def lesen_mit_previous(context):

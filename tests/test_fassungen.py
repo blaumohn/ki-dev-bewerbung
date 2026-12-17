@@ -1,7 +1,6 @@
 """Lauf mit mehreren Fassungen: Mischen und Eingabeprüfung."""
 
 import json
-import re
 import shutil
 
 import pytest
@@ -10,9 +9,7 @@ from ablauf_beispiele import MEHRERE, _gemischt
 from ablauf_hilfen import (
     BEISPIELE,
     PRUEFER_TEXT,
-    _element_verweise,
     _fassung,
-    _ohne_verweise,
 )
 
 FASSUNGEN = {
@@ -47,22 +44,28 @@ def test_lauf_mit_mehreren_fassungen_mischt_beide_dateien(mehrere):
     assert list(_fassung(fall)) == list(web)
 
 
-def test_uebergabe_nennt_jede_datei_und_jeden_verweis(mehrere):
+def test_uebergabe_nennt_jede_fassung_und_jeden_bogen_als_liste(mehrere):
     fall = mehrere
 
     fall.starte(_gemischt())
 
     (uebergabe,) = fall.uebergaben()
-    daten = uebergabe.partition("## Lebenslauf-Daten")[2]
-    daten = daten.partition("## Anschreiben-Bögen")[0]
-    abschnitte = re.split(r"^### (.*)$", daten, flags=re.MULTILINE)
-    assert abschnitte[1::2] == [
-        "Datei test.yaml, Vorsatz test:", "Datei web.yaml, Vorsatz web:",
+    liste = uebergabe.partition("## Lebenslauf-Fassungen")[2]
+    fassungen = liste.partition("## Anschreiben-Bögen")[0]
+    zeilen = [z for z in fassungen.splitlines() if z]
+    zeichen = {
+        name: len((MEHRERE / "lebenslauf" / f"{name}.yaml").read_text("utf-8"))
+        for name in ("test", "web")
+    }
+    assert zeilen == [
+        f"- lebenslauf/{name}.yaml (Vorsatz: {name}, "
+        f"{zeichen[name]} Zeichen)"
+        for name in ("test", "web")
     ]
-    for name, text in zip(("test", "web"), abschnitte[2::2], strict=True):
-        assert _ohne_verweise(yaml.safe_load(text)) == FASSUNGEN[name]
-        verweise = re.findall(r"^ *(\w+:[^:\s]+):", text, re.MULTILINE)
-        assert verweise == _element_verweise(FASSUNGEN[name], f"{name}:")
+    boegen = liste.partition("## Anschreiben-Bögen")[2]
+    assert [z.split(" (")[0] for z in boegen.splitlines() if z] == [
+        "- anschreiben/de/web.md", "- anschreiben/en/web.md",
+    ]
 
 
 def _link(fall):

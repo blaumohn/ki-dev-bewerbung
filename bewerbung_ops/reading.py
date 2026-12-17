@@ -29,25 +29,30 @@ def eingaben_lesen(ordner):
     """Stelle, Lebenslauf-Daten und Anschreiben-Bögen aus ``ordner``.
 
     Liefert ein Wörterbuch mit ``stelle``, ``lebenslauf``, ``vorlage``,
-    ``bausteine`` und ``floskeln``. ``lebenslauf`` sind die Fassungen als
-    Liste von (Name, Dateiname, Daten); der Name ist der Vorsatz der
-    Verweise. ``vorlage`` sind die Bögen als Text je Name, ``bausteine``
-    die Bausteine je Sprache und Name, ``floskeln`` die Floskeln je
-    Sprache (leer ohne ``floskeln.txt``); ohne Sprachordner sind beide
-    leer.
+    ``bausteine``, ``floskeln`` und ``dateien``. ``lebenslauf`` sind die
+    Fassungen als Liste von (Name, Dateiname, Daten); der Name ist der
+    Vorsatz der Verweise. ``vorlage`` sind die Bögen als Text je Name,
+    ``bausteine`` die Bausteine je Sprache und Name, ``floskeln`` die
+    Floskeln je Sprache (leer ohne ``floskeln.txt``); ohne Sprachordner
+    sind beide leer. ``dateien`` listet Fassungen (``resumes``) und
+    Bögen (``letters``) in der Reihenfolge des Lesens, je Datei mit
+    ``path`` (relativ zum Arbeitsordner), ``name`` (Vorsatz der Fassung,
+    Name des Bogens wie in der Antwort ``bogen``) und ``chars`` (Zahl
+    der Zeichen des Dateitextes).
     Wirft ``ValueError`` mit dem Dateinamen, wenn eine Datei nicht
     lesbar oder das YAML ungültig ist.
     """
     ordner = Path(ordner)
     stelle = text_lesen(ordner / STELLE_DATEI)
-    lebenslauf = _fassungen_lesen(ordner)
-    boegen, bausteine, floskeln = _boegen_lesen(ordner)
+    lebenslauf, fassungen = _fassungen_lesen(ordner)
+    boegen, bausteine, floskeln, bogendateien = _boegen_lesen(ordner)
     return {
         "stelle": stelle,
         "lebenslauf": lebenslauf,
         "vorlage": boegen,
         "bausteine": bausteine,
         "floskeln": floskeln,
+        "dateien": {"resumes": fassungen, "letters": bogendateien},
     }
 
 
@@ -61,10 +66,16 @@ def text_lesen(pfad, name=None):
 
 
 def _fassungen_lesen(ordner):
-    """Entweder ``lebenslauf.yaml`` oder der Ordner ``lebenslauf/``."""
+    """Entweder ``lebenslauf.yaml`` oder der Ordner ``lebenslauf/``.
+
+    Liefert die Fassungen als (Name, Dateiname, Daten) und je Fassung
+    den Eintrag der Dateiliste.
+    """
     datei, unter = ordner / LEBENSLAUF_DATEI, ordner / LEBENSLAUF_ORDNER
     if not unter.exists() and not unter.is_symlink():
-        return [("lebenslauf", LEBENSLAUF_DATEI, _yaml_lesen(datei))]
+        daten, text = _yaml_lesen(datei)
+        eintrag = _eintrag(LEBENSLAUF_DATEI, "lebenslauf", text)
+        return [("lebenslauf", LEBENSLAUF_DATEI, daten)], [eintrag]
     if datei.exists() or datei.is_symlink():
         raise ValueError(
             f"Es gibt {LEBENSLAUF_DATEI} und {LEBENSLAUF_ORDNER}/; "
@@ -86,7 +97,7 @@ def _fassungen_lesen(ordner):
         raise ValueError(
             f"{LEBENSLAUF_ORDNER}/ enthält keine YAML-Datei (*.yaml)."
         )
-    fassungen = []
+    fassungen, eintraege = [], []
     for pfad in pfade:
         name = f"{LEBENSLAUF_ORDNER}/{pfad.name}"
         if not _FASSUNG.fullmatch(pfad.stem):
@@ -94,14 +105,17 @@ def _fassungen_lesen(ordner):
                 f"{name}: Der Name darf nur Buchstaben, Ziffern, Binde- "
                 "und Unterstrich enthalten."
             )
-        fassungen.append((pfad.stem, name, _yaml_lesen(pfad, name)))
-    return fassungen
+        daten, text = _yaml_lesen(pfad, name)
+        fassungen.append((pfad.stem, name, daten))
+        eintraege.append(_eintrag(name, pfad.stem, text))
+    return fassungen, eintraege
 
 
 def _boegen_lesen(ordner):
     """Entweder ``anschreiben.md`` oder der Ordner ``anschreiben/``.
 
-    Liefert den Text je Bogen sowie Bausteine und Floskeln je Sprache.
+    Liefert den Text je Bogen, Bausteine und Floskeln je Sprache und je
+    Bogen den Eintrag der Dateiliste.
     Hat ``anschreiben/`` Sprachordner, heißt ein Bogen ``SPRACHE/NAME``;
     sonst ist der Name der Dateiname ohne Endung, und es gibt weder
     Bausteine noch Floskeln.
@@ -110,7 +124,8 @@ def _boegen_lesen(ordner):
     if not unter.exists() and not unter.is_symlink():
         text = text_lesen(datei)
         bogen_pruefen(text, BOGEN_DATEI)
-        return {"anschreiben": text}, {}, {}
+        eintrag = _eintrag(BOGEN_DATEI, "anschreiben", text)
+        return {"anschreiben": text}, {}, {}, [eintrag]
     if datei.exists() or datei.is_symlink():
         raise ValueError(
             f"Es gibt {BOGEN_DATEI} und {BOGEN_ORDNER}/; nur eines geht."
@@ -132,17 +147,19 @@ def _boegen_lesen(ordner):
         raise ValueError(
             f"{BOGEN_ORDNER}/ enthält keine Markdown-Datei (*.md)."
         )
-    boegen = {}
+    boegen, eintraege = {}, []
     for pfad in pfade:
         name = f"{BOGEN_ORDNER}/{pfad.name}"
         _name_pruefen(pfad, name)
         boegen[pfad.stem] = text_lesen(pfad, name)
         bogen_pruefen(boegen[pfad.stem], name)
-    return boegen, {}, {}
+        eintraege.append(_eintrag(name, pfad.stem, boegen[pfad.stem]))
+    return boegen, {}, {}, eintraege
 
 
 def _sprachordner_lesen(unter, sprachen):
-    """Bögen ``SPRACHE/NAME`` sowie Bausteine und Floskeln je Sprache."""
+    """Bögen ``SPRACHE/NAME``, Bausteine und Floskeln je Sprache und die
+    Einträge der Dateiliste je Bogen."""
     for pfad in sorted(unter.iterdir()):
         name = f"{BOGEN_ORDNER}/{pfad.name}"
         if pfad.is_dir() and pfad not in sprachen:
@@ -155,7 +172,7 @@ def _sprachordner_lesen(unter, sprachen):
                 f"{name}: Neben Sprachordnern liegen Bögen nur in einem "
                 "Sprachordner, etwa anschreiben/de/."
             )
-    boegen, bausteine, floskeln = {}, {}, {}
+    boegen, bausteine, floskeln, eintraege = {}, {}, {}, []
     for sprache in sprachen:
         _ohne_links(sprache, f"{BOGEN_ORDNER}/{sprache.name}")
         _nur_markdown(
@@ -180,8 +197,10 @@ def _sprachordner_lesen(unter, sprachen):
                         f"{name}: Baustein {genannt} fehlt in "
                         f"{BOGEN_ORDNER}/{sprache.name}/{BAUSTEIN_ORDNER}/."
                     )
-            boegen[f"{sprache.name}/{pfad.stem}"] = text
-    return boegen, bausteine, floskeln
+            bogen = f"{sprache.name}/{pfad.stem}"
+            boegen[bogen] = text
+            eintraege.append(_eintrag(name, bogen, text))
+    return boegen, bausteine, floskeln, eintraege
 
 
 def _bausteine_lesen(sprache):
@@ -262,7 +281,13 @@ def _name_pruefen(pfad, name):
         )
 
 
+def _eintrag(pfad, name, text):
+    """Eintrag der Dateiliste; die Länge des schon gelesenen Textes."""
+    return {"path": pfad, "name": name, "chars": len(text)}
+
+
 def _yaml_lesen(pfad, name=None):
+    """Die YAML-Zuordnung der Datei und ihr Text."""
     name = name or pfad.name
     text = text_lesen(pfad, name)
     try:
@@ -277,4 +302,4 @@ def _yaml_lesen(pfad, name=None):
         raise ValueError(  # noqa: TRY004
             f"{name} enthält keine YAML-Zuordnung"
         )
-    return daten
+    return daten, text

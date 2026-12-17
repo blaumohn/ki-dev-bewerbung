@@ -6,7 +6,6 @@ from pathlib import Path
 import yaml
 
 from .anschreiben import zusammensetzen
-from .auswahl import mit_verweisen
 from .blind_blocks import (
     blind_findings,
     blind_letter,
@@ -24,29 +23,11 @@ from .question_blocks import (
     questions,
 )
 from .resume_blocks import job_title, language, resume_changes
+from .selection_blocks import selection_files
 
 
 def _stelle(turn):
     return ["", "## Stelle", "", turn.data["stelle"]]
-
-
-def _lebenslauf(turn):
-    """Je Fassung ein Abschnitt mit dem Dateinamen."""
-    zeilen = ["", "## Lebenslauf-Daten"]
-    for name, daten in turn.data["lebenslauf_daten"].items():
-        zeilen += [
-            "", f"### Datei {name}.yaml, Vorsatz {name}:", "",
-            _als_yaml(mit_verweisen(daten, name)),
-        ]
-    return zeilen
-
-
-def _vorlage(turn):
-    """Je Anschreiben-Bogen ein Abschnitt mit seinem Namen."""
-    zeilen = ["", "## Anschreiben-Bögen"]
-    for name, text in turn.data["vorlage"].items():
-        zeilen += ["", f"### Bogen {name}", "", text]
-    return zeilen
 
 
 KEIN_ANSCHREIBEN = "kein Anschreiben (Bogen null)"
@@ -317,8 +298,7 @@ def _freigabe_markdown(_turn):
 
 BLOCKS = {
     "stelle": _stelle,
-    "lebenslauf": _lebenslauf,
-    "vorlage": _vorlage,
+    "selection_files": selection_files,
     "auswahl_befunde": _auswahl_befunde,
     "letzte_auswahl": _letzte_auswahl,
     "bogen": _bogen,

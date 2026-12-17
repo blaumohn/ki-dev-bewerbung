@@ -94,22 +94,35 @@ def test_schreiber_sieht_nur_gewaehlten_bogen_und_gebaute_fassung(mehrere):
     assert status["state"] == "freigabe"
     (auswahl,) = fall.uebergaben()
     (schreiber,) = fall.uebergaben(SCHREIBER_TEXT)
-    # Die Auswahl sieht alles, was der Schreiber nicht sieht.
-    ungewaehlt = [
-        "Datenhof eG", "Brettspiele", "web:berufserfahrung.1",
-        "web:", "## Lebenslauf-Daten", "Bogen en/web",
-        *(z for z in MEHRBOEGEN["en/web"].splitlines()
-          if len(z) > 15 and z not in MEHRBOEGEN["de/web"]),
-    ]
-    for text in ungewaehlt:
-        assert text in auswahl, text
-        assert text not in schreiber, text
+    # Die Auswahl nennt, was der Schreiber nicht sieht, als Pfad.
+    for pfad in ("lebenslauf/web.yaml", "anschreiben/en/web.md"):
+        assert pfad in auswahl, pfad
+        assert pfad not in schreiber, pfad
     assert "## Bogen de/web" in schreiber
     assert MEHRBOEGEN["de/web"].strip() in schreiber
     fassung = schreiber.partition("## Lebenslauf (gebaute Fassung)")[2]
     fassung = fassung.partition("\n## ")[0]
     assert yaml.safe_load(fassung) == _fassung(fall)
     assert "test:berufserfahrung.1.unternehmen" in schreiber
+
+
+def test_erste_uebergabe_der_auswahl_enthaelt_keinen_dateiinhalt(mehrere):
+    mehrere.starte(_gemischt())
+
+    erste = mehrere.uebergaben()[0]
+
+    for text in ("Datenhof eG", "Brettspiele"):
+        assert text not in erste, text
+    nur_en = [
+        z for z in MEHRBOEGEN["en/web"].splitlines()
+        if len(z) > 15 and z not in MEHRBOEGEN["de/web"]
+    ]
+    assert nur_en
+    for zeile in nur_en:
+        assert zeile not in erste, zeile
+    assert "- lebenslauf/web.yaml (Vorsatz: web, " in erste
+    assert "- anschreiben/en/web.md (Name: en/web, " in erste
+    assert "## Lebenslauf-Schema" not in erste
 
 
 def test_beleg_ausserhalb_der_gebauten_fassung_geht_zur_auswahl(fall):
@@ -228,7 +241,10 @@ def test_befund_zum_brief_geht_in_korrekturrunde_des_schreibers(fall):
     assert yaml.safe_load(plaetze.partition("\n## ")[0]) == ERSTER_BRIEF
     for teil in ("## Stelle", "## Belege", "## Lebenslauf (gebaute Fassung)"):
         assert teil in korrektur, teil
-    for teil in ("## Bogen", "## Hinweis", "## Lebenslauf-Daten"):
+    for teil in (
+        "## Bogen", "## Hinweis", "## Lebenslauf-Daten",
+        "## Lebenslauf-Fassungen",
+    ):
         assert teil not in korrektur, teil
     vorher, nachher = fall.uebergaben(PRUEFER_TEXT)
     assert UNBELEGT in vorher

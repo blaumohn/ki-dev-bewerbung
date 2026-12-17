@@ -1,7 +1,6 @@
 """Anschreiben-Bögen: Ablage und Freigabe des Anschreibens."""
 
 import json
-import re
 import shlex
 import subprocess
 from pathlib import Path
@@ -142,8 +141,10 @@ def test_mehrere_boegen_stehen_je_name_in_der_uebergabe(mehrere):
 
     (uebergabe,) = fall.uebergaben()
     boegen = uebergabe.partition("## Anschreiben-Bögen")[2]
-    abschnitte = re.split(r"^### (.*)$", boegen, flags=re.MULTILINE)
-    assert abschnitte[1::2] == ["Bogen de/web", "Bogen en/web"]
+    zeilen = [z for z in boegen.splitlines() if z.startswith("- ")]
+    assert [z.split(" (")[1].split(",")[0] for z in zeilen] == [
+        "Name: de/web", "Name: en/web",
+    ]
     assert _abgelegt(fall)[1] == _mit_bausteinen(_gemischt())
 
 

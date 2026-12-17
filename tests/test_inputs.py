@@ -76,6 +76,23 @@ def _erwartete_laufdaten():
             for p in sorted((quelle / "lebenslauf").glob("*.yaml"))
         },
         "lebenslauf_schema": None,
+        "selection_files": {
+            "resumes": [
+                {"path": f"lebenslauf/{n}.yaml", "name": n,
+                 "chars": len(
+                     (quelle / "lebenslauf" / f"{n}.yaml").read_text("utf-8")
+                 )}
+                for n in ("test", "web")
+            ],
+            "letters": [
+                {"path": f"anschreiben/{s}/web.md", "name": f"{s}/web",
+                 "chars": len(
+                     (quelle / "anschreiben" / s / "web.md").read_text("utf-8")
+                 )}
+                for s in ("de", "en")
+            ],
+            "schema": None,
+        },
         "sprachen": SPRACHEN,
         "bewerbung": {"titel": "Stelle für Größe"},
         "korrekturrunden": 2,

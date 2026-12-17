@@ -1,6 +1,7 @@
 # Aus Stelle, Lebenslauf-Daten und Anschreiben-Bögen entsteht eine
-# Bewerbung in zwei Schritten: Die Auswahl sieht alle Fassungen und Bögen
-# und wählt Lebenslauf, Bogen und Belege; der Schreiber sieht nur die
+# Bewerbung in zwei Schritten: Die Auswahl bekommt Stelle und Dateiliste
+# (Fassungen, Bögen, Schemapfad), liest gezielt nach und wählt Lebenslauf,
+# Bogen und Belege; der Schreiber sieht nur die
 # gebaute Fassung, die Belege und den gewählten Bogen und füllt die
 # Plätze. Ein Prüfer liest das Ergebnis gegen Fassung und Belege. Seine
 # Befunde zum Brief behebt eine Korrekturrunde mit gezielten Ersetzungen:
@@ -51,7 +52,7 @@ operations = [
   "evaluate_blind_read",
 ]
 context = [
-  "stelle", "lebenslauf", "vorlage", "auswahl_befunde", "letzte_auswahl",
+  "stelle", "selection_files", "auswahl_befunde", "letzte_auswahl",
   "bogen", "belege", "fassung", "brief_befunde", "letzter_brief",
   "plaetze", "email", "ersetzung_befunde", "ergebnis", "hinweis",
   "freigabe_anschreiben", "freigabe_markdown", "unsupported_claims",
@@ -65,7 +66,7 @@ context = [
 
 [roles.auswaehler]
 beads = "none"
-worktree = "write"
+worktree = "read"
 
 [roles.schreiber]
 beads = "none"
@@ -102,6 +103,9 @@ output.vorlage = ["vorlage"]
 # Das eingestellte Schema samt Verweisen, sonst null; nur die Ablage
 # prüft damit.
 output.lebenslauf_schema = ["lebenslauf_schema"]
+# Die Übergabe an die Auswahl: Fassungen und Bögen als Liste (Pfad, Name,
+# Zeichen) und der Pfad des Schemas statt des Inhalts.
+output.selection_files = ["selection_files"]
 # Die Bausteine je Sprache und Name; nur die Ablage des Briefs setzt sie ein.
 output.bausteine = ["bausteine"]
 # Die Floskeln je Sprache aus anschreiben/<sprache>/floskeln.txt; nur die
@@ -372,15 +376,14 @@ do = "turn"
 role = "auswaehler"
 template = "auswahl"
 context = [
-  { use = "stelle" }, { use = "language" }, { use = "lebenslauf" },
-  { use = "vorlage" }, { use = "auswahl_befunde" },
+  { use = "stelle" }, { use = "language" }, { use = "selection_files" },
+  { use = "auswahl_befunde" },
   { use = "letzte_auswahl" }, { use = "hinweis" },
   { use = "confirmed_claims" },
 ]
 [state.operation.input]
 stelle = "einlesen"
-lebenslauf_daten = "einlesen"
-vorlage = "einlesen"
+selection_files = "einlesen"
 confirmed_claims = "einlesen"
 sprachen = "einlesen"
 # Die vorgegebene Sprache; ohne bewerbung.json ist bewerbung null.

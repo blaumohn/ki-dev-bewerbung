@@ -82,6 +82,22 @@ def test_befund_zur_auswahl_schreibt_nichts_und_geht_zur_auswahl(
     assert "\n- " not in befunde
 
 
+def test_beleg_mit_unbekanntem_verweis_geht_befund_in_die_naechste_uebergabe(
+    fall,
+):
+    verweis = "lebenslauf:kenntnisse.99.wert"
+    schlecht = _antwort(beleg=verweis, wert=5)
+
+    status = fall.starte(schlecht, schlecht)
+
+    assert status["state"] == "auswahl"
+    assert not fall.ausgabe.exists()
+    erste, zweite, *_ = fall.uebergaben()
+    assert "## Befunde zur letzten Auswahl" not in erste
+    befunde = zweite.partition("## Befunde zur letzten Auswahl")[2]
+    assert f" {verweis} " in befunde
+
+
 @pytest.mark.parametrize(
     "lebenslauf",
     [

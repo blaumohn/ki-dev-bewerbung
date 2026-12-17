@@ -7,7 +7,6 @@ from bewerbung_ops.auswahl import (
     auswahl_befunde,
     bauen,
     eindeutig_pruefen,
-    mit_verweisen,
 )
 from bewerbung_ops.store import schreiben
 
@@ -172,21 +171,6 @@ def test_freier_platz_zaehlt_nur_in_der_gebauten_fassung():
     [befund] = auswahl_befunde({"lebenslauf": daten}, "lebenslauf", auswahl, {"lebenslauf:a.0.b": "x"}, "de")
     assert "lebenslauf:a.0.b" in befund
     assert bauen({"lebenslauf": daten}, "lebenslauf", auswahl, {}, "de") == {"a": [{"b": "fest"}]}
-
-
-def test_anzeige_nennt_jedes_element_mit_verweis():
-    daten = {"a": [{"b": ["x", "y"]}, "z"], "c": [], "d": 1}
-
-    assert mit_verweisen(daten, "lebenslauf") == {
-        "a": {
-            "lebenslauf:a.0": {
-                "b": {"lebenslauf:a.0.b.0": "x", "lebenslauf:a.0.b.1": "y"},
-            },
-            "lebenslauf:a.1": "z",
-        },
-        "c": [],
-        "d": 1,
-    }
 
 
 def test_mehrdeutiger_verweis_wird_abgelehnt(daten):

@@ -23,11 +23,6 @@ from .verweise import aufloesen, verweis_text
 _FREIER_PLATZ = re.compile(r"\s*<[^<>]+>\s*")
 
 
-def mit_verweisen(daten, datei):
-    """Daten zum Anzeigen: Jede Liste wird zu Verweis und Element."""
-    return _mit_verweisen(daten, datei, ())
-
-
 def eindeutig_pruefen(daten, datei, dateiname):
     """``ValueError``, wenn ein Verweis zwei Stellen meinen kann.
 
@@ -317,20 +312,6 @@ def _typgenau(wert):
 
 def _ist_freier_platz(wert):
     return isinstance(wert, str) and bool(_FREIER_PLATZ.fullmatch(wert))
-
-
-def _mit_verweisen(wert, datei, weg):
-    if isinstance(wert, dict):
-        return {
-            k: _mit_verweisen(v, datei, (*weg, k)) for k, v in wert.items()
-        }
-    # Eine leere Liste hat kein Element zu zeigen und bleibt Liste.
-    if isinstance(wert, list) and wert:
-        return {
-            verweis_text(datei, (*weg, i)): _mit_verweisen(v, datei, (*weg, i))
-            for i, v in enumerate(wert)
-        }
-    return wert
 
 
 def _ziele(wert, weg):

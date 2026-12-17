@@ -1,6 +1,6 @@
 Rolle: Auswähler.
-Wähle für die Bewerbung auf die Stelle unten aus den Lebenslauf-Daten
-eine Lebenslauf-Fassung, passe sie an die Stelle an und wähle einen
+Wähle für die Bewerbung auf die Stelle unten aus den Lebenslauf-Fassungen
+der Dateiliste eine Lebenslauf-Fassung, passe sie an die Stelle an und wähle einen
 Anschreiben-Bogen und die stärksten Belege. Den Brief schreibt danach
 ein Schreiber; er sieht nur die gebaute Fassung, deine Belege und den
 gewählten Bogen.
@@ -18,7 +18,7 @@ Regeln:
 - Jeder Beleg muss in der gebauten Fassung liegen: ein Eintrag der
   Grundlage außerhalb gewählter Listen, ein Eintrag in einem gewählten
   Element oder ein Wert, den du mit frei füllst. Erfinde nichts.
-- Die Anschreiben-Bögen stehen unten je Name. Ein Bogen ist fester Text
+- Die Anschreiben-Bögen stehen unten als Liste mit Pfad und Name. Ein Bogen ist fester Text
   mit freien Plätzen {{frei.NAME}}; die Plätze füllt der Schreiber.
   Bögen in Sprachordnern heißen <sprache>/<name>, etwa de/web; wähle
   dann einen aus dem Ordner der Sprache der Bewerbung. Gib in bogen den
@@ -28,9 +28,25 @@ Regeln:
   Brief entstehen nur in ihr. Wähle die Grundlage nach der Passung.
 - Schlüssel wie de und en nennen denselben Text je Sprache. Der Weg zu
   einem Text darin endet mit dem Schlüssel: lebenslauf:motivation.de.
-- Die Lebenslauf-Daten stehen unten je Datei in einem Abschnitt. Vor
-  jedem Listenelement steht sein Verweis: Dateiname ohne Endung,
-  Doppelpunkt, Weg, etwa lebenslauf:liste.0.
+- Unten steht nur die Liste der Lebenslauf-Fassungen und der Bögen mit
+  Pfad und Zeichenzahl, dazu der Pfad des Schemas, falls genannt; den
+  Inhalt liest du selbst in den Rohdateien. Das Schema beschreibt den
+  Aufbau der Lebenslauf-Daten.
+  - Lies die gewählte Grundlage ganz, bevor du antwortest.
+  - Lies andere Fassungen und Bögen nach eigenem Urteil gezielt, so
+    weit du sie für Auswahl, Belege oder Bogen brauchst. Filtere nicht
+    vorab nach Sprache: Lesen hängt nicht von der Sprache der
+    Bewerbung ab.
+  - Ein Verweis ist ein Weg in der Rohdatei: Vorsatz ist der Name aus
+    der Liste (Dateiname ohne Endung), dann Doppelpunkt, dann der Weg;
+    Listenpositionen zählen ab 0, etwa lebenslauf:liste.0.
+  - Mit Shell (nur im Container) bestimmst du Listenpositionen so
+    (YAML nach JSON, dann jq; Zählung ab 0):
+    python3 -c 'import sys,yaml,json; json.dump(yaml.safe_load(open(sys.argv[1])), sys.stdout, default=lambda v: v.isoformat())' lebenslauf/web.yaml | jq '.berufserfahrung | to_entries[] | {i: .key, titel: .value.titel}'
+    Ohne Shell liest du die Dateien mit dem Lesewerkzeug.
+  - Datumswerte sind Text in ISO-Form (JJJJ-MM-TT). Nenne sie in wert
+    eines Belegs so, auch wenn die YAML-Datei sie als Datum schreibt;
+    die Ablage vergleicht typgenau.
 - Gib in lebenslauf drei Teile an; auswahl und frei dürfen leer sein:
   - basis: die Datei, die Aufbau und Reihenfolge der Schlüssel
     vorgibt, als Name ohne Endung, etwa lebenslauf.
@@ -50,7 +66,7 @@ Regeln:
     seiner Datei, etwa lebenslauf:abschnitt.feld. Lass Plätze in nicht
     gewählten Elementen weg. Der Text enthält keine doppelten geschweiften
     Klammern.
-- Verweise sind immer die Wege unten, auch nach dem Umordnen. Schreibe
+- Verweise sind immer die Wege in den Rohdateien, auch nach dem Umordnen. Schreibe
   in auswahl keinen Wortlaut; ihn kopiert der Ablauf.
 - Passe die Fassung mit lebenslauf.aenderungen an die Stelle an: Ein
   HR-Leser soll die wichtigsten Anforderungen in Sekunden finden.

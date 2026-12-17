@@ -11,8 +11,8 @@ später durch die günstigere Rolle `korrektor`; dann gibt der Mensch
 frei.
 
 **Stand: Entwurf.** Der Ablauf trennt Auswahl und Brief: Die Auswahl
-sieht Stelle, alle Fassungen und alle Bögen; das Programm prüft Belege
-und Auswahl und baut die Fassung. Der Schreiber sieht nur Stelle,
+sieht Stelle und die Liste der Fassungen und Bögen und liest gezielt;
+das Programm prüft Belege und Auswahl und baut die Fassung. Der Schreiber sieht nur Stelle,
 gebaute Fassung, Belege und gewählten Bogen und füllt die Plätze. Der
 Prüfer liest das Ergebnis gegen gebaute Fassung und Belege. Befunde zum
 Brief gehen in Korrekturrunden, die nur die beanstandeten Sätze
@@ -53,9 +53,8 @@ python -m bewerbung start STELLE --titel "Titel der Bewerbung"
 
 `STELLE` ist die Datei mit der Ausschreibung. Der Befehl legt die
 Bewerbung an, startet den Ablauf und zeigt alle Pfade und die Befehle
-zum Fortsetzen, zum Ändern und zur Rückfrage. `--max-zeichen` setzt, wie lang Stelle,
-Lebenslauf-Daten und alle Anschreiben-Bögen zusammen sein dürfen; ohne
-Angabe gelten 60000 Zeichen. Ohne `--titel` heißt die Bewerbung
+zum Fortsetzen, zum Ändern und zur Rückfrage. `--max-zeichen` begrenzt die Übergabe an
+eine Rolle; ohne Angabe gelten 60000 Zeichen. Ohne `--titel` heißt die Bewerbung
 `Bewerbung NNNN` mit ihrer Nummer. Ein `--titel` mit `{{` oder `}}`
 bricht den Befehl ab, bevor er etwas anlegt; der Titel steht im
 Anschreiben für `{{bewerbung.titel}}`, siehe
@@ -331,10 +330,15 @@ und ruft ki-dev für den alten Lauf nicht auf.
 
 Das Profil nennt sechs Rollen. Jede sieht nur, was sie braucht:
 
-- `auswaehler`: Stelle, alle Lebenslauf-Fassungen mit ihren Verweisen
-  und alle Anschreiben-Bögen, dazu Befunde zur letzten Auswahl und nach
-  einem Hinweis die letzte Auswahl. Das ist der größte Kontext im Lauf;
-  die Grenze von `--max-zeichen` betrifft vor allem diese Rolle.
+- `auswaehler`: Stelle, die Liste der Lebenslauf-Fassungen und der
+  Anschreiben-Bögen mit Pfad und Zeichenzahl, der Pfad des Schemas,
+  dazu Befunde zur letzten Auswahl und nach einem Hinweis die letzte
+  Auswahl. Er liest gezielt: die gewählte Grundlage ganz, andere
+  Fassungen und Bögen nach eigenem Urteil, ohne nach Sprache
+  vorzufiltern. Er liest nur; die Shell (etwa Python und `jq` für
+  Listenpositionen) hat er nur im Container, sonst das Lesewerkzeug.
+  Die Grenze von `--max-zeichen` gilt für seine Übergabe, die nur
+  die Liste enthält.
 - `schreiber`: Stelle, gewählten Bogen, Belege und gebaute Fassung,
   nach einem Befund der Ablage oder einem Hinweis auch den letzten Brief.
   Er schreibt die erste Näherung und ist als teure Rolle gedacht. Zum
@@ -605,8 +609,9 @@ einer Liste am gleichen Weg:
 Verstöße, eine unbekannte Grundlage und Belege mit unbekannter Datei
 gehen als Befund mit dem Verweis zurück an die KI.
 
-**Längengrenze.** Die KI sieht alle Fassungen, je Datei ein Abschnitt.
-Die Übergabe wächst also mit der Zahl der Fassungen. Setze die Grenze
+**Längengrenze.** Die KI sieht nur die Liste der Fassungen. Die
+Übergabe wächst also mit der Zahl der Dateien, nicht mit ihrem Inhalt.
+Reicht die Grenze nicht, setze
 `--handoff-max-chars` von ki-dev, beim Befehl `start` über
 `--max-zeichen`, entsprechend höher.
 
@@ -700,7 +705,7 @@ ungültigem Namen, etwa `{{frei.Bezug}}`, hält den Lauf beim Einlesen
 mit dem Dateinamen. Ein Bogen in einem Sprachordner bindet Bausteine
 mit `{{baustein.NAME}}` ein.
 
-Die KI sieht alle Bögen. Sie wählt einen und füllt nur seine Plätze:
+Die KI sieht die Liste der Bögen und liest gezielt. Sie wählt einen und füllt nur seine Plätze:
 `"anschreiben": {"bogen": "web", "plaetze": {"stelle": "…",
 "bezug": "…"}}`. Das Programm setzt den Bogen mit diesen Texten zu
 `ausgabe/anschreiben.md` zusammen; der feste Text bleibt unverändert.

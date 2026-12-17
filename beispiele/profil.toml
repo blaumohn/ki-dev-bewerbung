@@ -4,8 +4,8 @@
 # Die Rollen laufen im Container und sehen nur ihren Arbeitsordner.
 [container]
 
-# Die Auswahl sieht Stelle, alle Fassungen und alle Bögen, den größten
-# Kontext im Lauf; ein Aufruf je Runde und je Befund zur Auswahl.
+# Die Auswahl sieht Stelle und die Liste der Fassungen und Bögen und
+# liest die Dateien gezielt; ein Aufruf je Runde und je Befund zur Auswahl.
 [auswaehler]
 executor = "claude"
 model = "MODELL"

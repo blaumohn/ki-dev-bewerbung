@@ -11,10 +11,13 @@
 # schickt sie in diese Runde. Meldet der Prüfer eine unbelegte Aussage,
 # ersetzt niemand sie
 # still: Der Lauf fragt den Menschen, was er bestätigt; der Rest wird
-# gestrichen. Fehlt dem Schreiber eine Angabe, fragt er den Menschen
-# (Ereignis question), statt sie anzunehmen; die Antwort gilt wie eine
-# bestätigte Angabe, die Höchstzahl der Fragen je Lauf prüft
-# check_questions. Danach hält der Lauf, bis der Mensch freigibt, ablehnt
+# gestrichen. Auswähler, Schreiber und Korrektor bekommen in jeder
+# Übergabe die Leitlinien ihrer Rolle aus dem Paket und dahinter die aus
+# anschreiben/<sprache>/leitlinien-<rolle>.md; ein Hinweis des Menschen
+# steht auch in den Korrekturrunden. Fehlt dem Schreiber eine Angabe,
+# fragt er den Menschen (Ereignis question), statt sie anzunehmen; die
+# Antwort gilt wie eine bestätigte Angabe, die Höchstzahl der Fragen je
+# Lauf prüft check_questions. Danach hält der Lauf, bis der Mensch freigibt, ablehnt
 # oder mit einem Hinweis eine Änderung verlangt: aendern wiederholt die
 # Auswahl, brief_aendern geht mit einem Hinweis nur zum Brief direkt an
 # den Schreiber (der geprüfte Lebenslauf bleibt). Vor der Freigabe liest
@@ -61,7 +64,7 @@ context = [
   "hint_findings", "letter_questions", "letter_notes",
   "blind_letter", "blind_questions", "blind_findings", "blind_notes",
   "blind_notice", "language", "resume_changes",
-  "job_title",
+  "job_title", "leitlinien",
 ]
 
 [roles.auswaehler]
@@ -111,6 +114,9 @@ output.bausteine = ["bausteine"]
 # Die Floskeln je Sprache aus anschreiben/<sprache>/floskeln.txt; nur die
 # Ablage des Briefs vergleicht sie mit den gefüllten Plätzen.
 output.floskeln = ["floskeln"]
+# Die Leitlinien je Rolle: aus dem Paket und aus
+# anschreiben/<sprache>/leitlinien-<rolle>.md des Datenordners.
+output.leitlinien = ["leitlinien"]
 # Sprachen aus eingabe/sprachen.json und Titel aus eingabe/bewerbung.json,
 # beide vom Startbefehl; nur die Ablage des Briefs setzt die Felder
 # {{bewerbung.*}} ein.
@@ -376,12 +382,14 @@ do = "turn"
 role = "auswaehler"
 template = "auswahl"
 context = [
+  { use = "leitlinien" },
   { use = "stelle" }, { use = "language" }, { use = "selection_files" },
   { use = "auswahl_befunde" },
   { use = "letzte_auswahl" }, { use = "hinweis" },
   { use = "confirmed_claims" },
 ]
 [state.operation.input]
+leitlinien = "einlesen"
 stelle = "einlesen"
 selection_files = "einlesen"
 confirmed_claims = "einlesen"
@@ -509,6 +517,7 @@ do = "turn"
 role = "schreiber"
 template = "schreiber"
 context = [
+  { use = "leitlinien" },
   { use = "stelle" }, { use = "job_title" }, { use = "language" },
   { use = "bogen" }, { use = "belege" },
   { use = "fassung" }, { use = "brief_befunde" },
@@ -517,6 +526,7 @@ context = [
   { use = "question_findings" },
 ]
 [state.operation.input]
+leitlinien = "einlesen"
 stelle = "einlesen"
 vorlage = "einlesen"
 confirmed_claims = "einlesen"
@@ -818,10 +828,12 @@ do = "turn"
 role = "schreiber"
 template = "korrektur"
 context = [
+  { use = "leitlinien" },
   { use = "stelle" }, { use = "belege" }, { use = "fassung" },
   { use = "plaetze" }, { use = "email" }, { use = "brief_befunde" },
-  { use = "ersetzung_befunde" }, { use = "confirmed_claims" },
-  { use = "language" }, { use = "job_title" },
+  { use = "ersetzung_befunde" }, { use = "hinweis" },
+  { use = "confirmed_claims" }, { use = "language" },
+  { use = "job_title" },
 ]
 [state.operation.input]
 stelle = "einlesen"
@@ -836,6 +848,8 @@ email = ["brief", "previous"]
 brief_befunde = ["auswertung", "brief_ablage"]
 brief_bogen = "brief_ablage"
 ersetzung_befunde = { from = "anwenden", optional = true }
+leitlinien = "einlesen"
+hinweise = { from = ["hinweise", "previous"], optional = true }
 
 [state.answer_schema]
 required = ["ersetzungen", "email_neu"]
@@ -888,10 +902,12 @@ do = "turn"
 role = "korrektor"
 template = "korrektur"
 context = [
+  { use = "leitlinien" },
   { use = "stelle" }, { use = "belege" }, { use = "fassung" },
   { use = "plaetze" }, { use = "email" }, { use = "brief_befunde" },
-  { use = "ersetzung_befunde" }, { use = "confirmed_claims" },
-  { use = "language" }, { use = "job_title" },
+  { use = "ersetzung_befunde" }, { use = "hinweis" },
+  { use = "confirmed_claims" }, { use = "language" },
+  { use = "job_title" },
 ]
 [state.operation.input]
 stelle = "einlesen"
@@ -906,6 +922,8 @@ email = ["brief", "previous"]
 brief_befunde = ["auswertung", "brief_ablage"]
 brief_bogen = "brief_ablage"
 ersetzung_befunde = { from = "anwenden", optional = true }
+leitlinien = "einlesen"
+hinweise = { from = ["hinweise", "previous"], optional = true }
 
 [state.answer_schema]
 required = ["ersetzungen", "email_neu"]

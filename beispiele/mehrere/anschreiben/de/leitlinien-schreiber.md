@@ -1,0 +1,1 @@
+- Nenne Teamgrößen als Zahl, nicht als „großes Team“.

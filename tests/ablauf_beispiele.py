@@ -31,6 +31,7 @@ MEHRERE = BEISPIELE / "mehrere"
 MEHRBOEGEN = {
     f"{p.parent.name}/{p.stem}": p.read_text("utf-8")
     for p in sorted((MEHRERE / "anschreiben").glob("*/*.md"))
+    if not p.name.startswith("leitlinien-")
 }
 
 

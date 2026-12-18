@@ -686,9 +686,9 @@ def test_sprachordner_werden_angenommen_und_mitkopiert(tmp_path):
     )
     assert kopiert == [
         "de/bausteine/gruss.md", "de/bausteine/kopf.md",
-        "de/bausteine/vermerk.md", "de/web.md",
-        "en/bausteine/gruss.md", "en/bausteine/kopf.md",
-        "en/bausteine/vermerk.md", "en/web.md",
+        "de/bausteine/vermerk.md", "de/leitlinien-auswaehler.md",
+        "de/leitlinien-schreiber.md", "de/web.md", "en/bausteine/gruss.md",
+        "en/bausteine/kopf.md", "en/bausteine/vermerk.md", "en/web.md",
     ]
 
 

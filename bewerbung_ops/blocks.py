@@ -22,12 +22,42 @@ from .question_blocks import (
     question_findings,
     questions,
 )
+from .reading import PAKETWURZEL
 from .resume_blocks import job_title, language, resume_changes
 from .selection_blocks import selection_files
 
 
 def _stelle(turn):
     return ["", "## Stelle", "", turn.data["stelle"]]
+
+
+# Die Leitlinien je Zustand; der Korrektor bekommt die des Schreibers.
+GUIDELINE_ROLES = {
+    "auswahl": "auswaehler", "brief": "schreiber",
+    "ueberarbeitung": "schreiber", "nachbesserung": "schreiber",
+}
+
+
+def _leitlinien(turn):
+    """Leitlinien der Rolle: die des Pakets, dahinter die des Menschen.
+
+    In ``auswahl`` ist die Sprache ohne ``--sprache`` noch offen: Dann
+    stehen die Texte aller Sprachordner da, sonst nur der Text der
+    Sprache der Bewerbung.
+    """
+    guidelines = turn.data["leitlinien"][GUIDELINE_ROLES[turn.state]]
+    if turn.state == "auswahl":
+        language_ = (turn.data.get("bewerbung") or {}).get("sprache")
+    else:
+        language_ = turn.data["sprache"]
+    lines = ["", "## Leitlinien", "", guidelines["paket"].strip()]
+    for folder, text in guidelines["sprachen"].items():
+        if language_ in (None, folder):
+            lines += [
+                "", f"### Leitlinien des Menschen ({folder})", "",
+                text.strip(),
+            ]
+    return lines
 
 
 KEIN_ANSCHREIBEN = "kein Anschreiben (Bogen null)"
@@ -270,9 +300,6 @@ def _freigabe_email(email):
     return EMAIL_ABGELEGT
 
 
-PAKETWURZEL = Path(__file__).resolve().parent.parent
-
-
 def _freigabe_markdown(_turn):
     """Befehl, der den Lebenslauf dieser Bewerbung als Markdown zeigt.
 
@@ -298,6 +325,7 @@ def _freigabe_markdown(_turn):
 
 BLOCKS = {
     "stelle": _stelle,
+    "leitlinien": _leitlinien,
     "selection_files": selection_files,
     "auswahl_befunde": _auswahl_befunde,
     "letzte_auswahl": _letzte_auswahl,

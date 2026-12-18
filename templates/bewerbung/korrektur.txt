@@ -9,6 +9,8 @@ Form:
   den Plätzen unten steht; neu ersetzt ihn. Alles andere bleibt
   wortgleich.
 - neu enthält keine doppelten geschweiften Klammern.
+- Stehen unten Hinweise des Menschen, halten deine Ersetzungen und
+  email_neu auch sie ein.
 - Betrifft ein Befund die E-Mail, gib sie in email_neu ganz neu an,
   mit allen Feldern wie in der E-Mail unten. Sonst ist email_neu null.
   Ändert die Runde nur die E-Mail, bleibt ersetzungen leer.

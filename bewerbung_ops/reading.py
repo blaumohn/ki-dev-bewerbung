@@ -1,7 +1,8 @@
 """Eingaben eines Laufs lesen und auf Form prüfen; ohne KI.
 
 Stelle, Lebenslauf-Fassungen und Anschreiben-Bögen samt Bausteinen
-stehen im Arbeitsordner. Nur dieses Modul liest sie.
+stehen im Arbeitsordner, die Leitlinien des Pakets unter
+``templates/bewerbung/``. Nur dieses Modul liest sie.
 """
 
 import re
@@ -20,16 +21,31 @@ BOGEN_DATEI = "anschreiben.md"
 BOGEN_ORDNER = "anschreiben"
 BAUSTEIN_ORDNER = "bausteine"
 FLOSKELN_DATEI = "floskeln.txt"
+# Die Rollen mit eigenen Leitlinien; der Korrektor nutzt die des Schreibers.
+LEITLINIEN_ROLLEN = ("schreiber", "auswaehler")
+PAKETWURZEL = Path(__file__).resolve().parent.parent
+_VORLAGEN = "templates/bewerbung"
 _BAUSTEINNAME = re.compile(r"[a-z0-9_]+")
 
 _FASSUNG = re.compile(r"[\w-]+")
+
+
+def _leitlinien_datei(rolle):
+    """Name der Datei im Sprachordner des Datenordners."""
+    return f"leitlinien-{rolle}.md"
+
+
+_LEITLINIEN_DATEIEN = tuple(map(_leitlinien_datei, LEITLINIEN_ROLLEN))
 
 
 def eingaben_lesen(ordner):
     """Stelle, Lebenslauf-Daten und Anschreiben-Bögen aus ``ordner``.
 
     Liefert ein Wörterbuch mit ``stelle``, ``lebenslauf``, ``vorlage``,
-    ``bausteine``, ``floskeln`` und ``dateien``. ``lebenslauf`` sind die
+    ``bausteine``, ``floskeln``, ``leitlinien`` und ``dateien``.
+    ``leitlinien`` hat je Rolle den Text des Pakets (``paket``) und die
+    Texte des Datenordners je Sprache (``sprachen``, leer ohne Datei).
+    ``lebenslauf`` sind die
     Fassungen als Liste von (Name, Dateiname, Daten); der Name ist der
     Vorsatz der Verweise. ``vorlage`` sind die Bögen als Text je Name,
     ``bausteine`` die Bausteine je Sprache und Name, ``floskeln`` die
@@ -40,7 +56,8 @@ def eingaben_lesen(ordner):
     Name des Bogens wie in der Antwort ``bogen``) und ``chars`` (Zahl
     der Zeichen des Dateitextes).
     Wirft ``ValueError`` mit dem Dateinamen, wenn eine Datei nicht
-    lesbar oder das YAML ungültig ist.
+    lesbar (auch eine fehlende Leitlinien-Datei des Pakets) oder das YAML
+    ungültig ist.
     """
     ordner = Path(ordner)
     stelle = text_lesen(ordner / STELLE_DATEI)
@@ -52,6 +69,8 @@ def eingaben_lesen(ordner):
         "vorlage": boegen,
         "bausteine": bausteine,
         "floskeln": floskeln,
+        # bausteine hat je Sprachordner einen Eintrag.
+        "leitlinien": _leitlinien_lesen(ordner, list(bausteine)),
         "dateien": {"resumes": fassungen, "letters": bogendateien},
     }
 
@@ -139,7 +158,9 @@ def _boegen_lesen(ordner):
         pfad for pfad in sorted(unter.iterdir())
         if pfad.is_dir() and SPRACHE.fullmatch(pfad.name)
     ]
-    _floskeln_ort_pruefen(unter, sprachen)
+    _ort_pruefen(unter, sprachen, FLOSKELN_DATEI)
+    for datei in _LEITLINIEN_DATEIEN:
+        _ort_pruefen(unter, sprachen, datei)
     if sprachen:
         return _sprachordner_lesen(unter, sprachen)
     pfade = sorted(unter.glob("*.md"))
@@ -181,7 +202,10 @@ def _sprachordner_lesen(unter, sprachen):
         )
         eigene = bausteine[sprache.name] = _bausteine_lesen(sprache)
         floskeln[sprache.name] = _floskeln_lesen(sprache)
-        pfade = sorted(sprache.glob("*.md"))
+        pfade = sorted(
+            pfad for pfad in sprache.glob("*.md")
+            if pfad.name not in _LEITLINIEN_DATEIEN
+        )
         if not pfade:
             raise ValueError(
                 f"{BOGEN_ORDNER}/{sprache.name}/ enthält keinen Bogen (*.md)."
@@ -237,15 +261,38 @@ def _floskeln_lesen(sprache):
     return parse_phrases(text_lesen(pfad, name))
 
 
-def _floskeln_ort_pruefen(unter, sprachen):
-    """``floskeln.txt`` liegt nur direkt in einem Sprachordner."""
-    for pfad in sorted(unter.rglob(FLOSKELN_DATEI)):
+def _ort_pruefen(unter, sprachen, datei):
+    """``datei`` liegt nur direkt in einem Sprachordner."""
+    for pfad in sorted(unter.rglob(datei)):
         if pfad.parent not in sprachen:
             name = pfad.relative_to(unter.parent).as_posix()
             raise ValueError(
-                f"{name}: {FLOSKELN_DATEI} gehört nur in einen "
-                f"Sprachordner, etwa {BOGEN_ORDNER}/de/{FLOSKELN_DATEI}."
+                f"{name}: {datei} gehört nur in einen "
+                f"Sprachordner, etwa {BOGEN_ORDNER}/de/{datei}."
             )
+
+
+def _leitlinien_lesen(ordner, sprachen):
+    """Je Rolle der Text des Pakets und die Texte je Sprachordner.
+
+    ``sprachen`` sind die Namen der Sprachordner; ohne sie gibt es nur
+    die Leitlinien des Pakets.
+    """
+    leitlinien = {}
+    for rolle in LEITLINIEN_ROLLEN:
+        paket = f"{_VORLAGEN}/leitlinien-{rolle}.txt"
+        datei = _leitlinien_datei(rolle)
+        eigene = {}
+        for sprache in sprachen:
+            name = f"{BOGEN_ORDNER}/{sprache}/{datei}"
+            pfad = ordner / name
+            if pfad.exists():
+                eigene[sprache] = text_lesen(pfad, name)
+        leitlinien[rolle] = {
+            "paket": text_lesen(PAKETWURZEL / paket, paket),
+            "sprachen": eigene,
+        }
+    return leitlinien
 
 
 def _nur_markdown(ordner, name, unterordner=None, datei=None):

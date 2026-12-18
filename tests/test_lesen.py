@@ -9,6 +9,7 @@ from ablauf_hilfen import (
     BOGEN,
     EINGABEDATEIEN,
     ROLLENTEXT,
+    VORLAGEN,
     _antwort,
     _fassung,
 )
@@ -79,7 +80,9 @@ def test_uebergabe_enthaelt_nur_rollentext_und_falldaten(fall):
     # Die Sprache gibt der Fall nicht vor: Die Auswahl wählt eine der
     # Sprachen aus eingabe/sprachen.json.
     lebenslauf = (BEISPIELE / "fall" / "lebenslauf.yaml").read_text("utf-8")
+    leitlinien = (VORLAGEN / "leitlinien-auswaehler.txt").read_text("utf-8")
     assert rest.strip() == (
+        f"## Leitlinien\n\n{leitlinien.strip()}\n\n"
         f"## Stelle\n\n{stelle.strip()}\n\n\n## Sprache der Bewerbung\n\n"
         "Nicht vorgegeben: Nenne in sprache die, in der die Stelle die "
         f"Bewerbung erwartet. Möglich: {', '.join(SPRACHEN)}\n\n"

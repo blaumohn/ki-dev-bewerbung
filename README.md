@@ -328,7 +328,9 @@ und ruft ki-dev für den alten Lauf nicht auf.
 
 ## Rollen und Kosten
 
-Das Profil nennt sechs Rollen. Jede sieht nur, was sie braucht:
+Das Profil nennt sechs Rollen. Jede sieht nur, was sie braucht;
+`auswaehler`, `schreiber` und `korrektor` dazu ihre
+[Leitlinien](#leitlinien):
 
 - `auswaehler`: Stelle, die Liste der Lebenslauf-Fassungen und der
   Anschreiben-Bögen mit Pfad und Zeichenzahl, der Pfad des Schemas,
@@ -337,14 +339,15 @@ Das Profil nennt sechs Rollen. Jede sieht nur, was sie braucht:
   Fassungen und Bögen nach eigenem Urteil, ohne nach Sprache
   vorzufiltern. Er liest nur; die Shell (etwa Python und `jq` für
   Listenpositionen) hat er nur im Container, sonst das Lesewerkzeug.
-  Die Grenze von `--max-zeichen` gilt für seine Übergabe, die nur
-  die Liste enthält.
+  Die Grenze von `--max-zeichen` gilt für seine Übergabe, die von
+  den Dateien nur die Liste enthält, dazu die Leitlinien.
 - `schreiber`: Stelle, gewählten Bogen, Belege und gebaute Fassung,
   nach einem Befund der Ablage oder einem Hinweis auch den letzten Brief.
   Er schreibt die erste Näherung und ist als teure Rolle gedacht. Zum
   Brief gibt er die E-Mail an, siehe unten. In
   seinen Korrekturrunden sieht er nur Stelle, Belege, gebaute Fassung,
-  die Plätze des Briefs, die E-Mail und die Befunde und antwortet nur
+  die Plätze des Briefs, die E-Mail, die Befunde und deine Hinweise und
+  antwortet nur
   mit Ersetzungen `{"alt": Satz, "neu": Satz}` und, wenn ein Befund die
   E-Mail betrifft, der ganzen neuen E-Mail in `email_neu`.
 - `pruefer`: Stelle, gebaute Fassung, Belege, freie Texte, die E-Mail
@@ -807,6 +810,25 @@ Liste mit: Welche Wendungen dich stören, entscheidest du.
   Korrektor); die Ablage prüft ohne KI, und erst ein Brief ohne Treffer
   geht zum Prüfer. Eine Floskel, die jede Ersetzung wieder einbaut,
   endet darum erst an `max_agent_calls`.
+
+## Leitlinien
+
+Auswähler, Schreiber und Korrektor bekommen in jeder Übergabe die
+Leitlinien ihrer Rolle: eine kurze Liste mit Urteilen, wie Lebenslauf und
+Brief sein sollen. Das Paket bringt sie in
+`templates/bewerbung/leitlinien-schreiber.txt` (auch für den Korrektor)
+und `leitlinien-auswaehler.txt` mit. Eigene Urteile schreibst du in den
+Datenordner; sie stehen dahinter und gelten ab dem nächsten Lauf.
+
+- **Ort:** `anschreiben/<sprache>/leitlinien-schreiber.md` und
+  `anschreiben/<sprache>/leitlinien-auswaehler.md`, freiwillig, UTF-8.
+  Sie sind keine Bögen. An jedem anderen Ort unter `anschreiben/` hält
+  die Datei den Lauf beim Einlesen; ohne Sprachordner gelten nur die
+  Leitlinien des Pakets.
+- **Sprache:** Schreiber und Korrektor bekommen die Datei der Sprache
+  der Bewerbung. Der Auswähler bekommt mit `--sprache` nur die dieser
+  Sprache, ohne `--sprache` die aller Sprachordner, je mit Sprachkopf.
+- **Beispiel:** `beispiele/mehrere/anschreiben/de/`.
 
 ## Felder der Bewerbung
 

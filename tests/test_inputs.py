@@ -71,6 +71,18 @@ def _erwartete_laufdaten():
             for sprache in ("de", "en")
         },
         "floskeln": {"de": [], "en": []},
+        "leitlinien": {
+            rolle: {
+                "paket": (
+                    BEISPIELE.parent / "templates" / "bewerbung"
+                    / f"leitlinien-{rolle}.txt"
+                ).read_text("utf-8"),
+                "sprachen": {"de": (
+                    quelle / "anschreiben" / "de" / f"leitlinien-{rolle}.md"
+                ).read_text("utf-8")},
+            }
+            for rolle in ("schreiber", "auswaehler")
+        },
         "lebenslauf_daten": {
             p.stem: yaml.safe_load(p.read_text("utf-8"))
             for p in sorted((quelle / "lebenslauf").glob("*.yaml"))

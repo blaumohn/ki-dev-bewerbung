@@ -134,9 +134,11 @@ def test_auftrag_des_schreibers_nennt_zweck_leser_und_mass():
     saetze = [s for s in re.split(r"(?<=[.!?])\s+", auftrag) if s.strip()]
 
     assert 1 <= len(saetze) <= 5
-    for teil in ("in einer Minute", "HR-Leser", "einen Grund aus der Passung",
-                 "stärksten Belege", "ohne Zeitspannen"):
+    for teil in ("in einer Minute", "HR-Leser", "stärksten Belege",
+                 "Der erste Satz nach dem Bezug ist ein eigener Beleg"):
         assert teil in auftrag, teil
+    for teil in ("ohne Zeitspannen", "Grund aus der Passung"):
+        assert teil not in " ".join(SCHREIBER_TEXT.split()), teil
     assert "Form:" in SCHREIBER_TEXT
 
 

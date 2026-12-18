@@ -1,0 +1,1 @@
+- Belege zu Betrieb und Wartung gehen vor Belege zu Schulungen.

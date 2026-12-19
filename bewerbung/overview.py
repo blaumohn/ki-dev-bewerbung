@@ -24,7 +24,7 @@ def overview(orte):
     waiting, other, finished, cost = [], [], 0, 0.0
     for nummer in orte.nummern(orte.laeufe):
         try:
-            status = _status(programme, orte, nummer)
+            status = run_status(programme, orte, nummer)
         except StartFehler as fehler:
             other += ["", f"{nummer} nicht lesbar: {fehler}"]
             continue
@@ -41,7 +41,8 @@ def overview(orte):
             *other, "", total]
 
 
-def _status(programme, orte, nummer):
+def run_status(programme, orte, nummer):
+    """Die Ausgabe von ``ki-dev status`` zum Lauf ``nummer``."""
     text = programme.rufe(
         "ki-dev", "-f", str(ABLAUF), "status", nummer,
         "--runs-dir", str(orte.laeufe),

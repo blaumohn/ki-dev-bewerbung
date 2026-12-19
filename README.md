@@ -364,6 +364,53 @@ es wie oben, die alte Bewerbung bleibt an ihrem Halt.
 - Passt `DATEI` nicht zum Bogen oder bleibt ein Platz leer, bricht
   `revise` ab, bevor es etwas anlegt.
 
+## Urteilsprobe
+
+```bash
+python -m bewerbung probe            # alle Fälle
+python -m bewerbung probe NAME …     # einzelne Fälle
+```
+
+Die Probe prüft, ob die Kontrollen an Briefen anschlagen, die du
+bemängelt hast. Jeder Fall ist eine Datei `faelle/NAME.toml` im
+Datenordner, nie im Paket, denn er enthält echte Daten:
+
+```toml
+nummer = "0007"                 # Nummer der bemängelten Bewerbung
+mangel = "Zur KI steht nichts." # deine Worte
+treffer = ["KI", "Ich bin ein Teamplayer."]
+brief = "0007.md"               # freiwillig, Datei neben dem Fall
+```
+
+- `treffer` nennt je Eintrag ein Zitat aus dem Brief oder ein Stichwort
+  für Fehlendes. Ein Eintrag genügt.
+- Mit `brief` läuft der Fall wie `revise NUMMER --brief`, ohne wie
+  `revise NUMMER --nur-pruefen`. Wurde der Lauf nach deinem Urteil
+  überarbeitet, enthält er den bemängelten Text nicht mehr; lege ihn
+  dann als `brief` ab.
+- **getroffen** ist ein Fall nur, wenn ein Befund mit Korrektur oder
+  eine Frage an dich einen Eintrag nennt, auch wenn die Korrektur den
+  Befund danach erledigt hat. Befunde des Prüfers, die hinter einer
+  Rückfrage zu unbelegten Aussagen warten, zählen mit, denn der Ablauf
+  korrigiert sie nach deiner Antwort. Groß- und Kleinschreibung und Leerraum
+  sind gleichgültig; ein Eintrag trifft nur als ganzes Wort.
+- **gesehen ohne Folge** heißt: Den Eintrag nennt nur ein Text ohne
+  Wirkung, etwa ein Eindruck des Lesers ohne Vorwissen oder ein Alarm
+  in den Hinweisen der Freigabe.
+- **unvollständig geprüft** heißt: Der Lauf hält an einer Rückfrage,
+  bevor alle Kontrollen den Brief gesehen haben, und nichts trifft. Die
+  Zeile nennt den Haltezustand. Die Probe beantwortet Rückfragen nie
+  selbst; der Fall ist nicht bestanden.
+- Sonst ist der Fall **verfehlt**.
+- Alle Fälle sind geprüft, bevor der erste Lauf startet. Ein
+  gescheiterter Lauf steht als Fehler im Bericht, die übrigen laufen
+  weiter. Exitcode 0 gibt es nur, wenn alle Fälle getroffen sind.
+
+**Kosten:** Die Probe ruft echte KI auf und läuft darum nur von Hand.
+Je Fall entsteht eine neue Bewerbung mit eigener Nummer; ihre Kosten
+begrenzt das Profil je Lauf wie bei `revise`. `stand` zeigt sie und die
+Kosten.
+
 ## Rollen und Kosten
 
 Das Profil nennt sechs Rollen. Jede sieht nur, was sie braucht;

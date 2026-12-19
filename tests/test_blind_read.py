@@ -120,19 +120,18 @@ def test_uebergabe_zeigt_nichts_von_belegen_bestaetigtem_hinweisen_und_alarmen(
             _brief(text="Zweiter Brief."),
         ),
         pruefer=(
+            OHNE_BEFUND,
             _pruefung(unsupported=[_unsupported("brief", UNBELEGT)]),
-            OHNE_BEFUND, OHNE_BEFUND,
+            OHNE_BEFUND,
         ),
         letter_checker=(
             _letter_check("same_facts", zitat=ZITAT),
             _letter_check("same_facts", zitat=ERSATZ), _letter_check(),
         ),
     )
-    gross.rufe(
-        "resume", "lauf", "--answer",
-        json.dumps({"event": "decided", "confirmed": [1]}),
-    )
-    _brief_aendern(gross, HINWEIS)
+    gross.rufe("resume", "lauf", "--answer", json.dumps(
+        {"event": "brief_aendern", "hinweis": HINWEIS, "confirmed": [1]}
+    ))
 
     ersterer, zweiter = gross.uebergaben(BLIND_TEXT)
 

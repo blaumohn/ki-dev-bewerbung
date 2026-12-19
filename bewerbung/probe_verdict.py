@@ -44,7 +44,6 @@ _RESULT = {
         "brief_befunde": _TEXTS,
         "auswahl_befunde": _TEXTS,
         "letter_notes": _TEXTS,
-        "unsupported": _objects("quote", quote={"type": "string"}),
         "blind_notes": _objects(
             "text", "quotes",
             quotes=_objects("quote", quote={"type": "string"}),
@@ -54,14 +53,10 @@ _RESULT = {
             "properties": {
                 "questions": _objects("text"),
                 "befunde": _objects("befund", befund={"type": "string"}),
+                "unsupported": _objects("quote", quote={"type": "string"}),
             },
         },
     },
-    "if": {
-        "required": ["event"],
-        "properties": {"event": {"const": "unsupported"}},
-    },
-    "then": {"required": ["unsupported"]},
 }
 
 _ARTIFACT = {
@@ -104,26 +99,26 @@ def _read_artifact(file):
 def _statements(results):
     """Texte mit Folge (Korrektur, Frage an den Menschen) und ohne Folge."""
     effective, ineffective = [], []
-    questions, review_findings = [], []
+    questions, claims = [], []
     for result in results:
         event = result.get("event")
         answer = result.get("update", {})
-        # Frage und Befunde eines Agenten wirken erst im nächsten Schritt.
+        # Fragen und unbelegte Aussagen eines Agenten wirken erst später.
         questions = answer.get("questions", questions)
-        review_findings = answer.get("befunde", review_findings)
+        if "unsupported" in answer:
+            claims = [claim["quote"] for claim in answer["unsupported"]]
         if event in _CORRECTION:
             effective += result.get("brief_befunde", [])
             effective += result.get("auswahl_befunde", [])
+            # Nach einer Korrektur meldet der nächste Prüfer neu.
+            ineffective += claims
+            claims = []
         elif event == "ask_human":
             effective += [question["text"] for question in questions]
-        elif event == "unsupported":
-            effective += [claim["quote"] for claim in result["unsupported"]]
-            # Die übrigen Befunde leitet decide nach jeder Antwort des
-            # Menschen in die Korrektur.
-            effective += [finding["befund"] for finding in review_findings]
         ineffective += result.get("letter_notes", [])
         ineffective += _impressions(result.get("blind_notes", []))
-    return effective, ineffective
+    # Nach diesen Aussagen fragt die Freigabe den Menschen.
+    return effective + claims, ineffective
 
 
 def _impressions(notes):

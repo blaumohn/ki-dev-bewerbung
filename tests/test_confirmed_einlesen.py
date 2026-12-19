@@ -62,10 +62,11 @@ def test_ohne_ordner_confirmed_laeuft_wie_bisher(fall):
 def test_eingelesene_und_neue_angaben_zusammen(fall):
     _eingelesen(fall, "0002.yaml", [{"text": "Zweit."}, {"text": "Alt."}])
     _eingelesen(fall, "0001.yaml", [{"text": "Alt."}])
-    zusatz = {"ziel": "brief", "befund": "Satz zwei ist zu lang."}
     _ask(
-        fall, OHNE_BEFUND, aussagen=[_unsupported("brief", UNBELEGT)],
-        befunde=(zusatz,),
+        fall, OHNE_BEFUND, aussagen=[
+            _unsupported("brief", UNBELEGT),
+            _unsupported("brief", "Ich mag Python."),
+        ],
         schreiber=(_brief(ERSTER_BRIEF),
                    _ersetzung(("Ich mag Python.", "Ich mag Dienste."))),
     )

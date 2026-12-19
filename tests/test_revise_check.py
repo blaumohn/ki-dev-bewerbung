@@ -215,7 +215,7 @@ ZUR_AUSWAHL = {"ziel": "auswahl", "befund": "Beleg zu schwach."}
 ZUM_BRIEF = {"ziel": "brief", "befund": "Satz zu lang."}
 
 
-def _profil(anwender, auswahl, pruefung, schreiber=()):
+def _profil(anwender, auswahl, pruefung, schreiber=(), grenzen=""):
     """Antworten für den nur prüfenden Lauf; ``pruefung`` je Durchgang."""
     anwender.schreibe(
         "profil.toml",
@@ -223,7 +223,7 @@ def _profil(anwender, auswahl, pruefung, schreiber=()):
         + _rolle("schreiber", *schreiber) + _rolle("korrektor")
         + _rolle("letter_checker", *OHNE_ALARM)
         + _rolle("blind_reader", *OHNE_EINDRUCK)
-        + _rolle("pruefer", *pruefung),
+        + _rolle("pruefer", *pruefung) + grenzen,
     )
 
 
@@ -269,14 +269,19 @@ def test_befund_zu_auswahl_und_brief_geht_an_den_schreiber(frueher):
 
 
 def test_nicht_bestaetigte_aussage_im_brief_geht_an_den_schreiber(frueher):
-    pruefung = _pruefung(ZUR_AUSWAHL, unsupported=[_unsupported(
-        "brief", "Text.",
-    )])
-    _profil(frueher, ANTWORT, [pruefung, OHNE_BEFUND], [BRIEF])
+    pruefung = _pruefung(unsupported=[
+        _unsupported("brief", "Text."),
+        _unsupported("auswahl", "Freier Text."),
+    ])
+    # Die Leser laufen vor und nach der Streichung; sechs Aufrufe reichen nicht.
+    _profil(
+        frueher, ANTWORT, [pruefung, OHNE_BEFUND], [BRIEF],
+        grenzen="\n[limits]\nmax_agent_calls = 12\n",
+    )
     ergebnis = frueher.rufe("revise", "0001", "--nur-pruefen")
-    assert _status(ergebnis)["state"] == "confirmation", ergebnis.stderr
+    assert _status(ergebnis)["state"] == "freigabe", ergebnis.stderr
 
-    status = _antworten(frueher, {"event": "decided", "confirmed": []})
+    status = _antworten(frueher, {"event": "freigeben", "confirmed": []})
 
     assert status["state"] == "freigabe"
     auswaehler = _uebergabe(frueher, "Auswähler")

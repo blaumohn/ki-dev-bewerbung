@@ -8,9 +8,9 @@
 # erst der Schreiber, nach korrekturrunden Runden der günstigere
 # Korrektor. Auch eine Floskel aus anschreiben/<sprache>/floskeln.txt in
 # einem gefüllten Platz erkennt schon die Ablage des Briefs ohne KI und
-# schickt sie in diese Runde. Meldet der Prüfer eine unbelegte Aussage,
-# ersetzt niemand sie
-# still: Der Lauf fragt den Menschen, was er bestätigt; der Rest wird
+# schickt sie in diese Runde. Eine unbelegte Aussage ersetzt niemand
+# still: Die Freigabe nennt sie, der Mensch bestätigt mit ihrer Nummer;
+# bei freigeben wird der Rest
 # gestrichen. Auswähler, Schreiber und Korrektor bekommen in jeder
 # Übergabe die Leitlinien ihrer Rolle aus dem Paket und dahinter die aus
 # anschreiben/<sprache>/leitlinien-<rolle>.md; ein Hinweis des Menschen
@@ -51,14 +51,13 @@ kinds = ["work", "wait", "final"]
 events = [
   "eingelesen", "done", "ok", "korrektur", "ohne_brief", "zur_auswahl",
   "ueberarbeiten", "nachbessern", "freigeben", "ablehnen", "aendern",
-  "gemerkt", "brief_aendern", "no_letter", "unsupported", "decided",
-  "unclear", "question", "ask_human", "limit_reached", "answered",
+  "gemerkt", "brief_aendern", "no_letter", "unclear", "question", "ask_human", "limit_reached", "answered",
   "with_letter", "revise", "select", "check_only", "keep_letter", "rejected",
   "gave_up",
 ]
 operations = [
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
-  "merken", "remember_letter_hint", "decide", "check_questions", "answer_questions", "turn", "ask",
+  "merken", "remember_letter_hint", "release", "confirm_named", "check_questions", "answer_questions", "turn", "ask",
   "letter_gate", "evaluate_letter_check", "load_previous",
   "evaluate_blind_read",
 ]
@@ -140,7 +139,10 @@ output.reader_rounds = ["reader_rounds"]
 # Die entschiedenen Punkte des Pakets und aus anschreiben/entschieden.yaml.
 output.decided_points = ["decided_points"]
 # Aus eingabe/ablauf.json: die Datei, in die bestätigte Angaben dieser
-# Bewerbung kommen. confirmed_claims beginnt leer; decide schreibt es fort.
+# Bewerbung kommen. confirmed_claims beginnt leer; release und confirm_named
+# schreiben es fort. confirmed sind die Nummern der letzten Antwort an der
+# Freigabe: null, bis eine sie nennt, und nach dem Auswerten wieder null.
+output.confirmed = ["confirmed"]
 output.confirmed_file = ["confirmed_file"]
 output.confirmed_claims = ["confirmed_claims"]
 # Die Fragen des Schreibers: questions_asked beginnt bei 0, check_questions
@@ -168,7 +170,7 @@ output.previous = ["previous"]
 # bei entry in previous.json der frühere, sonst null.
 output.hinweise = ["hinweise"]
 output.brief_bogen = ["brief_bogen"]
-# Die Befunde zum Brief beginnen leer; auswerten und decide schreiben sie.
+# Die Befunde zum Brief beginnen leer; auswerten und release schreiben sie.
 output.brief_befunde = ["brief_befunde"]
 events = ["eingelesen", "revise"]
 
@@ -288,35 +290,51 @@ events = ["gemerkt", "no_letter"]
 # Wohin es nach der Prüfung geht, folgt aus den Befunden, ihrem Ziel und
 # dem Zähler; ohne Bogen gilt jeder Befund als zur Auswahl. Ein Befund
 # zum Brief zählt eine Runde: bis korrekturrunden an den Schreiber
-# (ueberarbeiten), danach an den Korrektor (nachbessern). Meldet der
-# Prüfer unbelegte Aussagen, hält der Lauf zur Rückfrage (unsupported),
-# ohne eine Runde zu zählen; die übrigen Befunde leitet erst decide.
+# (ueberarbeiten), danach an den Korrektor (nachbessern). Unbelegte
+# Aussagen halten hier nicht an: Sie bleiben in den Laufdaten, die Freigabe
+# zeigt die der letzten Prüfung.
 [op.auswerten]
 do = "auswerten"
-input = ["befunde", "bogen", "runde", "korrekturrunden", "unsupported"]
+input = ["befunde", "bogen", "runde", "korrekturrunden"]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.brief_befunde = ["brief_befunde"]
 output.runde = ["runde"]
-output.unsupported = ["unsupported"]
-events = ["ok", "zur_auswahl", "ueberarbeiten", "nachbessern", "unsupported"]
+events = ["ok", "zur_auswahl", "ueberarbeiten", "nachbessern"]
 
-# Wertet die Antwort der Rückfrage aus: Bestätigte Aussagen kommen in
-# confirmed_file und confirmed_claims und gelten als belegt; jede nicht
-# genannte wird ein Befund zum Streichen an die Rolle ihres target. Mit
-# den Befunden des Prüfers leitet es wie auswerten. Eine Nummer über der
-# Zahl der Aussagen ist unclear: Der Lauf fragt erneut und schreibt nichts.
-[op.decide]
-do = "decide"
+# freigeben: Die in confirmed genannten Aussagen kommen in confirmed_file
+# und confirmed_claims und gelten als belegt; jede nicht genannte wird ein
+# Befund zum Streichen an die Rolle ihres target und geht wie bei auswerten
+# in die Korrektur. ok, wenn keine offen bleibt. Solange Aussagen offen sind,
+# ist confirmed Pflicht; fehlt es oder stimmt eine Nummer nicht, ist das
+# unclear: zurück zur Freigabe, nichts geschrieben.
+[op.release]
+do = "release"
 input = [
-  "befunde", "bogen", "runde", "korrekturrunden", "unsupported",
-  "confirmed", "confirmed_file", "confirmed_claims",
+  "bogen", "runde", "korrekturrunden", "unsupported", "confirmed",
+  "confirmed_file", "confirmed_claims",
 ]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.brief_befunde = ["brief_befunde"]
 output.runde = ["runde"]
 output.confirmed_claims = ["confirmed_claims"]
+output.unsupported = ["unsupported"]
+output.confirmed = ["confirmed"]
 output.confirmation_findings = ["confirmation_findings"]
+output.hint_findings = ["hint_findings"]
 events = ["ok", "zur_auswahl", "ueberarbeiten", "nachbessern", "unclear"]
+
+# aendern und brief_aendern: Genannte Nummern gelten als bestätigt und
+# fallen aus unsupported; die übrigen bleiben offen, ohne Streichung.
+# unclear wie bei release, confirmed darf hier fehlen.
+[op.confirm_named]
+do = "confirm_named"
+input = ["unsupported", "confirmed", "confirmed_file", "confirmed_claims"]
+output.confirmed_claims = ["confirmed_claims"]
+output.unsupported = ["unsupported"]
+output.confirmed = ["confirmed"]
+output.confirmation_findings = ["confirmation_findings"]
+output.hint_findings = ["hint_findings"]
+events = ["done", "unclear"]
 
 # Zählt die Fragen des Schreibers gegen die Höchstzahl je Lauf: Passen sie
 # noch hinein, fragt der Lauf den Menschen (ask_human) und questions_asked
@@ -757,7 +775,7 @@ ziel = { enum = ["auswahl", "brief"] }
 befund = { type = "string", minLength = 1 }
 
 # Jede unbelegte Tatsache über die Person, wörtlich aus dem Ergebnis; sie
-# geht nicht als Befund an die Rolle, sondern als Rückfrage an den Menschen.
+# geht nicht als Befund an die Rolle, sondern in die Freigabe an den Menschen.
 [state.answer_schema.properties.unsupported]
 type = "array"
 
@@ -925,7 +943,7 @@ sprache = "auswahl_ablage"
 job_title = { from = "auswahl_ablage", optional = true }
 plaetze = ["brief", "previous"]
 email = ["brief", "previous"]
-brief_befunde = ["auswertung", "brief_ablage", "blind_result"]
+brief_befunde = ["auswertung", "brief_ablage", "blind_result", "release"]
 brief_bogen = "brief_ablage"
 ersetzung_befunde = { from = "anwenden", optional = true }
 leitlinien = "einlesen"
@@ -1014,7 +1032,7 @@ sprache = "auswahl_ablage"
 job_title = { from = "auswahl_ablage", optional = true }
 plaetze = ["brief", "previous"]
 email = ["brief", "previous"]
-brief_befunde = ["auswertung", "brief_ablage", "blind_result"]
+brief_befunde = ["auswertung", "brief_ablage", "blind_result", "release"]
 brief_bogen = "brief_ablage"
 ersetzung_befunde = { from = "anwenden", optional = true }
 leitlinien = "einlesen"
@@ -1091,39 +1109,6 @@ kind = "work"
 operation = [{ do = "remember_letter_hint", repeatable = true }]
 
 [[state]]
-id = "confirmation"
-kind = "wait"
-actor = "Mensch"
-
-# Rückfrage zu den unbelegten Aussagen der Prüfung. Die Antwort nennt die
-# Nummern der Aussagen, die der Mensch bestätigt; jede nicht genannte gilt
-# als gestrichen. Ohne confirmed, mit einer Nummer unter 1, einer
-# Nicht-Ganzzahl oder einer doppelten Nummer weist ki-dev die Antwort ab.
-[[state.operation]]
-do = "ask"
-template = "confirmation"
-context = [{ use = "unsupported_claims" }, { use = "confirmation_findings" }]
-[state.operation.input]
-unsupported = "auswertung"
-confirmation_findings = { from = "decision", optional = true }
-
-[state.answer_schema]
-required = ["confirmed"]
-
-[state.answer_schema.properties.confirmed]
-type = "array"
-uniqueItems = true
-
-[state.answer_schema.properties.confirmed.items]
-type = "integer"
-minimum = 1
-
-[[state]]
-id = "decision"
-kind = "work"
-operation = [{ do = "decide", repeatable = true }]
-
-[[state]]
 id = "freigabe"
 kind = "wait"
 actor = "Mensch"
@@ -1132,7 +1117,8 @@ actor = "Mensch"
 do = "ask"
 template = "freigabe"
 context = [
-  { use = "hint_findings" }, { use = "resume_changes" },
+  { use = "confirmation_findings" }, { use = "hint_findings" },
+  { use = "unsupported_claims" }, { use = "resume_changes" },
   { use = "freigabe_anschreiben" }, { use = "letter_notes" },
   { use = "blind_notes" }, { use = "blind_notice" },
   { use = "blind_objections" }, { use = "kept_objections" },
@@ -1146,6 +1132,10 @@ context = [
 bogen = { from = ["auswahl", "previous"], optional = true }
 email = { from = ["brief", "previous"], optional = true }
 hint_findings = { from = "letter_hint", optional = true }
+# Die offenen Aussagen der letzten Prüfung; confirm_named nimmt die
+# bestätigten heraus.
+unsupported = { from = ["pruefung", "release", "confirm_change", "confirm_letter"], optional = true }
+confirmation_findings = { from = ["release", "confirm_change", "confirm_letter"], optional = true }
 resume_changes = { from = "auswahl_ablage", optional = true }
 # Die übrigen Alarme der Fragenliste; ki-dev liest den letzten Wert aus
 # den Laufdaten, auch den leeren von auswahl_ablage und letter_hint.
@@ -1156,6 +1146,12 @@ blind_notes = { from = "blind_result", optional = true }
 blind_findings = { from = "blind_result", optional = true }
 blind_objections = { from = "blind_result", optional = true }
 kept_objections = { from = "anwenden", optional = true }
+
+# confirmed nennt die Nummern der bestätigten Aussagen. Form und Pflicht
+# prüfen release und confirm_named, damit jede falsche Angabe mit Meldung
+# zur Freigabe zurückführt.
+[state.answer_schema.properties.confirmed]
+type = "array"
 
 # aendern und brief_aendern verlangen einen Hinweis; ki-dev weist die
 # Antwort sonst ab, und der Lauf bleibt am Halt.
@@ -1170,6 +1166,21 @@ properties = { event = { enum = ["aendern", "brief_aendern"] } }
 
 [state.answer_schema.then]
 required = ["hinweis"]
+
+[[state]]
+id = "release"
+kind = "work"
+operation = [{ do = "release", repeatable = true }]
+
+[[state]]
+id = "confirm_change"
+kind = "work"
+operation = [{ do = "confirm_named", repeatable = true }]
+
+[[state]]
+id = "confirm_letter"
+kind = "work"
+operation = [{ do = "confirm_named", repeatable = true }]
 
 [[state]]
 id = "finished"
@@ -1331,49 +1342,6 @@ event = "nachbessern"
 target = "nachbesserung"
 hint = "Befunde an den Korrektor, nur Ersetzungen"
 
-# Unbelegte Aussagen gehen nicht an eine Rolle, sondern an den Menschen.
-[[transition]]
-source = "auswertung"
-event = "unsupported"
-target = "confirmation"
-hint = "Rückfrage zu unbelegten Aussagen an den Menschen"
-
-[[transition]]
-source = "confirmation"
-event = "decided"
-target = "decision"
-hint = "Antwort des Menschen auswerten"
-
-[[transition]]
-source = "decision"
-event = "ok"
-target = "letter_gate"
-
-[[transition]]
-source = "decision"
-event = "zur_auswahl"
-target = "auswahl"
-hint = "Befunde und Streichungen an die Auswahl"
-
-[[transition]]
-source = "decision"
-event = "ueberarbeiten"
-target = "ueberarbeitung"
-hint = "Befunde und Streichungen an den Schreiber, nur Ersetzungen"
-
-[[transition]]
-source = "decision"
-event = "nachbessern"
-target = "nachbesserung"
-hint = "Befunde und Streichungen an den Korrektor, nur Ersetzungen"
-
-# Eine unbekannte Nummer schreibt nichts und zählt keine Runde.
-[[transition]]
-source = "decision"
-event = "unclear"
-target = "confirmation"
-hint = "Nummer unbekannt, erneut fragen"
-
 # Ohne Anschreiben entfällt die Fragenliste.
 [[transition]]
 source = "letter_gate"
@@ -1482,8 +1450,40 @@ hint = "Ersetzungsfehler an den Korrektor"
 [[transition]]
 source = "freigabe"
 event = "freigeben"
+target = "release"
+hint = "Bestätigte Aussagen ablegen, übrige streichen"
+
+[[transition]]
+source = "release"
+event = "ok"
 target = "finished"
 hint = "Ergebnis unter ausgabe/ verwenden"
+
+# Nicht bestätigte Aussagen werden gestrichen; nach den Kontrollen hält der
+# Lauf wieder in freigabe.
+[[transition]]
+source = "release"
+event = "zur_auswahl"
+target = "auswahl"
+hint = "Streichungen an die Auswahl"
+
+[[transition]]
+source = "release"
+event = "ueberarbeiten"
+target = "ueberarbeitung"
+hint = "Streichungen an den Schreiber, nur Ersetzungen"
+
+[[transition]]
+source = "release"
+event = "nachbessern"
+target = "nachbesserung"
+hint = "Streichungen an den Korrektor, nur Ersetzungen"
+
+[[transition]]
+source = "release"
+event = "unclear"
+target = "freigabe"
+hint = "confirmed fehlt oder Nummer ungültig, erneut fragen"
 
 [[transition]]
 source = "freigabe"
@@ -1495,8 +1495,20 @@ hint = "Ergebnis unter ausgabe/ bleibt liegen"
 [[transition]]
 source = "freigabe"
 event = "aendern"
+target = "confirm_change"
+hint = "Genannte Aussagen bestätigen, Hinweis ablegen"
+
+[[transition]]
+source = "confirm_change"
+event = "done"
 target = "hinweise"
 hint = "Hinweis des Menschen ablegen"
+
+[[transition]]
+source = "confirm_change"
+event = "unclear"
+target = "freigabe"
+hint = "Nummer ungültig, erneut fragen"
 
 [[transition]]
 source = "hinweise"
@@ -1509,8 +1521,20 @@ hint = "Hinweise an Auswahl und Schreiber"
 [[transition]]
 source = "freigabe"
 event = "brief_aendern"
+target = "confirm_letter"
+hint = "Genannte Aussagen bestätigen, Hinweis zum Brief ablegen"
+
+[[transition]]
+source = "confirm_letter"
+event = "done"
 target = "letter_hint"
 hint = "Hinweis nur zum Brief ablegen"
+
+[[transition]]
+source = "confirm_letter"
+event = "unclear"
+target = "freigabe"
+hint = "Nummer ungültig, erneut fragen"
 
 [[transition]]
 source = "letter_hint"

@@ -112,6 +112,7 @@ def _erwartete_laufdaten():
         "decided_points": decided_points(),
         "confirmed_file": CONFIRMED,
         "confirmed_claims": [],
+        "confirmed": None,
         "questions_asked": 0,
         "answered_questions": [],
         "letter_check_rounds": 0,

@@ -24,11 +24,17 @@ an den Schreiber; der Leser liest dann die neue Fassung frisch.
 
 Antworte mit genau einem JSON-Objekt:
 - {"event": "freigeben"}
+- {"event": "freigeben", "confirmed": [1, 3]}
 - {"event": "ablehnen"}
 - {"event": "aendern", "hinweis": "…"}
 - {"event": "brief_aendern", "hinweis": "…"}
 
 freigeben und ablehnen beenden den Lauf; die Dateien bleiben liegen.
+Stehen oben unbelegte Aussagen, braucht freigeben confirmed mit den Nummern
+der Aussagen, die stimmen. Fehlt eine Nummer, endet der Lauf noch nicht:
+Die Aussage wird gestrichen, und der Lauf hält nach den Kontrollen wieder
+hier. aendern und brief_aendern können confirmed ebenfalls nennen; sie
+streichen nichts.
 Mit aendern überarbeiten Auswahl und Schreiber das Ergebnis nach deinem Hinweis,
 etwa:
 {"event": "aendern", "hinweis": "Anschreiben kürzer, drei Absätze."}
@@ -43,6 +49,6 @@ KI weniger. Gibt es kein Anschreiben, legt brief_aendern nichts ab, und
 der Lauf hält mit einer Meldung wieder hier.
 Der Hinweis darf nicht leer sein. Frühere Hinweise gelten weiter. Was
 du über dich schreibst, muss auch in den Lebenslauf-Daten stehen; sonst
-gilt es weiter als unbelegt. Eine unbelegte Angabe führt dann zur
-Rückfrage statt zu einem Befund an den Schreiber: Du bestätigst sie oder
-streichst sie.
+gilt es weiter als unbelegt. Eine unbelegte Angabe wird dann kein
+Befund an den Schreiber, sondern steht oben in dieser Freigabe: Du
+bestätigst sie oder streichst sie.

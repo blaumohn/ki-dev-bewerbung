@@ -120,6 +120,25 @@ def test_question_on_unsupported_claim_hits(anwender):
 
 def test_halt_before_all_checks_is_incomplete(anwender):
     _fall(anwender, "rueckfrage")
+    # Befunde zu Auswahl und Brief führen zum Schreiber, und der fragt.
+    befunde = [{"ziel": z, "befund": "Zu lang."} for z in ("auswahl", "brief")]
+    anwender.schreibe("profil.toml", _profil(
+        schreiber=({"event": "question", "questions": [{"text": "Eins?"}]},),
+        pruefer=({**OHNE_BEFUND, "befunde": befunde},),
+    ))
+
+    ergebnis = anwender.rufe("probe")
+
+    assert ergebnis.returncode == 1, ergebnis.stderr
+    assert (
+        "rueckfrage: unvollständig geprüft (Halt: question) · "
+        "Bewerbung 0002"
+    ) in ergebnis.stdout
+    assert "Getroffen: 0 von 1." in ergebnis.stdout
+
+
+def test_unsupported_claim_without_hit_is_fully_checked(anwender):
+    _fall(anwender, "echo")
     unbelegt = [{"target": "brief", "quote": "Eins."}]
     anwender.schreibe("profil.toml", _profil(
         pruefer=({**OHNE_BEFUND, "unsupported": unbelegt},),
@@ -127,15 +146,10 @@ def test_halt_before_all_checks_is_incomplete(anwender):
 
     ergebnis = anwender.rufe("probe")
 
-    assert ergebnis.returncode == 1, ergebnis.stderr
-    assert (
-        "rueckfrage: unvollständig geprüft (Halt: confirmation) · "
-        "Bewerbung 0002"
-    ) in ergebnis.stdout
-    assert "Getroffen: 0 von 1." in ergebnis.stdout
+    assert "echo: verfehlt · Bewerbung 0002" in ergebnis.stdout
 
 
-def test_missing_unsupported_field_fails_only_its_case(
+def test_invalid_result_fails_only_its_case(
     tmp_path, monkeypatch, capsys,
 ):
     (tmp_path / "faelle").mkdir()
@@ -145,7 +159,7 @@ def test_missing_unsupported_field_fails_only_its_case(
         )
     orte = Orte(tmp_path / "config.toml", tmp_path, config_fehlt=True)
     ergebnisse = iter([
-        _ergebnis("unsupported"),
+        _ergebnis("done", update={"unsupported": [{}]}),
         _ergebnis("korrektur", brief_befunde=["KI fehlt."]),
     ])
 
@@ -258,14 +272,23 @@ def _ergebnis(event, **felder):
     return {"result": {"event": event, **felder}}
 
 
-def test_findings_held_back_by_a_question_count(tmp_path):
-    lauf = _lauf(
-        tmp_path,
-        _ergebnis("done", update={"befunde": [{"befund": "KI fehlt."}]}),
-        _ergebnis("unsupported", unsupported=[{"quote": "Eins."}]),
-    )
+def _pruefer(*quotes):
+    claims = [{"quote": quote} for quote in quotes]
+    return _ergebnis("done", update={"befunde": [], "unsupported": claims})
 
-    assert verdict(lauf, ["KI"]) == HIT
+
+@pytest.mark.parametrize(("schritte", "erwartet"), [
+    # Die Freigabe fragt nach den Aussagen der letzten Prüfung.
+    ([_pruefer("Mit KI."), _ergebnis("ok")], HIT),
+    # Nach einer Korrektur meldet der nächste Prüfer neu.
+    ([_pruefer("Mit KI."), _ergebnis("ueberarbeiten"), _pruefer()], NO_EFFECT),
+    # Ohne neue Prüfung wird nach der alten Liste nicht mehr gefragt.
+    ([_pruefer("Mit KI."), _ergebnis("zur_auswahl")], NO_EFFECT),
+])
+def test_unsupported_claim_in_approval_counts_as_question(
+    tmp_path, schritte, erwartet,
+):
+    assert verdict(_lauf(tmp_path, *schritte), ["KI"]) == erwartet
 
 
 @pytest.mark.parametrize(("ergebnis", "erwartet"), [
@@ -287,7 +310,7 @@ def test_verdict_per_field(tmp_path, ergebnis, erwartet):
 
 @pytest.mark.parametrize("inhalt", [
     _ergebnis("ok", letter_notes="KI"), {"anderes": 1},
-    _ergebnis("unsupported"),
+    _ergebnis("done", update={"unsupported": [{}]}),
 ])
 def test_unexpected_format_is_an_error(tmp_path, inhalt):
     with pytest.raises(StartFehler, match="op-00000000.json: unerwartetes"):

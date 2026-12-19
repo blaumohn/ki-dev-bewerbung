@@ -15,7 +15,8 @@ from .auswahl import (
     bauen_mit_werten,
 )
 from .blind_read import evaluate_blind_read as evaluate_blind_read
-from .confirmation import decide as decide
+from .confirmation import confirm_named as confirm_named
+from .confirmation import release as release
 from .corrections import KEINE_AENDERUNG as KEINE_AENDERUNG
 from .corrections import anwenden as anwenden
 from .email import email_befunde, email_text, given_title
@@ -262,25 +263,16 @@ def remember_letter_hint(context):
 
 
 def auswerten(context):
-    """Nach den Befunden des Prüfers entscheiden: ohne Befund ``ok``.
+    """Die Befunde des Prüfers leiten (``route``): ohne Befund ``ok``.
 
-    Meldet der Prüfer unbelegte Aussagen (``unsupported``), ist das
-    Ereignis ``unsupported``: Der Lauf fragt den Menschen, ohne eine
-    Runde zu zählen; die übrigen Befunde leitet erst ``decide``. Sonst
-    leitet ``route`` die Befunde.
+    Unbelegte Aussagen halten hier nicht an; sie bleiben in den Laufdaten
+    bis zur Freigabe.
     """
     daten = context.inputs
-    if daten["unsupported"]:
-        return {
-            "event": "unsupported", "auswahl_befunde": [],
-            "brief_befunde": [], "runde": daten["runde"],
-            "unsupported": daten["unsupported"],
-        }
-    leitung = route(
+    return route(
         daten["befunde"], daten["bogen"], daten["runde"],
         daten["korrekturrunden"],
     )
-    return {**leitung, "unsupported": []}
 
 
 def _ausgabe_befunde(schema, gebaut):

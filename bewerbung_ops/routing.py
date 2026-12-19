@@ -1,6 +1,6 @@
 """Wohin es nach den Befunden der Prüfung geht; neutral, ohne Ein-/Ausgabe.
 
-``auswerten``, ``anwenden`` und ``decide`` leiten damit gleich: Das Modul
+``auswerten``, ``anwenden`` und ``release`` leiten damit gleich: Das Modul
 importiert nichts aus dem Paket und kennt nur seine Eingaben.
 """
 

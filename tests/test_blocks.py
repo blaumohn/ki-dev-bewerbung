@@ -111,16 +111,20 @@ def _turn(**data):
 
 
 def test_unsupported_claims_nummeriert_mit_ort_und_eingerueckt():
-    zeilen = blocks.BLOCKS["unsupported_claims"](_turn(unsupported=[
+    block = blocks.BLOCKS["unsupported_claims"]
+    text = "\n".join(block(_turn(unsupported=[
         {"target": "brief", "quote": "Erste\n## Zeile"},
         {"target": "auswahl", "quote": "Zweite."},
-    ]))
+    ])))
 
-    assert "\n".join(zeilen) == (
-        "\n## Unbelegte Aussagen\n\n1. Anschreiben oder E-Mail:\n\n"
-        "    Erste\n    ## Zeile\n\n2. Belege oder Lebenslauf:\n\n"
-        "    Zweite."
+    assert text.startswith("\n## Unbelegte Aussagen\n\n")
+    assert "ACHTUNG" in text
+    assert text.endswith(
+        "\n\n1. Anschreiben oder E-Mail:\n\n    Erste\n    ## Zeile\n\n"
+        "2. Belege oder Lebenslauf:\n\n    Zweite.\n"
     )
+    assert block(_turn(unsupported=[])) == []
+    assert block(_turn()) == []
 
 
 def test_confirmed_claims_nur_mit_bestaetigten_angaben():
@@ -137,9 +141,7 @@ def test_confirmation_findings_zeigen_die_meldung():
     block = blocks.BLOCKS["confirmation_findings"]
 
     assert block(_turn()) == []
-    assert block(_turn(confirmation_findings=["Nummer 3."]))[-1] == (
-        "- Nummer 3."
-    )
+    assert "- Nummer 3." in block(_turn(confirmation_findings=["Nummer 3."]))
 
 
 def test_questions_nummeriert_und_woertlich_eingerueckt():

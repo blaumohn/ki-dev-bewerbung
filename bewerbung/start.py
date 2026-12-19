@@ -45,7 +45,7 @@ BRIEF_AENDERN = json.dumps(
     ensure_ascii=False,
 )
 # Bestätigt nichts: Die Nummern der Aussagen trägt der Mensch selbst ein.
-CONFIRMATION_ANSWER = json.dumps({"event": "decided", "confirmed": []})
+FREIGEBEN_CONFIRMED = json.dumps({"event": "freigeben", "confirmed": []})
 
 
 @dataclass(frozen=True)
@@ -225,8 +225,8 @@ def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
     brief_aendern = [
         *ablauf, "resume", nummer, "--answer", BRIEF_AENDERN, *laeufe,
     ]
-    rueckfrage = [
-        *ablauf, "resume", nummer, "--answer", CONFIRMATION_ANSWER, *laeufe,
+    bestaetigt = [
+        *ablauf, "resume", nummer, "--answer", FREIGEBEN_CONFIRMED, *laeufe,
     ]
     ueberarbeitet = [f"Überarbeitet: {frueher.nummer}"] if frueher else []
     print(
@@ -239,7 +239,7 @@ def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
         f"Fortsetzen: {shlex.join([programm, *weiter])}",
         f"Ändern: {shlex.join([programm, *aendern])}",
         f"Brief ändern: {shlex.join([programm, *brief_aendern])}",
-        f"Rückfrage: {shlex.join([programm, *rueckfrage])}",
+        f"Mit unbelegten Aussagen: {shlex.join([programm, *bestaetigt])}",
         sep="\n", flush=True,
     )
     code = _ablauf_starten(programme, start)

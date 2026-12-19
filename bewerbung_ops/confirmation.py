@@ -1,10 +1,12 @@
-"""Rückfrage zu unbelegten Aussagen: Entscheidung und Ablage; ohne KI.
+"""Unbelegte Aussagen: Bestätigung an der Freigabe und Ablage; ohne KI.
 
-Der Prüfer meldet unbelegte Aussagen, der Mensch nennt die Nummern, die er
-bestätigt. Jede nicht genannte Aussage gilt als gestrichen und geht als
-Befund an die Rolle, die sie geschrieben hat. Bestätigte Texte liegen in
-der Datei, die ``eingabe/ablauf.json`` als ``confirmed_file`` nennt;
-die Dateien früherer Bewerbungen liest ``read_confirmed_dir``.
+Der Prüfer meldet unbelegte Aussagen, der Mensch nennt an der Freigabe die
+Nummern, die er bestätigt. Bei ``freigeben`` gilt jede nicht genannte
+Aussage als gestrichen und geht als Befund an die Rolle, die sie
+geschrieben hat; bei ``aendern`` und ``brief_aendern`` bleibt sie offen.
+Bestätigte Texte liegen in der Datei, die ``eingabe/ablauf.json`` als
+``confirmed_file`` nennt; die Dateien früherer Bewerbungen liest
+``read_confirmed_dir``.
 """
 
 import os
@@ -28,42 +30,77 @@ CONFIRMED_SCHEMA = {
 }
 
 
-def decide(context):
-    """Die Antwort des Menschen auswerten und die Befunde weiterleiten.
+def release(context):
+    """``freigeben``: Genannte Aussagen bestätigen, die übrigen streichen.
 
-    Nennt die Antwort eine Nummer über der Zahl der Aussagen oder eine
-    Nummer, die kein ``int`` ist (auch ``1.0``: das ``answer_schema`` von
-    ki-dev lässt sie als ganze Zahl durch), liefert sie ``unclear`` mit
-    einer Meldung und schreibt nichts. Sonst
-    landen die bestätigten Zitate in ``confirmed_file`` und in
-    ``confirmed_claims``; jede nicht genannte Aussage wird ein Befund
-    zum Streichen an ihr ``target``. Mit den Befunden des Prüfers
-    leitet ``route`` danach wie ``auswerten``.
-
-    Ist die vorhandene Datei ungültig, bricht ``decide`` mit
-    ``ValueError`` ab, ohne sie zu ändern.
+    Die Streichungen leitet ``route`` wie Befunde des Prüfers; bleibt keine
+    Aussage offen, ist das Ereignis ``ok``. Fehlt ``confirmed`` bei offenen
+    Aussagen oder stimmt eine Nummer nicht, ist es ``unclear``.
     """
     data = context.inputs
-    claims = data["unsupported"]
-    problem = check_numbers(data["confirmed"], len(claims), "Aussage(n)")
+    state, problem = _confirm(data, required=True)
     if problem:
-        return _unclear(data, problem)
-    confirmed = set(data["confirmed"])
-    quotes = [claims[n - 1]["quote"] for n in sorted(confirmed)]
-    append_confirmed(Path(data["confirmed_file"]), quotes)
+        return {
+            "event": "unclear", "auswahl_befunde": [], "brief_befunde": [],
+            "runde": data["runde"], **state,
+        }
     struck = [
         {"ziel": claim["target"], "befund": _strike_finding(claim["quote"])}
-        for number, claim in enumerate(claims, 1) if number not in confirmed
+        for claim in state["unsupported"]
     ]
     routing = route(
-        [*data["befunde"], *struck], data["bogen"], data["runde"],
-        data["korrekturrunden"],
+        struck, data["bogen"], data["runde"], data["korrekturrunden"],
     )
-    return {
-        **routing,
+    return {**routing, **state, "unsupported": []}
+
+
+def confirm_named(context):
+    """``aendern``/``brief_aendern``: Nur die genannten Aussagen bestätigen.
+
+    Die übrigen bleiben offen. Eine ungültige Nummer ist ``unclear``.
+    """
+    state, problem = _confirm(context.inputs, required=False)
+    return {"event": "unclear" if problem else "done", **state}
+
+
+_MISSING = (
+    "freigeben braucht confirmed, solange unbelegte Aussagen offen sind: die "
+    "Nummern der bestätigten Aussagen, [] bestätigt keine."
+)
+
+
+def _confirm(data, *, required):
+    """Genannte Aussagen ablegen; (Laufdaten danach, Meldung oder ``None``).
+
+    Mit Meldung wird nichts geschrieben, und jede Aussage bleibt offen.
+    ``confirmed`` ist danach ``None``: Es gilt nur für eine Antwort. Ist die
+    vorhandene Datei ungültig, bricht es mit ``ValueError`` ab, ohne sie zu
+    ändern.
+    """
+    claims, numbers = data["unsupported"], data["confirmed"]
+    problem = None
+    if numbers is None:
+        problem = _MISSING if required and claims else None
+        numbers = []
+    problem = problem or check_numbers(
+        numbers, len(claims), "unbelegte Aussage(n)",
+    )
+    if problem:
+        numbers = []
+    quotes = [claims[n - 1]["quote"] for n in sorted(numbers)]
+    if quotes:
+        append_confirmed(Path(data["confirmed_file"]), quotes)
+    state = {
         "confirmed_claims": extend_claims(data["confirmed_claims"], quotes),
-        "confirmation_findings": [],
+        "unsupported": [
+            claim for number, claim in enumerate(claims, 1)
+            if number not in numbers
+        ],
+        "confirmed": None,
+        "confirmation_findings": [problem] if problem else [],
+        "hint_findings": [],
     }
+    return state, problem
 
 
 _NOT_INTEGER = "Die Nummern müssen ganze Zahlen ohne Dezimalstelle sein."
@@ -102,8 +139,8 @@ def _is_number(value):
 def _unknown_message(unknown, count, subject):
     word = "Nummer" if len(unknown) == 1 else "Nummern"
     return (
-        f"Die {word} {', '.join(map(str, unknown))} gibt es nicht: Die "
-        f"Rückfrage nennt nur {count} {subject}."
+        f"Die {word} {', '.join(map(str, unknown))} gibt es nicht. "
+        f"Vorhanden: {count} {subject}."
     )
 
 
@@ -113,15 +150,6 @@ def _repeated_message(repeated):
         f"Die {word} {', '.join(map(str, repeated))} steht mehrfach: Jede "
         "Nummer darf nur einmal vorkommen."
     )
-
-
-def _unclear(data, message):
-    """Ereignis ``unclear``: nichts ändert sich, ``message`` erklärt warum."""
-    return {
-        "event": "unclear", "auswahl_befunde": [], "brief_befunde": [],
-        "runde": data["runde"], "confirmed_claims": data["confirmed_claims"],
-        "confirmation_findings": [message],
-    }
 
 
 def _strike_finding(quote):

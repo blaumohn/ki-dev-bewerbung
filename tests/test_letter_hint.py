@@ -66,7 +66,8 @@ def test_brief_aendern_geht_ohne_auswahl_an_den_schreiber(gross):
     assert _aufrufe(status) - vorher == 4
     assert len(gross.uebergaben(ROLLENTEXT)) == 1
     wege = _wege(gross)
-    assert ("freigabe", "brief_aendern", "letter_hint") in wege
+    assert ("freigabe", "brief_aendern", "confirm_letter") in wege
+    assert ("confirm_letter", "done", "letter_hint") in wege
     assert ("letter_hint", "gemerkt", "brief") in wege
     assert ("hinweise", "gemerkt", "auswahl") not in wege
     # Der Lebenslauf bleibt bytegleich, der Brief ist neu.

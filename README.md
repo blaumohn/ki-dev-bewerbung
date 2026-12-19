@@ -16,8 +16,9 @@ das Programm prüft Belege und Auswahl und baut die Fassung. Der Schreiber sieht
 gebaute Fassung, Belege und gewählten Bogen und füllt die Plätze. Der
 Prüfer liest das Ergebnis gegen gebaute Fassung und Belege. Befunde zum
 Brief gehen in Korrekturrunden, die nur die beanstandeten Sätze
-ersetzen. Eine unbelegte Aussage ersetzt niemand still: Der Lauf fragt
-dich, was stimmt. Ohne Befund hält der Lauf zur Freigabe. Die Arbeit steht in
+ersetzen. Eine unbelegte Aussage ersetzt niemand still: Die Freigabe nennt
+sie, und du bestätigst, was stimmt. Ohne Befund hält der Lauf zur Freigabe.
+Die Arbeit steht in
 den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
 
 ## Gedanke
@@ -53,7 +54,7 @@ python -m bewerbung start STELLE --titel "Titel der Bewerbung"
 
 `STELLE` ist die Datei mit der Ausschreibung. Der Befehl legt die
 Bewerbung an, startet den Ablauf und zeigt alle Pfade und die Befehle
-zum Fortsetzen, zum Ändern und zur Rückfrage. `--max-zeichen` begrenzt die Übergabe an
+zum Fortsetzen, zum Ändern und zum Bestätigen. `--max-zeichen` begrenzt die Übergabe an
 eine Rolle; ohne Angabe gelten 60000 Zeichen. Ohne `--titel` heißt die Bewerbung
 `Bewerbung NNNN` mit ihrer Nummer. Ein `--titel` mit `{{` oder `}}`
 bricht den Befehl ab, bevor er etwas anlegt; der Titel steht im
@@ -139,8 +140,8 @@ Arbeitsordner und legt an:
 - `basis/0001/`: das Git-Repo dazu
 - `profile/0001.toml`: Profil dieser Bewerbung
 - `laeufe/`: Daten der Läufe
-- `confirmed/0001.yaml`: erst, wenn du in einer Rückfrage etwas bestätigst,
-  siehe **Rückfrage** unten; was dort von früheren Bewerbungen liegt,
+- `confirmed/0001.yaml`: erst, wenn du etwas bestätigst,
+  siehe **Unbelegte Aussagen** unten; was dort von früheren Bewerbungen liegt,
   gilt in neuen Läufen als belegt
 
 Ist eine Eingabe, `config.toml`, `profil.toml` oder der Datenordner ein
@@ -202,34 +203,38 @@ bei 0. Dieselben Grenzen gelten für den Hinweis. Gibt es kein
 Anschreiben, legt `brief_aendern` nichts ab, ruft keine KI und hält mit
 einer Meldung erneut zur Freigabe; dann hilft nur `aendern`.
 Ein Hinweis ersetzt keinen Beleg: Was du darin über dich schreibst, muss
-in den Lebenslauf-Daten stehen, sonst gilt es als unbelegt, und der Lauf
-fragt dich zurück statt einen Befund an den Schreiber zu geben, siehe
-**Rückfrage**. Der Prüfer sieht den Hinweis nicht. Schreib keine Kontaktdaten hinein; sie setzt
+in den Lebenslauf-Daten stehen, sonst gilt es als unbelegt und steht in der
+Freigabe statt als Befund beim Schreiber, siehe
+**Unbelegte Aussagen**. Der Prüfer sieht den Hinweis nicht. Schreib keine Kontaktdaten hinein; sie setzt
 nur das Skript ein. Nach einem Hinweis sieht jede Rolle auch ihre letzte
 Antwort; `--max-zeichen` muss dafür Platz lassen.
 
-**Rückfrage.** Meldet der Prüfer eine Aussage über dich, die weder die
-Lebenslauf-Daten noch die Belege tragen, ersetzt der Schreiber sie nicht
-still. Der Lauf hält im Zustand `confirmation` und zeigt jede unbelegte
-Aussage mit Nummer, Ort (Anschreiben oder E-Mail, Belege oder freie
-Texte) und wörtlichem Zitat. Du nennst die Nummern der Aussagen, die
-stimmen; jede nicht genannte gilt als gestrichen, und Auswahl oder
-Schreiber entfernen sie. Den Befehl zeigt `start` hinter `Rückfrage:`; das
-Beispiel bestätigt nichts, die Nummern trägst du selbst ein:
+**Unbelegte Aussagen.** Meldet der Prüfer eine Aussage über dich, die weder
+die Lebenslauf-Daten noch die Belege tragen, ersetzt der Schreiber sie nicht
+still. Der Lauf hält deswegen nicht an: Brief-Leser und HR-Leser lesen wie
+sonst, und die Freigabe zeigt zuerst jede Aussage der letzten Prüfung mit
+Nummer, Ort (Anschreiben oder E-Mail, Belege oder Lebenslauf) und wörtlichem
+Zitat. Meldet der Prüfer zugleich Befunde, gehen diese sofort in die
+Korrektur; der nächste Prüfer meldet noch Unbelegtes neu. Solange Aussagen
+offen sind, braucht `freigeben` die Nummern derer, die stimmen. Den Befehl
+zeigt `start` hinter `Mit unbelegten Aussagen:`; das Beispiel bestätigt
+nichts, die Nummern trägst du selbst ein:
 
 ```sh
 ki-dev -f bewerbung.toml resume 0001 \
-  --answer '{"event": "decided", "confirmed": []}' \
+  --answer '{"event": "freigeben", "confirmed": []}' \
   --runs-dir DATENORDNER/laeufe
 ```
 
-Mit `"confirmed": [1, 3]` stimmen die Aussagen 1 und 3, alle übrigen
-werden gestrichen. Eine Antwort ohne `confirmed`, mit einer Nummer unter
-1, einer Nicht-Ganzzahl oder einer doppelten Nummer weist ki-dev ab, und
-der Lauf bleibt in `confirmation`. Nennst du eine Nummer über der Zahl
-der Aussagen, fragt der Lauf mit einer Meldung erneut und schreibt
-nichts. Bestätigst du alles und gibt es keinen anderen Befund, geht der
-Lauf ohne weiteren Aufruf der KI zur Freigabe.
+Nennst du alle Nummern, ist der Lauf ohne weiteren Aufruf der KI beendet.
+Sonst endet er noch nicht: Die nicht genannten Aussagen gelten als
+gestrichen, Auswahl oder Schreiber entfernen sie, die Kontrollen laufen neu,
+und der Lauf hält wieder in `freigabe`. Bei `aendern` und `brief_aendern` ist
+`confirmed` freiwillig: Genannte Nummern sind bestätigt, die übrigen bleiben
+offen, ohne Streichung. `ablehnen` braucht nichts. Fehlt `confirmed` bei
+`freigeben` mit offenen Aussagen, oder ist eine Nummer unbekannt, doppelt
+oder keine ganze Zahl (auch `1.0`), hält der Lauf mit einer Meldung wieder in
+`freigabe` und schreibt nichts.
 
 Bestätigte Angaben gelten im Rest des Laufs als belegt: Prüfer, Auswahl,
 Schreiber und Korrektor sehen sie in einem eigenen Abschnitt. Das Paket
@@ -264,7 +269,7 @@ ki-dev -f bewerbung.toml resume 0001 \
 ```
 
 Jede Antwort gilt als bestätigte Angabe: Das Paket legt sie wie eine
-Bestätigung der Rückfrage in `DATENORDNER/confirmed/NNNN.yaml` ab, und
+bestätigte Aussage in `DATENORDNER/confirmed/NNNN.yaml` ab, und
 Auswahl, Schreiber, Prüfer und Korrektor sehen sie im Abschnitt der
 bestätigten Angaben. Danach schreibt der Schreiber erneut und sieht jede
 Frage mit ihrer Antwort oder dem Vermerk, dass sie unbeantwortet blieb
@@ -395,9 +400,8 @@ brief = "0007.md"               # freiwillig, Datei neben dem Fall
   dann als `brief` ab.
 - **getroffen** ist ein Fall nur, wenn ein Befund mit Korrektur oder
   eine Frage an dich einen Eintrag nennt, auch wenn die Korrektur den
-  Befund danach erledigt hat. Befunde des Prüfers, die hinter einer
-  Rückfrage zu unbelegten Aussagen warten, zählen mit, denn der Ablauf
-  korrigiert sie nach deiner Antwort. Groß- und Kleinschreibung und Leerraum
+  Befund danach erledigt hat. Eine unbelegte Aussage, nach der dich die
+  Freigabe fragt, ist eine Frage an dich. Groß- und Kleinschreibung und Leerraum
   sind gleichgültig; ein Eintrag trifft nur als ganzes Wort.
 - **gesehen ohne Folge** heißt: Den Eintrag nennt nur ein Text ohne
   Wirkung, etwa ein Eindruck des Lesers ohne Vorwissen oder ein Alarm
@@ -447,8 +451,8 @@ Das Profil nennt sechs Rollen. Jede sieht nur, was sie braucht;
   Begleittext prüft er wie im Anschreiben; übergeht die E-Mail eine
   Kennzahl, eine Adresse oder einen Ausschluss der Stelle, ist das ein
   Befund zum Brief. Eine unbelegte Tatsache meldet er nicht als Befund,
-  sondern in `unsupported` mit wörtlichem Zitat; sie führt zur
-  Rückfrage. Bestätigte Angaben gelten ihm als belegt.
+  sondern in `unsupported` mit wörtlichem Zitat; sie steht in der
+  Freigabe. Bestätigte Angaben gelten ihm als belegt.
 - `korrektor`: dasselbe wie der Schreiber in einer Korrekturrunde. Er
   übernimmt nach `korrekturrunden` Runden des Schreibers und darf ein
   günstiges Modell sein.
@@ -469,8 +473,7 @@ Das Profil nennt sechs Rollen. Jede sieht nur, was sie braucht;
   Fragenliste. Er soll ein starkes Modell sein, möglichst ein anderes als der
   Schreiber.
 
-**Fragenliste zum Brief.** Nach der Prüfung (und nach der Rückfrage zu
-unbelegten Aussagen) liest der `letter_checker` Brief und gebaute Fassung
+**Fragenliste zum Brief.** Nach der Prüfung liest der `letter_checker` Brief und gebaute Fassung
 des Lebenslaufs mit den Einzelfragen aus
 `bewerbung_ops/letter_questions.yaml`. Jeder Leser hat **höchstens vier
 Fragen**; eine neue Frage ersetzt eine alte, und das Programm weist beim
@@ -600,8 +603,8 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
   Leser ohne Vorwissen), dazu seine Korrekturrunden;
 - die Neufrage nach einer abgewiesenen Antwort des Lesers ohne Vorwissen: 1,
   je Durchgang höchstens einmal;
-- jede Rückfrage: 0, erst die Streichungen danach kosten die Aufrufe der
-  Rolle, an die sie gehen;
+- unbelegte Aussagen: 0, erst Streichungen bei `freigeben` kosten die
+  Aufrufe der Rolle, an die sie gehen, und die der Kontrollen danach;
 - jede Frage des Schreibers: 1 zusätzlicher Aufruf des Schreibers, denn
   der Aufruf mit den Fragen liefert keinen Brief und er schreibt danach
   erneut; mehrere Fragen in einer Antwort kosten zusammen nur 1, die

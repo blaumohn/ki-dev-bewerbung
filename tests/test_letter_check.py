@@ -177,20 +177,15 @@ def test_nach_brief_aendern_ist_wieder_eine_korrektur_moeglich(fall):
     assert len(fall.uebergaben(LETTER_TEXT)) == 4
 
 
-def test_nach_bestaetigen_aller_aussagen_laeuft_die_fragenliste(fall):
-    fall.starte(
+def test_unbelegte_aussagen_halten_die_fragenliste_nicht_auf(fall):
+    status = fall.starte(
         _antwort(), schreiber=(_brief(ERSTER_BRIEF),),
         pruefer=(_pruefung(unsupported=[_unsupported("brief", UNBELEGT)]),),
     )
 
-    status = fall.rufe(
-        "resume", "lauf", "--answer",
-        json.dumps({"event": "decided", "confirmed": [1]}),
-    )
-
     assert status["state"] == "freigabe"
     assert len(fall.uebergaben(LETTER_TEXT)) == 1
-    assert ("decision", "ok", "letter_gate") in _wege(fall)
+    assert ("auswertung", "ok", "letter_gate") in _wege(fall)
     assert ("letter_check_result", "ok", "blind_read") in _wege(fall)
 
 

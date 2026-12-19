@@ -17,6 +17,7 @@ from .blind_blocks import (
     kept_objections,
 )
 from .block_teile import befundliste as _befundliste
+from .claim_blocks import confirmation_findings, unsupported_claims
 from .email import AUSGESCHLOSSEN
 from .letter_check_blocks import letter_notes, letter_questions
 from .previous import keeps_letter
@@ -221,29 +222,6 @@ def _ergebnis(turn):
     return zeilen
 
 
-CLAIM_PLACES = {
-    "brief": "Anschreiben oder E-Mail", "auswahl": "Belege oder Lebenslauf",
-}
-
-
-def _unsupported_claims(turn):
-    """Jede unbelegte Aussage nummeriert, ihr Zitat eingerückt.
-
-    Eingerückt wird jede Zeile des Zitats: Keine wird Überschrift.
-    """
-    zeilen = ["", "## Unbelegte Aussagen"]
-    for nummer, aussage in enumerate(turn.data["unsupported"], 1):
-        zeilen += ["", f"{nummer}. {CLAIM_PLACES[aussage['target']]}:", ""]
-        zeilen += [f"    {zeile}" for zeile in aussage["quote"].splitlines()]
-    return zeilen
-
-
-def _confirmation_findings(turn):
-    return _befundliste(
-        "## Meldung zur letzten Antwort", turn.data.get("confirmation_findings")
-    )
-
-
 def _confirmed_claims(turn):
     """Angaben, die der Mensch bestätigt hat, jede eingerückt."""
     gefunden = turn.data["confirmed_claims"]
@@ -352,8 +330,8 @@ BLOCKS = {
     "ersetzung_befunde": _ersetzung_befunde,
     "ergebnis": _ergebnis,
     "hinweis": _hinweis,
-    "unsupported_claims": _unsupported_claims,
-    "confirmation_findings": _confirmation_findings,
+    "unsupported_claims": unsupported_claims,
+    "confirmation_findings": confirmation_findings,
     "confirmed_claims": _confirmed_claims,
     "questions": questions,
     "answer_findings": answer_findings,

@@ -11,7 +11,6 @@ from eingabe_hilfen import _ablauf_schreiben
 
 from bewerbung.probe_verdict import HIT, verdict
 from bewerbung_ops import anwenden
-from bewerbung_ops.blind_read import read_blind_questions
 from bewerbung_ops.decided import decided_points
 from bewerbung_ops.reading import eingaben_lesen
 
@@ -141,15 +140,6 @@ def test_unchanged_round_needs_every_objection_in_kept(kept):
 
     assert ergebnis["event"] == "ueberarbeiten"
     assert ergebnis["ersetzung_befunde"]
-
-
-def test_stumbles_asks_for_the_dispensable_sentence():
-    fragen = {f["id"]: f["question"] for f in read_blind_questions()}
-
-    assert (
-        "Welcher Satz könnte fehlen, ohne dass du etwas vermisst?"
-        in fragen["stumbles"]
-    )
 
 
 def test_probe_counts_a_corrected_objection_as_hit(fall):

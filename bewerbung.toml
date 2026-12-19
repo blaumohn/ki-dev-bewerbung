@@ -38,7 +38,8 @@
 # Anschreiben und Lebenslauf ohne Vorwissen und beantwortet die offenen
 # Fragen (höchstens vier, HR-Lesart) aus blind_questions.yaml; ihre
 # Eindrücke stehen nur in der Freigabe, ohne Korrektur und ohne Runde.
-# Daneben nennt der Leser Einwände: Ein offener geht, höchstens
+# Daneben nennt der Leser Einwände (kind doubt: zögert beim Einladen;
+# weight: entbehrlicher Satz): Ein offener geht, höchstens
 # reader_rounds mal je Auswahl oder Hinweis, in die Korrekturrunde;
 # danach steht er in der Freigabe.
 name = "bewerbung"
@@ -392,7 +393,8 @@ output.letter_notes = ["letter_notes"]
 events = ["ok", "ueberarbeiten", "nachbessern"]
 
 # Prüft die Antwort des Lesers ohne Vorwissen: Jede Frage genau einmal, nur
-# bekannte ids. Sonst zählt blind_rejections hoch: beim ersten Mal rejected
+# bekannte ids, jeder weight-Einwand mit Zitat und höchstens drei davon.
+# Sonst zählt blind_rejections hoch: beim ersten Mal rejected
 # mit Meldung, und der Leser antwortet genau einmal erneut; beim zweiten Mal
 # gave_up, und die Freigabe zeigt die Meldung ohne Eindrücke.
 # Ein Zitat ohne Fundstelle in Anschreiben, Lebenslauf oder Stelle bleibt
@@ -427,7 +429,8 @@ events = ["done", "rejected", "gave_up", "ueberarbeiten", "nachbessern"]
 # und es geht ohne neue Runde an die Rolle der Runde zurück. kept nennt
 # Einwände des HR-Lesers mit Grund, die der Brief nicht aufnimmt; nennt es
 # alle, ist eine Runde ohne Änderung gültig. Bei Befunden anderer
-# Kontrollen ist kept ein Befund.
+# Kontrollen ist kept ein Befund. Sind alle Befunde weight-Einwände, ist
+# auch eine Runde ein Befund, die die Plätze zusammen verlängert.
 [op.anwenden]
 do = "anwenden"
 input = [
@@ -888,13 +891,16 @@ type = "array"
 
 [state.answer_schema.properties.objections.items]
 type = "object"
-required = ["text", "quote", "decided"]
+required = ["text", "quote", "kind", "decided"]
 additionalProperties = false
 
 [state.answer_schema.properties.objections.items.properties]
 text = { type = "string", minLength = 1, pattern = "\\S" }
 # Leer, wenn etwas fehlt.
 quote = { type = "string" }
+# doubt lässt beim Einladen zögern, weight nennt einen entbehrlichen Satz.
+# Zitatpflicht und Höchstzahl bei weight prüft evaluate_blind_read.
+kind = { enum = ["doubt", "weight"] }
 decided = { type = ["string", "null"] }
 
 [state.answer_schema.properties.blind_answers]

@@ -525,8 +525,14 @@ Lebenslauf oder Stelle steht, ist nie gefunden. Die Freigabe zeigt ein
 solches Zitat als „Zitat nicht gefunden“; es hält den Lauf nicht an.
 
 **Einwände.** Neben `blind_answers` gibt der Leser `objections`: je
-Einwand `text`, `quote` (leer, wenn etwas fehlt) und `decided` (`id` eines
-entschiedenen Punkts oder null). Entschieden ist, was das Paket in
+Einwand `text`, `quote` (leer, wenn etwas fehlt), `kind` und `decided` (`id`
+eines entschiedenen Punkts oder null). `kind` ist `doubt` (lässt beim
+Einladen zögern) oder `weight`: ein entbehrlicher Satz, der nur Merkmale
+aufzählt, ohne zu sagen, was sie für die Stelle bedeuten, oder nur die
+Anzeige nachspricht oder Passung behauptet, ohne etwas über die Person zu
+sagen. `weight` verlangt `quote` (bei einem zusammengesetzten Satz genügt
+der schwache Teilsatz) und kommt je Antwort höchstens dreimal vor, die
+schwächsten zuerst; sonst ist die Antwort abgewiesen. Entschieden ist, was das Paket in
 `bewerbung_ops/decided.yaml` nennt (die Platzhalter `{{kontakt.…}}` und
 `{{link.…}}`) und was du freiwillig in `anschreiben/entschieden.yaml` des
 Datenordners ergänzt:
@@ -544,7 +550,11 @@ Ein offener Einwand (`decided` null) geht mit Zitat als Befund zum Brief in
 die Korrekturrunde, höchstens `reader_rounds` mal je Auswahl und je
 Hinweis; danach laufen die Kontrollen erneut. Die Korrektur beantwortet
 ihn mit einer Tatsache aus Fassung oder bestätigten Angaben, streicht oder
-ersetzt einen Satz ohne Gewicht, oder nennt ihn in `kept` mit Grund. Stehen
+ersetzt einen Satz ohne Gewicht, oder nennt ihn in `kept` mit Grund. Einen
+`weight`-Einwand beantwortet sie durch Streichen oder durch einen kürzeren
+Satz mit einer belegten Tatsache; besteht die Runde nur aus solchen
+Einwänden und wird der Brief durch die Ersetzungen länger, weist das Programm
+die Antwort mit Meldung ab. Stehen
 alle Einwände in `kept`, gilt die Antwort ohne Ersetzung; für Befunde
 anderer Kontrollen gilt `kept` nicht. Die Freigabe zeigt die noch offenen
 Einwände wörtlich und die stehen gelassenen mit Grund.

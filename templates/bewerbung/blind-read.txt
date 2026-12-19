@@ -14,13 +14,20 @@ Regeln:
   sein.
 
 Einwände:
-- Nenne in objections jeden Einwand, der dich beim Einladen zögern lässt;
-  ohne Einwand ist die Liste leer.
+- Nenne in objections jeden Einwand, der dich beim Einladen zögern lässt,
+  mit kind doubt.
+- Nenne dort außerdem mit kind weight entbehrliche Sätze des Anschreibens,
+  die fehlen könnten: reine Aufzählungen, die nur Merkmale nennen, ohne zu
+  sagen, was sie für die Stelle bedeuten, und Sätze, die nur die Anzeige
+  nachsprechen oder Passung behaupten, ohne etwas über die Person zu sagen.
+  Höchstens drei, die schwächsten zuerst.
+- Ohne Einwand ist die Liste leer.
 - text ist der Einwand in ein bis zwei Sätzen.
 - quote ist die Stelle aus dem Anschreiben, wörtlich; leer, wenn etwas
-  fehlt.
+  fehlt. Bei weight ist quote nie leer; bei einem zusammengesetzten Satz
+  genügt der schwache Teilsatz.
 - Unten steht, wozu entschieden ist. Betrifft ein Einwand einen dieser
   Punkte, steht in decided dessen id, sonst null.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:
-{"event": "done", "blind_answers": [{"id": "…", "text": "…", "quotes": ["…"]}], "objections": [{"text": "…", "quote": "…", "decided": null}]}
+{"event": "done", "blind_answers": [{"id": "…", "text": "…", "quotes": ["…"]}], "objections": [{"text": "…", "quote": "…", "kind": "doubt", "decided": null}]}

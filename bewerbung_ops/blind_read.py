@@ -4,11 +4,14 @@ Die Rolle ``blind_reader`` liest Stelle, fertiges Anschreiben und
 Lebenslauf und beantwortet die offenen Fragen aus ``blind_questions.yaml``
 mit Text und Zitaten. ``evaluate_blind_read`` prüft die Antwort und macht
 die Eindrücke für die Freigabe; sie sind keine Befunde. Daneben nennt der
-Leser Einwände (``objections``): Ein offener Einwand (``decided`` null)
-geht, solange ``reader_rounds`` eine Runde frei lässt, als Befund zum Brief
-in die Korrektur.
+Leser Einwände (``objections``), je mit ``kind``: ``doubt`` lässt beim
+Einladen zögern, ``weight`` nennt einen entbehrlichen Satz, braucht ein
+Zitat und kommt höchstens ``MAX_WEIGHT_OBJECTIONS``-mal je Antwort vor.
+Ein offener Einwand (``decided`` null) geht, solange ``reader_rounds`` eine
+Runde frei lässt, als Befund zum Brief in die Korrektur.
 """
 
+import re
 from pathlib import Path
 
 import yaml
@@ -33,6 +36,33 @@ QUESTIONS_SCHEMA = {
         "type": "object", "description": "Objekt erwartet",
         "required": ["id", "question"], "additionalProperties": False,
         "properties": {"id": _TEXT, "question": _TEXT},
+    },
+}
+
+
+WEIGHT = "weight"
+MAX_WEIGHT_OBJECTIONS = 3
+# Kennzeichen im Befund zu ``weight``; korrektur.txt nennt es dem Korrektor.
+_WEIGHT_MARK = "(Gewicht)"
+_WEIGHT_FINDING = re.compile(rf"Einwand \d+ {re.escape(_WEIGHT_MARK)} ")
+
+_IS_WEIGHT = {"required": ["kind"], "properties": {"kind": {"const": WEIGHT}}}
+
+# Die Form (auch die Werte von ``kind``) prüft das ``answer_schema`` der
+# Rolle; diese Regeln laufen über abgewiesene Antwort und neue Frage.
+WEIGHT_SCHEMA = {
+    "type": "array",
+    "allOf": [{
+        "contains": _IS_WEIGHT, "minContains": 0,
+        "maxContains": MAX_WEIGHT_OBJECTIONS,
+        "description": f"höchstens {MAX_WEIGHT_OBJECTIONS} mit kind {WEIGHT}",
+    }],
+    "items": {
+        "if": _IS_WEIGHT,
+        "then": {"properties": {"quote": {
+            "pattern": r"\S",
+            "description": f"bei kind {WEIGHT} ein Zitat erwartet",
+        }}},
     },
 }
 
@@ -96,8 +126,9 @@ def evaluate_blind_read(context):
     in der Stelle steht. Ein Zitat ohne Fundstelle hält den Lauf nicht an.
     Das Anschreiben liest die Op aus ``ausgabe/``.
 
-    Auch eine unbekannte ``id`` in ``decided`` eines Einwands weist die
-    Antwort ab. Offene Einwände stehen in ``blind_objections``. Ist
+    Auch eine unbekannte ``id`` in ``decided`` eines Einwands, ein
+    ``weight``-Einwand ohne Zitat und mehr als ``MAX_WEIGHT_OBJECTIONS``
+    davon weisen die Antwort ab. Offene Einwände stehen in ``blind_objections``. Ist
     ``reader_rounds_used`` kleiner als ``reader_rounds``, gehen sie als
     ``brief_befunde`` (auch ``reader_findings``) in die Korrektur: Das
     Ereignis ist ``ueberarbeiten`` oder ``nachbessern``, und beide Zähler
@@ -107,7 +138,8 @@ def evaluate_blind_read(context):
     questions = read_blind_questions()
     problems = [
         *answer_problems(questions, data["blind_answers"]),
-        *_objection_problems(data["objections"], data["decided_points"]),
+        *_decided_problems(data["objections"], data["decided_points"]),
+        *_weight_problems(data["objections"]),
     ]
     if problems:
         return _rejected(problems, data)
@@ -134,7 +166,7 @@ def _rejected(problems, data):
     }
 
 
-def _objection_problems(objections, decided_points):
+def _decided_problems(objections, decided_points):
     """Je unbekannter ``id`` in ``decided`` eine Meldung mit Feldpfad."""
     known = {point["id"] for point in decided_points}
     return [
@@ -145,10 +177,19 @@ def _objection_problems(objections, decided_points):
     ]
 
 
+def _weight_problems(objections):
+    """Die Verstöße gegen ``WEIGHT_SCHEMA`` als höchstens eine Meldung."""
+    try:
+        pruefen(WEIGHT_SCHEMA, objections, "objections")
+    except ValueError as error:
+        return [str(error)]
+    return []
+
+
 def _route_objections(data):
     """Ereignis, Befunde und Zähler zu den offenen Einwänden."""
     offen = [
-        {"text": o["text"], "quote": o["quote"]}
+        {"text": o["text"], "quote": o["quote"], "kind": o["kind"]}
         for o in data["objections"] if o["decided"] is None
     ]
     used = data["reader_rounds_used"]
@@ -173,9 +214,16 @@ def _route_objections(data):
 
 def _objection_finding(number, objection):
     """Befund zum Brief mit Nummer für ``kept`` und, falls da, Zitat."""
-    finding = f"Einwand {number} eines HR-Lesers: {normalized(objection['text'])}"
+    mark = f" {_WEIGHT_MARK}" if objection["kind"] == WEIGHT else ""
+    text = normalized(objection["text"])
+    finding = f"Einwand {number}{mark} eines HR-Lesers: {text}"
     quote = normalized(objection["quote"])
     return f"{finding} Zitat: „{quote}“" if quote else finding
+
+
+def is_weight_finding(finding):
+    """Ist ``finding`` der Befund zu einem ``weight``-Einwand?"""
+    return _WEIGHT_FINDING.match(finding) is not None
 
 
 def answer_problems(questions, answers):

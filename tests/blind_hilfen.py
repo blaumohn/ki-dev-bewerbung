@@ -10,8 +10,8 @@ VORLAGEN = Path(__file__).resolve().parent.parent / "templates" / "bewerbung"
 BLIND_TEXT = (VORLAGEN / "blind-read.txt").read_text("utf-8")
 
 
-def _einwand(text, quote="", decided=None):
-    return {"text": text, "quote": quote, "decided": decided}
+def _einwand(text, quote="", decided=None, kind="doubt"):
+    return {"text": text, "quote": quote, "kind": kind, "decided": decided}
 
 
 def _blind_read(zitate=None, einwaende=(), **texte):

@@ -1,5 +1,6 @@
 """Die Korrekturrunde anwenden: Ersetzungen, E-Mail und ``kept``; ohne KI."""
 
+from .blind_read import is_weight_finding
 from .routing import korrekturrolle
 
 KEINE_AENDERUNG = (
@@ -8,6 +9,11 @@ KEINE_AENDERUNG = (
 KEPT_ONLY_FOR_READER = (
     "kept gilt nur für Einwände des HR-Lesers; diese Befunde behebst du mit "
     "Ersetzungen."
+)
+WEIGHT_MADE_LONGER = (
+    "Die Runde beantwortet nur Einwände zum Gewicht und macht den Brief "
+    "länger. Streiche den Satz, ersetze ihn durch einen kürzeren mit einer "
+    "belegten Tatsache oder nenne den Einwand in kept."
 )
 
 
@@ -20,6 +26,9 @@ def anwenden(context):
     sonst ist es ein Befund. Nennt ``kept`` alle Einwände, ist auch eine
     Runde ohne Änderung gültig. Mit ``done`` kommen die Einwände samt Grund
     in ``kept_objections``, und ``reader_findings`` wird leer.
+
+    Sind alle Befunde ``weight``-Einwände des Lesers, dürfen die
+    Ersetzungen die Plätze zusammen nicht verlängern.
 
     Jedes ``alt`` steht genau einmal wörtlich in genau einem Platz, kein
     ``neu`` enthält doppelte geschweifte Klammern, und kein Platz wird
@@ -42,6 +51,11 @@ def anwenden(context):
     if daten["ersetzungen"] or email_neu is not None:
         probleme, ersetzt = ersetzen(plaetze, daten["ersetzungen"])
         gefunden += probleme
+        if (
+            _only_weight(findings, daten["reader_findings"])
+            and _length(ersetzt) > _length(plaetze)
+        ):
+            gefunden.append(WEIGHT_MADE_LONGER)
     elif not kept or len(kept) < len(findings):
         gefunden.append(KEINE_AENDERUNG)
     if gefunden:
@@ -64,6 +78,18 @@ def anwenden(context):
             ),
         ],
     }
+
+
+def _only_weight(findings, reader_findings):
+    """Sind die Befunde die des Lesers und alle zum Gewicht?"""
+    return (
+        bool(reader_findings) and findings == reader_findings
+        and all(map(is_weight_finding, findings))
+    )
+
+
+def _length(plaetze):
+    return sum(map(len, plaetze.values()))
 
 
 def _kept_problems(kept, findings, reader_findings):

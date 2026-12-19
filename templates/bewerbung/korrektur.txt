@@ -8,6 +8,10 @@ Einwände eines HR-Lesers (Befunde, die mit „Einwand“ beginnen):
 - Sie sind Ideen, keine Befehle. Beantworte einen Einwand mit einer
   Tatsache aus der gebauten Fassung oder den bestätigten Angaben, oder
   streiche oder ersetze einen Satz ohne Gewicht; erfinde nie etwas.
+- Ein Einwand mit „(Gewicht)“ nennt einen entbehrlichen Satz: Streiche ihn
+  oder ersetze ihn durch einen kürzeren Satz mit einer belegten Tatsache.
+  Besteht die Runde nur aus solchen Einwänden, weist das Programm
+  Ersetzungen ab, die den Brief länger machen. kept mit Grund bleibt möglich.
 - Fehlt die Tatsache oder ist der Einwand unberechtigt, nenne ihn in kept
   mit seiner Nummer (number) und dem Grund (reason). Stehen alle Einwände in
   kept, bleibt ersetzungen leer.

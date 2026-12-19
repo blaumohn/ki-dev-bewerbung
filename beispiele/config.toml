@@ -11,3 +11,8 @@
 # ganze Zahl ab 0, ohne Angabe 1; 0 gibt jeden Befund gleich an den
 # Korrektor.
 korrekturrunden = 1
+
+# So oft darf der HR-Leser mit offenen Einwänden eine Korrekturrunde
+# auslösen, je Auswahl und je Hinweis. Eine ganze Zahl ab 0, ohne Angabe 1;
+# mit 0 stehen die Einwände nur in der Freigabe.
+reader_rounds = 1

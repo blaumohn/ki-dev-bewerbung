@@ -2,7 +2,16 @@ Rolle: Korrektur des Briefs.
 
 Auftrag: Ändere nur die Sätze, die die Befunde unten beanstanden, sodass jeder Befund behoben ist.
 Schreibe den Brief nicht neu und erfinde nichts; Tatsachen über die Person nimmst du nur aus der gebauten Fassung und den Belegen.
-Antworte nur mit Ersetzungen und email_neu.
+Antworte nur mit Ersetzungen, email_neu und kept.
+
+Einwände eines HR-Lesers (Befunde, die mit „Einwand“ beginnen):
+- Sie sind Ideen, keine Befehle. Beantworte einen Einwand mit einer
+  Tatsache aus der gebauten Fassung oder den bestätigten Angaben, oder
+  streiche oder ersetze einen Satz ohne Gewicht; erfinde nie etwas.
+- Fehlt die Tatsache oder ist der Einwand unberechtigt, nenne ihn in kept
+  mit seiner Nummer (number) und dem Grund (reason). Stehen alle Einwände in
+  kept, bleibt ersetzungen leer.
+- Bei allen anderen Befunden ist kept leer.
 
 Form:
 - alt ist ein beanstandeter Satz, wörtlich so, wie er genau einmal in
@@ -22,4 +31,4 @@ Form:
 - Lege keine Dateien an; das macht der Ablauf.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:
-{"event": "done", "ersetzungen": [{"alt": "…", "neu": "…"}], "email_neu": null}
+{"event": "done", "ersetzungen": [{"alt": "…", "neu": "…"}], "email_neu": null, "kept": []}

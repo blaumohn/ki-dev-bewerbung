@@ -12,6 +12,7 @@ import yaml
 from jsonschema import Draft202012Validator
 
 from bewerbung_ops import inputs
+from bewerbung_ops.decided import decided_points
 from bewerbung_ops.inputs import lesen, runden_pruefen, sprachen_pruefen
 
 BEISPIELE = Path(__file__).parent.parent / "beispiele"
@@ -29,7 +30,7 @@ def ordner(tmp_path):
     eingabe = ziel / "eingabe"
     eingabe.mkdir(exist_ok=True)
     _schreiben(ziel, "ablauf.json", {
-        "korrekturrunden": 2, "confirmed_file": CONFIRMED,
+        "korrekturrunden": 2, "reader_rounds": 1, "confirmed_file": CONFIRMED,
     })
     _schreiben(ziel, "sprachen.json", SPRACHEN)
     _schreiben(ziel, "bewerbung.json", {"titel": "Stelle für Größe"})
@@ -47,7 +48,7 @@ def _lesen(ordner):
 
 def _ablauf(feld):
     """ablauf.json mit gültigem ``confirmed_file`` und dem Feld ``feld``."""
-    return f'{{"confirmed_file": "{CONFIRMED}", {feld}}}'
+    return f'{{"confirmed_file": "{CONFIRMED}", "reader_rounds": 1, {feld}}}'
 
 
 def _erwartete_laufdaten():
@@ -107,7 +108,8 @@ def _erwartete_laufdaten():
         },
         "sprachen": SPRACHEN,
         "bewerbung": {"titel": "Stelle für Größe"},
-        "korrekturrunden": 2,
+        "korrekturrunden": 2, "reader_rounds": 1,
+        "decided_points": decided_points(),
         "confirmed_file": CONFIRMED,
         "confirmed_claims": [],
         "questions_asked": 0,
@@ -116,6 +118,8 @@ def _erwartete_laufdaten():
         "letter_notes": [],
         "blind_notes": [],
         "blind_findings": [], "blind_rejections": 0,
+        "reader_rounds_used": 0, "reader_findings": [],
+        "blind_objections": [], "kept_objections": [],
     }
 
 
@@ -152,12 +156,13 @@ def test_ungueltige_korrekturrunden_zeigen_den_wert_nicht(ordner, wert):
 @pytest.mark.parametrize(
     ("inhalt", "genannt"),
     [
-        ("{}", "ablauf.json: korrekturrunden: fehlt; confirmed_file: fehlt"),
+        ("{}", ("ablauf.json: korrekturrunden: fehlt; reader_rounds: fehlt; "
+                "confirmed_file: fehlt")),
         (_ablauf('"korrekturrunden": 1, "x": 2'),
          "ablauf.json: x: unbekanntes Feld"),
-        ('{"korrekturrunden": 1, "confirmed_file": 5}',
+        ('{"korrekturrunden": 1, "reader_rounds": 1, "confirmed_file": 5}',
          "ablauf.json: confirmed_file: absoluter Pfad erwartet"),
-        ('{"korrekturrunden": 1, "confirmed_file": "rel/0001.yaml"}',
+        (_ablauf('"korrekturrunden": 1').replace(CONFIRMED, "rel/1.yaml"),
          "ablauf.json: confirmed_file: absoluter Pfad erwartet"),
         ("[]", "ablauf.json: Objekt erwartet"),
         ("kein json", "ablauf.json ist kein gültiges JSON"),

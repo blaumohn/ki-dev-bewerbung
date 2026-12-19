@@ -793,13 +793,13 @@ def test_korrekturrunden_aus_der_config(tmp_path, monkeypatch, zeile, erwartet):
     config.write_text(f'daten = "{tmp_path}"\n{zeile}', "utf-8")
 
     orte = orte_lesen()
-    bewerbung_schreiben({}, "T", tmp_path, orte.korrekturrunden, "/c/T.yaml")
-
+    bewerbung_schreiben(
+        {}, "T", tmp_path, orte.korrekturrunden, "/c/T.yaml", reader_rounds=1)
     assert orte.korrekturrunden == erwartet
     ablauf = tmp_path / "eingabe" / "ablauf.json"
     assert json.loads(ablauf.read_text("utf-8")) == {
-        "korrekturrunden": erwartet, "confirmed_file": "/c/T.yaml",
-    }
+        "korrekturrunden": erwartet, "reader_rounds": 1,
+        "confirmed_file": "/c/T.yaml"}
 
 
 def test_ohne_config_gelten_die_korrekturrunden_der_beispiele(
@@ -818,6 +818,6 @@ def test_start_schreibt_korrekturrunden_nach_eingabe(anwender):
 
     assert ergebnis.returncode == 0, ergebnis.stderr
     ablauf = anwender.daten / "bewerbungen" / "0001" / "eingabe" / "ablauf.json"
-    erwartet = {"korrekturrunden": 2, "confirmed_file": str(
+    erwartet = {"korrekturrunden": 2, "reader_rounds": 1, "confirmed_file": str(
         anwender.daten / "confirmed" / "0001.yaml")}
     assert json.loads(ablauf.read_text("utf-8")) == erwartet

@@ -1,0 +1,11 @@
+# Dazu ist entschieden: Der HR-Leser bekommt diese Punkte und ordnet
+# Einwände dazu mit ihrer id ein. Eigene Punkte stehen in
+# anschreiben/entschieden.yaml des Datenordners.
+- id: kontakt_platzhalter
+  text: >-
+    Platzhalter wie {{kontakt.name}} oder {{kontakt.telefon}} bleiben
+    stehen; die echten Werte werden später eingesetzt.
+- id: link_platzhalter
+  text: >-
+    Platzhalter wie {{link.ablauf}} bleiben stehen; die Adressen werden
+    später eingesetzt.

@@ -23,6 +23,13 @@ FASSUNG = {
 STELLE = "Wir suchen Verstärkung für das Planungsteam."
 
 
+# Eine abgewiesene Antwort leitet nichts und zählt keine Runde.
+_OHNE_RUNDE = {
+    "blind_objections": [], "brief_befunde": [], "reader_findings": [],
+    "runde": 0, "reader_rounds_used": 0,
+}
+
+
 def _antworten(**zitate):
     return [
         {"id": i, "text": f"Text {i}.", "quotes": zitate.get(i, [])}
@@ -30,7 +37,7 @@ def _antworten(**zitate):
     ]
 
 
-def _lauf(tmp_path, antworten, rejections=0):
+def _lauf(tmp_path, antworten, rejections=0, **eingaben):
     ausgabe = tmp_path / "ausgabe"
     ausgabe.mkdir(exist_ok=True)
     (ausgabe / "anschreiben.md").write_text(BRIEF, "utf-8")
@@ -38,7 +45,10 @@ def _lauf(tmp_path, antworten, rejections=0):
         workdir=tmp_path,
         inputs={
             "blind_answers": antworten, "stelle": STELLE, "fassung": FASSUNG,
-            "blind_rejections": rejections,
+            "blind_rejections": rejections, "objections": [],
+            "decided_points": [], "bogen": "anschreiben", "runde": 0,
+            "korrekturrunden": 1, "reader_rounds": 1, "reader_rounds_used": 0,
+            **eingaben,
         },
     ))
 
@@ -141,7 +151,7 @@ def test_fehlende_doppelte_oder_unbekannte_antwort_wird_abgewiesen(
 
     assert ergebnis == {
         "event": "rejected", "blind_findings": [meldung], "blind_notes": [],
-        "blind_rejections": 1,
+        "blind_rejections": 1, **_OHNE_RUNDE,
     }
 
 
@@ -153,6 +163,7 @@ def test_zweite_abgewiesene_antwort_gibt_auf_ohne_eindruecke(tmp_path):
         "blind_findings": [
             "Frage resume_gap: 0-mal beantwortet statt genau einmal."
         ],
+        **_OHNE_RUNDE,
     }
 
 
@@ -181,7 +192,7 @@ def test_fehlt_das_anschreiben_bricht_die_op_ab(tmp_path):
             workdir=tmp_path,
             inputs={
                 "blind_answers": _antworten(), "stelle": STELLE,
-                "fassung": FASSUNG,
+                "fassung": FASSUNG, "objections": [], "decided_points": [],
             },
         ))
 

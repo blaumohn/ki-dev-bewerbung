@@ -59,8 +59,10 @@ effort = "medium"
 # Brief-Leser, Leser ohne Vorwissen), jede Korrekturrunde des Prüfers 2
 # mehr (Schreiber oder Korrektor, Prüfer; die beiden Leser ruft erst die
 # Prüfung ohne Befund), jeder Fehlschlag (Ersetzungsfehler, Befund der
-# Ablage) 1. Ein Lauf mit einer Korrekturrunde und einem Hinweis braucht
-# 5 + 2 + 5 = 12; mit Reserve für zwei Fehlschläge 12 + 2 = 14. Vorgabe
-# von ki-dev: 6.
+# Ablage) 1, jede Korrekturrunde nach Einwänden des Lesers 4 (Schreiber
+# oder Korrektor, Prüfer, beide Leser). Ein Lauf mit einer Korrekturrunde
+# des Prüfers, einer des Lesers und einem Hinweis braucht
+# 5 + 2 + 4 + 5 = 16; mit Reserve für zwei Fehlschläge 16 + 2 = 18.
+# Vorgabe von ki-dev: 6.
 [limits]
-max_agent_calls = 14
+max_agent_calls = 18

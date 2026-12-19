@@ -42,6 +42,11 @@ DRITTE_EMAIL = {
 
 EMAILBLOCK = "## E-Mail des Briefs: email"
 
+# Kein Einwand des HR-Lesers ist im Spiel.
+OHNE_EINWAND = {
+    "kept": [], "brief_befunde": [], "reader_findings": [],
+    "kept_objections": [],
+}
 
 def _email_text(email):
     from bewerbung_ops.email import email_text
@@ -172,13 +177,13 @@ def test_anwenden_uebernimmt_email_neu_sonst_die_geltende(
 
     ergebnis = anwenden(_Kontext({
         "plaetze": ERSTER_BRIEF, "runde": 1, "korrekturrunden": 1,
-        "email": MIT_EMAIL, "email_neu": email_neu,
+        "email": MIT_EMAIL, "email_neu": email_neu, **OHNE_EINWAND,
         "ersetzungen": ersetzungen,
     }))
 
     assert ergebnis == {
         "event": "done", "plaetze": plaetze, "email": email,
-        "ersetzung_befunde": [],
+        "ersetzung_befunde": [], "reader_findings": [], "kept_objections": [],
     }
 
 
@@ -200,7 +205,7 @@ def test_anwenden_mit_befund_laesst_plaetze_und_email(
 
     ergebnis = anwenden(_Kontext({
         "plaetze": ERSTER_BRIEF, "runde": runde, "korrekturrunden": 1,
-        "email": MIT_EMAIL, "email_neu": email_neu,
+        "email": MIT_EMAIL, "email_neu": email_neu, **OHNE_EINWAND,
         "ersetzungen": ersetzungen,
     }))
 

@@ -56,7 +56,7 @@ def lesen(context):
     ``bewerbung.json``, hält der Lauf ebenso. Eine Datumsform braucht nur
     die Sprache der Bewerbung; das prüft die Ablage der Auswahl.
 
-    ``korrekturrunden`` und ``confirmed_file`` kommen aus
+    ``korrekturrunden``, ``reader_rounds`` und ``confirmed_file`` kommen aus
     ``eingabe/ablauf.json``; die Datei schreibt der Startbefehl immer,
     ihr Fehlen hält den Lauf. Ein Wert, der keine ganze Zahl ab 0 ist,
     oder ein ``confirmed_file`` ohne absoluten Pfad hält den Lauf ebenso.
@@ -100,6 +100,7 @@ def lesen(context):
         "selection_files": {**dateien, "schema": _schema_pfad(schema)},
         "sprachen": sprachen, "bewerbung": bewerbung,
         "korrekturrunden": ablauf["korrekturrunden"],
+        "reader_rounds": ablauf["reader_rounds"],
         "confirmed_file": ablauf["confirmed_file"],
         "confirmed_claims": confirmed,
         "questions_asked": 0, "answered_questions": [],
@@ -269,12 +270,14 @@ ABLAUF_DATEI = f"{EINGABE_ORDNER}/ablauf.json"
 PREVIOUS_DATEI = f"{EINGABE_ORDNER}/previous.json"
 # Vorgabe der Konfiguration, wenn config.toml keine Angabe macht.
 KORREKTURRUNDEN = 1
+READER_ROUNDS = 1
 
 _NICHT_LEER = r"(?=[\s\S]*\S)"
 _OHNE_KLAMMERN = r"[^{}]*"
 _TABELLE = {"type": "object", "description": "Tabelle erwartet"}
 
-# Die Regel für korrekturrunden; ablauf.json und config.toml nutzen sie.
+# Die Regel für korrekturrunden und reader_rounds; ablauf.json und
+# config.toml nutzen sie.
 KORREKTURRUNDEN_REGEL = {
     "type": "integer", "minimum": 0,
     "description": "ganze Zahl ab 0 erwartet",
@@ -282,10 +285,11 @@ KORREKTURRUNDEN_REGEL = {
 
 ABLAUF_SCHEMA = {
     "type": "object", "description": "Objekt erwartet",
-    "required": ["korrekturrunden", "confirmed_file"],
+    "required": ["korrekturrunden", "reader_rounds", "confirmed_file"],
     "additionalProperties": False,
     "properties": {
         "korrekturrunden": KORREKTURRUNDEN_REGEL,
+        "reader_rounds": KORREKTURRUNDEN_REGEL,
         "confirmed_file": {
             "type": "string", "pattern": r"^/",
             "description": "absoluter Pfad erwartet",

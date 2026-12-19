@@ -108,8 +108,13 @@ sonst unter `~/.config/ki-dev-bewerbung/`:
   Schreiber übernimmt, bevor der Korrektor folgt; eine ganze Zahl ab 0,
   ohne Angabe 1, siehe [Rollen und Kosten](#rollen-und-kosten). Ein
   anderer Wert bricht den Befehl ab, bevor er etwas anlegt.
+  `reader_rounds = 1` legt fest, wie oft der HR-Leser mit offenen
+  Einwänden eine Korrekturrunde auslösen darf; Regel wie bei
+  `korrekturrunden`, ohne Angabe 1, siehe
+  [Leser ohne Vorwissen](#leser-ohne-vorwissen-und-einwände).
   Der Befehl prüft `config.toml` mit einem JSON Schema (jsonschema); die
-  Felder sind `daten`, `schema`, `sprachen` und `korrekturrunden`. Ein
+  Felder sind `daten`, `schema`, `sprachen`, `korrekturrunden`,
+  `reader_rounds` und `max_zeichen`. Ein
   unbekanntes Feld, ein falscher Typ, ein leerer Text oder ein relativer
   Pfad bricht ihn ab, und die Meldung nennt `config.toml` und den
   Feldpfad, etwa `config.toml: korrekturrunden: ganze Zahl ab 0
@@ -498,7 +503,9 @@ noch einmal zur Fragenliste. Bleibt ein Alarm, korrigiert niemand weiter:
 Die Freigabe nennt ihn unter „Übrige Alarme“ mit Zitat, und du
 entscheidest.
 
-**Leser ohne Vorwissen.** Nach der Fragenliste (und nur mit Anschreiben)
+### Leser ohne Vorwissen und Einwände
+
+Nach der Fragenliste (und nur mit Anschreiben)
 liest der `blind_reader` Stelle, Anschreiben und Lebenslauf und beantwortet
 höchstens vier offene Fragen (HR-Lesart; eine neue Frage ersetzt eine
 alte, das Programm prüft die Obergrenze beim Lesen): Was weiß er nach dem ersten Absatz über die Person und
@@ -514,9 +521,34 @@ Zitat, das nicht wörtlich (Leerraum vereinheitlicht) in Anschreiben,
 Lebenslauf oder Stelle steht, ist nie gefunden. Die Freigabe zeigt ein
 solches Zitat als „Zitat nicht gefunden“; es hält den Lauf nicht an.
 
+**Einwände.** Neben `blind_answers` gibt der Leser `objections`: je
+Einwand `text`, `quote` (leer, wenn etwas fehlt) und `decided` (`id` eines
+entschiedenen Punkts oder null). Entschieden ist, was das Paket in
+`bewerbung_ops/decided.yaml` nennt (die Platzhalter `{{kontakt.…}}` und
+`{{link.…}}`) und was du freiwillig in `anschreiben/entschieden.yaml` des
+Datenordners ergänzt:
+
+```yaml
+- id: gehalt
+  text: Eine Gehaltsangabe steht nicht im Anschreiben.
+```
+
+Jeder Punkt hat `id` und `text`, jede `id` kommt nur einmal vor; ein Fehler
+hält den Lauf beim Einlesen mit Datei und Feldpfad an. Nennt der Leser eine
+unbekannte `id`, ist die Antwort abgewiesen.
+
+Ein offener Einwand (`decided` null) geht mit Zitat als Befund zum Brief in
+die Korrekturrunde, höchstens `reader_rounds` mal je Auswahl und je
+Hinweis; danach laufen die Kontrollen erneut. Die Korrektur beantwortet
+ihn mit einer Tatsache aus Fassung oder bestätigten Angaben, streicht oder
+ersetzt einen Satz ohne Gewicht, oder nennt ihn in `kept` mit Grund. Stehen
+alle Einwände in `kept`, gilt die Antwort ohne Ersetzung; für Befunde
+anderer Kontrollen gilt `kept` nicht. Die Freigabe zeigt die noch offenen
+Einwände wörtlich und die stehen gelassenen mit Grund.
+
 Die Freigabe zeigt die Eindrücke im Abschnitt „Eindruck eines Lesers ohne
 Vorwissen“ nach den übrigen Alarmen, mit dem Satz, dass sie keine Befunde
-sind. Sie lösen keine Korrektur aus und zählen keine Runde; was du davon
+sind. Die Eindrücke lösen keine Korrektur aus und zählen keine Runde; was du davon
 ändern willst, gibst du mit `brief_aendern` an den Schreiber. Danach (und
 nach `aendern`) liest eine frische Sitzung die neue Fassung; die Eindrücke
 der früheren sind weg.
@@ -559,6 +591,9 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
   Korrektor, Prüfer, zweiter Aufruf des Brief-Lesers); der Leser ohne
   Vorwissen liest erst danach, einmal; danach keine weitere Korrektur, je
   Auswahl und je Hinweis höchstens diese eine;
+- offene Einwände des Lesers ohne Vorwissen: je Korrektur 4 mehr
+  (Schreiber oder Korrektor, Prüfer, Brief-Leser, Leser), je Auswahl und je
+  Hinweis höchstens `reader_rounds` Korrekturen;
 - jeder Befund zur Auswahl: 3 (Auswahl, Schreiber, Prüfer);
 - jeder Hinweis mit `aendern`: wieder 5, dazu seine Korrekturrunden;
 - jeder Hinweis mit `brief_aendern`: 4 (Schreiber, Prüfer, Brief-Leser,
@@ -962,8 +997,8 @@ hält der Start mit der Meldung `--sprache XX: keine Datumsform; trage
 `eingabe/bewerbung.json`; ohne fehlt das Feld.
 
 Der Startbefehl schreibt die Sprachen nach `eingabe/sprachen.json`, den
-Titel nach `eingabe/bewerbung.json` und die Korrekturrunden nach
-`eingabe/ablauf.json` im Arbeitsordner. Das Einlesen liest sie in die
+Titel nach `eingabe/bewerbung.json` und die Korrekturrunden samt
+`reader_rounds` nach `eingabe/ablauf.json` im Arbeitsordner. Das Einlesen liest sie in die
 Laufdaten und prüft jede Datei gegen ein JSON Schema; die Meldung nennt
 Datei und Feldpfad, etwa `eingabe/ablauf.json: korrekturrunden: ganze
 Zahl ab 0 erwartet`, nie den Wert. Ein unbekanntes Feld ist ein Fehler.

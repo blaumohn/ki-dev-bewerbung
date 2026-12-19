@@ -6,6 +6,7 @@
 - id: stumbles
   question: >-
     Wo stockst du, was klingt seltsam, übertrieben oder missverständlich?
+    Welcher Satz könnte fehlen, ohne dass du etwas vermisst?
 - id: invite
   question: >-
     Würdest du einladen? Was spricht dafür, was dagegen?

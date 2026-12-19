@@ -3,8 +3,10 @@
 Die Rolle ``blind_reader`` liest Stelle, fertiges Anschreiben und
 Lebenslauf und beantwortet die offenen Fragen aus ``blind_questions.yaml``
 mit Text und Zitaten. ``evaluate_blind_read`` prüft die Antwort und macht
-die Eindrücke für die Freigabe; sie sind keine Befunde und lösen weder
-eine Korrektur noch eine Runde aus.
+die Eindrücke für die Freigabe; sie sind keine Befunde. Daneben nennt der
+Leser Einwände (``objections``): Ein offener Einwand (``decided`` null)
+geht, solange ``reader_rounds`` eine Runde frei lässt, als Befund zum Brief
+in die Korrektur.
 """
 
 from pathlib import Path
@@ -13,6 +15,7 @@ import yaml
 
 from .quotes import fassung_texts, normalized
 from .reader_limits import QUESTION_LIMIT_SCHEMA
+from .routing import route
 from .store import ANSCHREIBEN_DATEI, AUSGABE_ORDNER
 from .validierung import pruefen
 
@@ -92,30 +95,87 @@ def evaluate_blind_read(context):
     (Leerraum vereinheitlicht) wörtlich im Anschreiben, im Lebenslauf oder
     in der Stelle steht. Ein Zitat ohne Fundstelle hält den Lauf nicht an.
     Das Anschreiben liest die Op aus ``ausgabe/``.
+
+    Auch eine unbekannte ``id`` in ``decided`` eines Einwands weist die
+    Antwort ab. Offene Einwände stehen in ``blind_objections``. Ist
+    ``reader_rounds_used`` kleiner als ``reader_rounds``, gehen sie als
+    ``brief_befunde`` (auch ``reader_findings``) in die Korrektur: Das
+    Ereignis ist ``ueberarbeiten`` oder ``nachbessern``, und beide Zähler
+    wachsen.
     """
     data = context.inputs
     questions = read_blind_questions()
-    problems = answer_problems(questions, data["blind_answers"])
+    problems = [
+        *answer_problems(questions, data["blind_answers"]),
+        *_objection_problems(data["objections"], data["decided_points"]),
+    ]
     if problems:
-        return _rejected(problems, data["blind_rejections"])
+        return _rejected(problems, data)
     texts = [
         normalized(read_letter_text(context.workdir)),
         *fassung_texts(data["fassung"]), normalized(data["stelle"]),
     ]
     return {
-        "event": "done", "blind_findings": [],
+        **_route_objections(data), "blind_findings": [],
         "blind_rejections": data["blind_rejections"],
         "blind_notes": _notes(questions, data["blind_answers"], texts),
     }
 
 
-def _rejected(problems, rejections):
+def _rejected(problems, data):
     """Abgewiesen: beim ersten Mal erneut fragen, danach aufgeben."""
+    rejections = data["blind_rejections"]
     event = "rejected" if rejections == 0 else "gave_up"
     return {
         "event": event, "blind_findings": problems, "blind_notes": [],
-        "blind_rejections": rejections + 1,
+        "blind_rejections": rejections + 1, "blind_objections": [],
+        "brief_befunde": [], "reader_findings": [], "runde": data["runde"],
+        "reader_rounds_used": data["reader_rounds_used"],
     }
+
+
+def _objection_problems(objections, decided_points):
+    """Je unbekannter ``id`` in ``decided`` eine Meldung mit Feldpfad."""
+    known = {point["id"] for point in decided_points}
+    return [
+        f"objections.{number}.decided: unbekannte id"
+        for number, objection in enumerate(objections)
+        if objection["decided"] is not None
+        and objection["decided"] not in known
+    ]
+
+
+def _route_objections(data):
+    """Ereignis, Befunde und Zähler zu den offenen Einwänden."""
+    offen = [
+        {"text": o["text"], "quote": o["quote"]}
+        for o in data["objections"] if o["decided"] is None
+    ]
+    used = data["reader_rounds_used"]
+    result = {
+        "event": "done", "blind_objections": offen, "brief_befunde": [],
+        "reader_findings": [], "runde": data["runde"],
+        "reader_rounds_used": used,
+    }
+    if not offen or used >= data["reader_rounds"]:
+        return result
+    findings = [_objection_finding(n, o) for n, o in enumerate(offen, 1)]
+    routing = route(
+        [{"ziel": "brief", "befund": f} for f in findings],
+        data["bogen"], data["runde"], data["korrekturrunden"],
+    )
+    return {
+        **result, "event": routing["event"], "brief_befunde": findings,
+        "reader_findings": findings, "runde": routing["runde"],
+        "reader_rounds_used": used + 1,
+    }
+
+
+def _objection_finding(number, objection):
+    """Befund zum Brief mit Nummer für ``kept`` und, falls da, Zitat."""
+    finding = f"Einwand {number} eines HR-Lesers: {normalized(objection['text'])}"
+    quote = normalized(objection["quote"])
+    return f"{finding} Zitat: „{quote}“" if quote else finding
 
 
 def answer_problems(questions, answers):

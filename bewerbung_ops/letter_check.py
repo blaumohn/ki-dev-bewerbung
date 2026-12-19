@@ -80,10 +80,13 @@ def letter_check_reset():
     """Zähler und Hinweise der Fragenliste und die Eindrücke des Lesers ohne
     Vorwissen für eine neue Auswahl oder einen neuen Hinweis: wieder eine
     Korrektur und eine Neufrage des Lesers möglich, keine alten Hinweise,
-    keine alten Eindrücke und Meldungen."""
+    keine alten Eindrücke und Meldungen. Ebenso beginnen die Runden und
+    Einwände des HR-Lesers neu."""
     return {
         "letter_check_rounds": 0, "letter_notes": [], "blind_notes": [],
         "blind_findings": [], "blind_rejections": 0,
+        "reader_rounds_used": 0, "reader_findings": [],
+        "blind_objections": [], "kept_objections": [],
     }
 
 

@@ -12,11 +12,12 @@ SPRACHEN = tomllib.loads(
 )["sprachen"]
 
 
-def _ablauf_schreiben(ordner, korrekturrunden=1):
+def _ablauf_schreiben(ordner, korrekturrunden=1, reader_rounds=1):
     """Wie der Startbefehl: ablauf.json unter eingabe/."""
     (ordner / "eingabe").mkdir(exist_ok=True)
     ablauf = {
         "korrekturrunden": korrekturrunden,
+        "reader_rounds": reader_rounds,
         "confirmed_file": str(ordner.parent / "confirmed" / "0001.yaml"),
     }
     (ordner / "eingabe/ablauf.json").write_text(json.dumps(ablauf), "utf-8")

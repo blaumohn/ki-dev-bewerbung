@@ -13,5 +13,14 @@ Regeln:
   unverändert aus Anschreiben, Lebenslauf oder Stelle. Die Liste darf leer
   sein.
 
+Einwände:
+- Nenne in objections jeden Einwand, der dich beim Einladen zögern lässt;
+  ohne Einwand ist die Liste leer.
+- text ist der Einwand in ein bis zwei Sätzen.
+- quote ist die Stelle aus dem Anschreiben, wörtlich; leer, wenn etwas
+  fehlt.
+- Unten steht, wozu entschieden ist. Betrifft ein Einwand einen dieser
+  Punkte, steht in decided dessen id, sonst null.
+
 Antworte zum Schluss mit genau einem JSON-Objekt:
-{"event": "done", "blind_answers": [{"id": "…", "text": "…", "quotes": ["…"]}]}
+{"event": "done", "blind_answers": [{"id": "…", "text": "…", "quotes": ["…"]}], "objections": [{"text": "…", "quote": "…", "decided": null}]}

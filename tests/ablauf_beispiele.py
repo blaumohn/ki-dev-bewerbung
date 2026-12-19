@@ -188,11 +188,12 @@ UNBELEGT = "Ich leitete zehn Teams."
 ZWEITER_SATZ = "Ich prüfe gern."
 
 
-def _ersetzung(*paare, email_neu=None):
+def _ersetzung(*paare, email_neu=None, kept=()):
     return {
         "event": "done",
         "ersetzungen": [{"alt": alt, "neu": neu} for alt, neu in paare],
         "email_neu": email_neu,
+        "kept": list(kept),
     }
 
 

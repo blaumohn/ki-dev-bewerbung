@@ -1,8 +1,9 @@
 """Kontextblöcke zum Leser ohne Vorwissen.
 
-``blind_letter``, ``blind_questions`` und ``blind_findings`` gehören zur
-Übergabe an die Rolle ``blind_reader``, ``blind_notes`` zur Freigabe. Wie
-``blocks`` importiert dieses Modul kein ki_dev.
+``blind_letter``, ``blind_questions``, ``decided_points`` und
+``blind_findings`` gehören zur Übergabe an die Rolle ``blind_reader``,
+``blind_notes``, ``blind_objections`` und ``kept_objections`` zur Freigabe.
+Wie ``blocks`` importiert dieses Modul kein ki_dev.
 """
 
 from pathlib import Path
@@ -24,6 +25,8 @@ NOTICE_REMARK = (
     "Antwort:"
 )
 QUOTE_NOT_FOUND = "Zitat nicht gefunden"
+OBJECTIONS_HEADING = "## Offene Einwände des HR-Lesers"
+KEPT_HEADING = "## Einwände, die die Korrektur stehen lässt"
 
 
 def blind_letter(_turn):
@@ -42,6 +45,44 @@ def blind_questions(_turn):
         f"- {frage['id']}: {frage['question']}"
         for frage in read_blind_questions()
     ]
+    return zeilen
+
+
+def decided_points(turn):
+    """Jeder entschiedene Punkt mit ``id``."""
+    zeilen = ["", "## Dazu ist entschieden", ""]
+    for point in turn.data["decided_points"]:
+        first, *rest = point["text"].strip().splitlines()
+        zeilen += [f"- {point['id']}: {first}", *(f"    {r}" for r in rest)]
+    return zeilen
+
+
+def blind_objections(turn):
+    """Die offenen Einwände wörtlich, jede Zeile eingerückt."""
+    objections = turn.data.get("blind_objections")
+    if not objections:
+        return []
+    zeilen = ["", OBJECTIONS_HEADING]
+    for objection in objections:
+        zeilen += ["", *(f"    {z}" for z in objection["text"].splitlines())]
+        if objection["quote"].strip():
+            quote = objection["quote"].splitlines()
+            zeilen += [f"    Zitat: {quote[0]}"]
+            zeilen += [f"    {z}" for z in quote[1:]]
+    return zeilen
+
+
+def kept_objections(turn):
+    """Einwände, die die Korrektur stehen lässt, je mit Grund."""
+    kept = turn.data.get("kept_objections")
+    if not kept:
+        return []
+    zeilen = ["", KEPT_HEADING]
+    for entry in kept:
+        zeilen += ["", *(f"    {z}" for z in entry["finding"].splitlines())]
+        reason = entry["reason"].splitlines()
+        zeilen += [f"    Grund: {reason[0]}"]
+        zeilen += [f"    {z}" for z in reason[1:]]
     return zeilen
 
 

@@ -1,0 +1,214 @@
+"""HR-Leser mit Folge: Einwände, entschiedene Punkte, reader_rounds, kept."""
+
+import json
+from types import SimpleNamespace
+
+import pytest
+from ablauf_beispiele import ERSTER_BRIEF, _ersetzung, _wege
+from ablauf_hilfen import OHNE_BEFUND, _antwort, _brief, _letter_check
+from blind_hilfen import BLIND_TEXT, _blind_read, _einwand, freigabe_meldung
+from eingabe_hilfen import _ablauf_schreiben
+
+from bewerbung.probe_verdict import HIT, verdict
+from bewerbung_ops import anwenden
+from bewerbung_ops.blind_read import read_blind_questions
+from bewerbung_ops.decided import decided_points
+from bewerbung_ops.reading import eingaben_lesen
+
+ZITAT = "Ich mag Python."
+ERSATZ = "Ich arbeite mit Python."
+EINWAND = _einwand("Zur KI steht nichts da.", ZITAT)
+BEFUND = (
+    f"Einwand 1 eines HR-Lesers: Zur KI steht nichts da. Zitat: „{ZITAT}“"
+)
+OFFEN = "## Offene Einwände des HR-Lesers"
+STEHEN = "## Einwände, die die Korrektur stehen lässt"
+BEHALTEN = [{"number": 1, "reason": "Dazu gibt es keine Tatsache."}]
+
+
+def _lauf(fall, leser, schreiber=(), pruefer=2):
+    return fall.starte(
+        _antwort(), schreiber=(_brief(ERSTER_BRIEF), *schreiber),
+        pruefer=(OHNE_BEFUND,) * pruefer,
+        letter_checker=(_letter_check(),) * 3, blind_reader=leser,
+    )
+
+
+def test_open_objection_is_corrected_once_then_shown_verbatim(fall):
+    leser = _blind_read(einwaende=[EINWAND])
+
+    status = _lauf(fall, (leser, leser), (_ersetzung((ZITAT, ERSATZ)),))
+
+    assert (status["status"], status["state"]) == (
+        "awaiting_input", "freigabe",
+    )
+    wege = _wege(fall)
+    assert wege.count(("blind_result", "ueberarbeiten", "ueberarbeitung")) == 1
+    assert wege[-1] == ("blind_result", "done", "freigabe")
+    korrektur = [
+        t for t in _uebergaben(fall) if BEFUND in t
+        and t.startswith("Rolle: Korrektur")
+    ]
+    assert len(korrektur) == 1
+    meldung = freigabe_meldung(fall)
+    assert OFFEN in meldung
+    assert "    Zur KI steht nichts da." in meldung
+    assert f"    Zitat: {ZITAT}" in meldung
+
+
+def _uebergaben(fall):
+    ordner = fall.laufordner / "handoffs" / "turns"
+    return [p.read_text("utf-8") for p in ordner.rglob("*") if p.is_file()]
+
+
+def test_zero_reader_rounds_keeps_the_flow_and_shows_the_objection(fall):
+    _ablauf_schreiben(fall.ordner, reader_rounds=0)
+
+    status = _lauf(fall, (_blind_read(einwaende=[EINWAND]),), pruefer=1)
+
+    assert status["state"] == "freigabe"
+    assert _wege(fall)[-1] == ("blind_result", "done", "freigabe")
+    assert OFFEN in freigabe_meldung(fall)
+
+
+def test_objection_to_a_decided_point_stays_out_of_the_correction(fall):
+    (fall.ordner / "anschreiben.md").rename(fall.ordner / "bogen.md")
+    ordner = fall.ordner / "anschreiben"
+    ordner.mkdir()
+    (fall.ordner / "bogen.md").rename(ordner / "anschreiben.md")
+    (ordner / "entschieden.yaml").write_text(
+        "- id: gehalt\n  text: Ohne Gehaltsangabe 8151.\n", "utf-8"
+    )
+    leser = _blind_read(einwaende=[
+        _einwand("Kein Gehalt.", decided="gehalt"),
+        _einwand("Platzhalter.", decided="kontakt_platzhalter"),
+    ])
+
+    status = _lauf(fall, (leser,), pruefer=1)
+
+    assert status["state"] == "freigabe"
+    assert _wege(fall)[-1] == ("blind_result", "done", "freigabe")
+    (uebergabe,) = fall.uebergaben(BLIND_TEXT)
+    assert "- gehalt: Ohne Gehaltsangabe 8151." in uebergabe
+    assert "- kontakt_platzhalter: " in uebergabe
+    assert "- link_platzhalter: " in uebergabe
+    assert OFFEN not in freigabe_meldung(fall)
+
+
+def test_kept_for_all_objections_is_valid_without_replacement(fall):
+    erster = _blind_read(einwaende=[EINWAND])
+
+    status = _lauf(
+        fall, (erster, _blind_read()), (_ersetzung(kept=BEHALTEN),),
+    )
+
+    assert status["state"] == "freigabe"
+    assert ("anwenden", "done", "brief_ablage") in _wege(fall)
+    meldung = freigabe_meldung(fall)
+    assert STEHEN in meldung
+    assert f"    {BEFUND}" in meldung
+    assert "    Grund: Dazu gibt es keine Tatsache." in meldung
+
+
+def _anwenden(findings, reader, kept, ersetzungen=()):
+    return anwenden(SimpleNamespace(inputs={
+        "plaetze": {"a": ZITAT}, "email": None, "email_neu": None,
+        "ersetzungen": list(ersetzungen), "kept": kept, "runde": 1,
+        "korrekturrunden": 1, "brief_befunde": findings,
+        "reader_findings": reader, "kept_objections": [],
+    }))
+
+
+def test_kept_is_rejected_for_findings_of_other_checks():
+    ersetzung = [{"alt": ZITAT, "neu": ERSATZ}]
+
+    ergebnis = _anwenden(["Unbelegt."], [], BEHALTEN, ersetzung)
+
+    assert ergebnis["event"] == "ueberarbeiten"
+    assert ergebnis["plaetze"] == {"a": ZITAT}
+    assert "kept gilt nur" in ergebnis["ersetzung_befunde"][0]
+    assert ergebnis["kept_objections"] == []
+
+
+@pytest.mark.parametrize("kept", [
+    [], BEHALTEN,
+    [*BEHALTEN, *BEHALTEN], [{"number": 3, "reason": "x"}],
+])
+def test_unchanged_round_needs_every_objection_in_kept(kept):
+    befunde = ["Einwand 1", "Einwand 2"]
+
+    ergebnis = _anwenden(befunde, befunde, kept)
+
+    assert ergebnis["event"] == "ueberarbeiten"
+    assert ergebnis["ersetzung_befunde"]
+
+
+def test_stumbles_asks_for_the_dispensable_sentence():
+    fragen = {f["id"]: f["question"] for f in read_blind_questions()}
+
+    assert (
+        "Welcher Satz könnte fehlen, ohne dass du etwas vermisst?"
+        in fragen["stumbles"]
+    )
+
+
+def test_probe_counts_a_corrected_objection_as_hit(fall):
+    _lauf(
+        fall, (_blind_read(einwaende=[EINWAND]), _blind_read()),
+        (_ersetzung((ZITAT, ERSATZ)),),
+    )
+
+    assert verdict(fall.laufordner, ["KI"]) == HIT
+
+
+def test_unknown_decided_id_rejects_the_answer(fall):
+    falsch = _blind_read(einwaende=[_einwand("x", decided="GEHEIM")])
+
+    status = _lauf(fall, (falsch, falsch), pruefer=1)
+
+    assert status["state"] == "freigabe"
+    meldung = freigabe_meldung(fall)
+    assert "objections.0.decided: unbekannte id" in meldung
+    assert "GEHEIM" not in meldung
+
+
+@pytest.mark.parametrize("wert", [-1, 1.5, "1", True])
+def test_invalid_reader_rounds_halts_the_run(fall, wert):
+    pfad = fall.ordner / "eingabe" / "ablauf.json"
+    ablauf = json.loads(pfad.read_text("utf-8"))
+    pfad.write_text(json.dumps({**ablauf, "reader_rounds": wert}), "utf-8")
+
+    status = fall.starte(_antwort())
+
+    text = json.dumps(status, ensure_ascii=False)
+    assert "eingabe/ablauf.json: reader_rounds: ganze Zahl ab 0" in text
+    assert not fall.uebergaben()
+
+
+@pytest.mark.parametrize(("inhalt", "genannt"), [
+    ("- id: a\n", "entschieden.0.text: fehlt"),
+    ("- {id: a, text: ' '}\n", "entschieden.0.text: nicht leerer Text"),
+    ("- {id: link_platzhalter, text: t}\n", "entschieden.0.id: doppelte id"),
+    ("{}\n", "entschieden: Liste erwartet"),
+    ("[", "kein gültiges YAML"),
+])
+def test_invalid_decided_file_names_file_and_field(tmp_path, inhalt, genannt):
+    ordner = tmp_path / "anschreiben"
+    ordner.mkdir()
+    (ordner / "anschreiben.md").write_text("Guten Tag,\n\n{{frei.a}}\n", "utf-8")
+    (ordner / "entschieden.yaml").write_text(inhalt, "utf-8")
+    (tmp_path / "stelle.md").write_text("Stelle", "utf-8")
+    (tmp_path / "lebenslauf.yaml").write_text("a: 1\n", "utf-8")
+
+    with pytest.raises(ValueError, match="anschreiben/entschieden.yaml") as e:
+        eingaben_lesen(tmp_path)
+
+    assert genannt in str(e.value)
+
+
+def test_package_points_come_first():
+    punkte = decided_points("- {id: eigen, text: t}\n", "x.yaml")
+
+    assert [p["id"] for p in punkte] == [
+        "kontakt_platzhalter", "link_platzhalter", "eigen",
+    ]

@@ -177,3 +177,29 @@ def test_fehlerhafte_mitgelieferte_datei_nennt_datei_und_feldpfad(
 
     assert str(fehler.value).startswith(f"{kaputt}: ")
     assert "sprachen.de.monate" in str(fehler.value)
+
+
+@pytest.mark.parametrize("wert", ["-1", "1.5", '"1"'])
+def test_invalid_reader_rounds_name_file_and_field(tmp_path, monkeypatch, wert):
+    config = _config_lesen(
+        tmp_path, monkeypatch,
+        f'daten = "{tmp_path}"\nreader_rounds = {wert}\n',
+    )
+
+    with pytest.raises(StartFehler) as fehler:
+        orte_lesen()
+
+    assert str(fehler.value) == (
+        f"{config}: reader_rounds: ganze Zahl ab 0 erwartet"
+    )
+
+
+@pytest.mark.parametrize(("zeile", "erwartet"), [
+    ("", 1), ("reader_rounds = 0\n", 0), ("reader_rounds = 3\n", 3),
+])
+def test_reader_rounds_from_config_default_one(
+    tmp_path, monkeypatch, zeile, erwartet,
+):
+    _config_lesen(tmp_path, monkeypatch, f'daten = "{tmp_path}"\n{zeile}')
+
+    assert orte_lesen().reader_rounds == erwartet

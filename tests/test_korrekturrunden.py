@@ -314,22 +314,22 @@ def test_korrekturtext_verlangt_nur_beanstandete_saetze_und_ersetzungen():
     assert 1 <= len(saetze) <= 3
     for teil in ("Ändere nur die Sätze, die die Befunde unten beanstanden",
                  "Schreibe den Brief nicht neu", "erfinde nichts",
-                 "Antworte nur mit Ersetzungen und email_neu."):
+                 "Antworte nur mit Ersetzungen, email_neu und kept."):
         assert teil in auftrag, teil
     assert (
         '{"event": "done", "ersetzungen": [{"alt": "…", "neu": "…"}], '
-        '"email_neu": null}'
+        '"email_neu": null, "kept": []}'
     ) in text
     assert "plaetze" not in text
     assert set(re.findall(r'"(\w+)":', text)) == {
-        "event", "ersetzungen", "alt", "neu", "email_neu",
+        "event", "ersetzungen", "alt", "neu", "email_neu", "kept",
     }
     ablauf = tomllib.loads(ABLAUF.read_text("utf-8"))
     for zustand in ablauf["state"]:
         if zustand["id"] in ("ueberarbeitung", "nachbesserung"):
             assert zustand["operation"][0]["template"] == "korrektur"
             assert zustand["answer_schema"]["required"] == [
-                "ersetzungen", "email_neu",
+                "ersetzungen", "email_neu", "kept",
             ]
             assert zustand["answer_schema"]["properties"]["ersetzungen"][
                 "minItems"] == 0

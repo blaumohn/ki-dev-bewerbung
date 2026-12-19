@@ -11,6 +11,7 @@ from pathlib import Path
 import yaml
 
 from .anschreiben import baustein_pruefen, bogen_pruefen, genannte_bausteine
+from .decided import decided_points
 from .phrases import parse_phrases
 from .sprachen import SPRACHE
 
@@ -21,6 +22,7 @@ BOGEN_DATEI = "anschreiben.md"
 BOGEN_ORDNER = "anschreiben"
 BAUSTEIN_ORDNER = "bausteine"
 FLOSKELN_DATEI = "floskeln.txt"
+DECIDED_FILE = "entschieden.yaml"
 # Die Rollen mit eigenen Leitlinien; der Korrektor nutzt die des Schreibers.
 LEITLINIEN_ROLLEN = ("schreiber", "auswaehler")
 PAKETWURZEL = Path(__file__).resolve().parent.parent
@@ -42,7 +44,9 @@ def eingaben_lesen(ordner):
     """Stelle, Lebenslauf-Daten und Anschreiben-Bögen aus ``ordner``.
 
     Liefert ein Wörterbuch mit ``stelle``, ``lebenslauf``, ``vorlage``,
-    ``bausteine``, ``floskeln``, ``leitlinien`` und ``dateien``.
+    ``bausteine``, ``floskeln``, ``leitlinien``, ``decided_points`` und
+    ``dateien``. ``decided_points`` sind die entschiedenen Punkte des Pakets
+    und aus ``anschreiben/entschieden.yaml``.
     ``leitlinien`` hat je Rolle den Text des Pakets (``paket``) und die
     Texte des Datenordners je Sprache (``sprachen``, leer ohne Datei).
     ``lebenslauf`` sind die
@@ -69,10 +73,18 @@ def eingaben_lesen(ordner):
         "vorlage": boegen,
         "bausteine": bausteine,
         "floskeln": floskeln,
+        "decided_points": _read_decided(ordner),
         # bausteine hat je Sprachordner einen Eintrag.
         "leitlinien": _leitlinien_lesen(ordner, list(bausteine)),
         "dateien": {"resumes": fassungen, "letters": bogendateien},
     }
+
+
+def _read_decided(ordner):
+    name = f"{BOGEN_ORDNER}/{DECIDED_FILE}"
+    pfad = ordner / name
+    text = text_lesen(pfad, name) if pfad.exists() else None
+    return decided_points(text, name)
 
 
 def text_lesen(pfad, name=None):

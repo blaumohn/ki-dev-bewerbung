@@ -180,7 +180,7 @@ def _brief_je_platz(praefix):
 def _korrektur(alt, neu):
     return {
         "event": "done", "ersetzungen": [{"alt": alt, "neu": neu}],
-        "email_neu": None,
+        "email_neu": None, "kept": [],
     }
 
 

@@ -8,7 +8,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from bewerbung_ops.inputs import KORREKTURRUNDEN
+from bewerbung_ops.inputs import KORREKTURRUNDEN, READER_ROUNDS
 from bewerbung_ops.sprachen import SPRACHE
 from bewerbung_ops.validierung import pruefen
 
@@ -39,6 +39,8 @@ class Orte:
     sprachen: dict = field(default_factory=dict)
     # Korrekturrunden des Schreibers, danach übernimmt der Korrektor.
     korrekturrunden: int = 1
+    # Korrekturrunden, die der HR-Leser auslösen darf.
+    reader_rounds: int = READER_ROUNDS
     max_zeichen: int = MAX_ZEICHEN
 
     @property
@@ -134,6 +136,7 @@ def orte_lesen():
             config, BEISPIELORDNER, config_fehlt=True, schema=BEISPIELSCHEMA,
             sprachen=_sprachen(beispiel.get("sprachen", {})),
             korrekturrunden=beispiel.get("korrekturrunden", KORREKTURRUNDEN),
+            reader_rounds=beispiel.get("reader_rounds", READER_ROUNDS),
         )
     if config.is_symlink():
         raise StartFehler(link_meldung(config))
@@ -152,6 +155,7 @@ def orte_lesen():
         config, daten, False, schema,
         sprachen=_sprachen(inhalt.get("sprachen", {})),
         korrekturrunden=inhalt.get("korrekturrunden", KORREKTURRUNDEN),
+        reader_rounds=inhalt.get("reader_rounds", READER_ROUNDS),
         max_zeichen=inhalt.get("max_zeichen", MAX_ZEICHEN),
     )
 
@@ -357,15 +361,17 @@ def schema_kopieren(schema, namen, ziel):
 
 
 def bewerbung_schreiben(sprachen, titel, ziel, korrekturrunden,
-                        confirmed_file, sprache=None):
+                        confirmed_file, sprache=None, *, reader_rounds):
     """``ziel/eingabe/sprachen.json``, ``ziel/eingabe/bewerbung.json``
     mit dem Titel (und der Sprache, wenn es eine gibt) und
-    ``ziel/eingabe/ablauf.json`` mit den Korrekturrunden und der Datei
+    ``ziel/eingabe/ablauf.json`` mit den Korrekturrunden (auch denen des
+    HR-Lesers) und der Datei
     der bestätigten Angaben."""
     eingabe = ziel / "eingabe"
     eingabe.mkdir(exist_ok=True)
     ablauf = {
         "korrekturrunden": korrekturrunden,
+        "reader_rounds": reader_rounds,
         "confirmed_file": str(confirmed_file),
     }
     bewerbung = {"titel": titel}

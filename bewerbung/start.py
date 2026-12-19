@@ -201,6 +201,7 @@ def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
             bewerbung_schreiben(
                 orte.sprachen, titel, arbeit, orte.korrekturrunden,
                 orte.confirmed / f"{nummer}.yaml", sprache,
+                reader_rounds=orte.reader_rounds,
             )
         if frueher is not None:
             with _schritt("Frühere Bewerbung schreiben (previous.json)"):

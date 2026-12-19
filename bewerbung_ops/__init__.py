@@ -16,6 +16,8 @@ from .auswahl import (
 )
 from .blind_read import evaluate_blind_read as evaluate_blind_read
 from .confirmation import decide as decide
+from .corrections import KEINE_AENDERUNG as KEINE_AENDERUNG
+from .corrections import anwenden as anwenden
 from .email import email_befunde, email_text, given_title
 from .evidence import befunde
 
@@ -31,7 +33,7 @@ from .previous import load_previous as load_previous
 from .questions import answer_questions as answer_questions
 from .questions import check_questions as check_questions
 from .resume_changes import check_changes
-from .routing import korrekturrolle, route
+from .routing import route
 from .schema import (
     beschreiben,
     eingestellt,
@@ -279,86 +281,6 @@ def auswerten(context):
         daten["korrekturrunden"],
     )
     return {**leitung, "unsupported": []}
-
-
-KEINE_AENDERUNG = (
-    "Die Runde ändert nichts: ersetzungen ist leer und email_neu null."
-)
-
-
-def anwenden(context):
-    """Die Ersetzungen der Korrekturrunde anwenden, die E-Mail übernehmen.
-
-    Jedes ``alt`` steht genau einmal wörtlich in genau einem Platz, kein
-    ``neu`` enthält doppelte geschweifte Klammern, und kein Platz wird
-    leer. Sind ``ersetzungen`` leer und ist ``email_neu`` ``None``,
-    ändert die Runde nichts. In beiden Fällen gibt es Befunde, Plätze
-    und E-Mail bleiben unverändert, und der Lauf geht ohne neue Runde an
-    die Rolle der Runde zurück.
-
-    Ohne Befund ersetzt es nur ``alt`` durch ``neu``; alles andere
-    bleibt wortgleich. ``email`` ist danach ``email_neu``, wenn die
-    Runde eines liefert, sonst die geltende E-Mail; ``email_neu`` prüft
-    erst die Ablage des Briefs.
-    """
-    daten = context.inputs
-    plaetze, email = daten["plaetze"], daten["email"]
-    email_neu = daten["email_neu"]
-    if not daten["ersetzungen"] and email_neu is None:
-        gefunden, ersetzt = [KEINE_AENDERUNG], plaetze
-    else:
-        gefunden, ersetzt = ersetzen(plaetze, daten["ersetzungen"])
-    if gefunden:
-        ereignis = korrekturrolle(daten["runde"], daten["korrekturrunden"])
-        return {
-            "event": ereignis, "plaetze": plaetze, "email": email,
-            "ersetzung_befunde": gefunden,
-        }
-    return {
-        "event": "done", "plaetze": ersetzt,
-        "email": email if email_neu is None else email_neu,
-        "ersetzung_befunde": [],
-    }
-
-
-def ersetzen(plaetze, ersetzungen):
-    """Befunde und die ersetzten Plätze; mit Befund ``plaetze``."""
-    gefunden = []
-    for nummer, ersetzung in enumerate(ersetzungen, 1):
-        alt, neu = ersetzung["alt"], ersetzung["neu"]
-        anzahl = sum(text.count(alt) for text in plaetze.values())
-        if anzahl != 1:
-            gefunden.append(
-                f"Ersetzung {nummer}: alt steht {anzahl}-mal statt genau "
-                f"einmal wörtlich in den Plätzen: {alt}"
-            )
-        if "{{" in neu or "}}" in neu:
-            gefunden.append(
-                f"Ersetzung {nummer}: neu enthält doppelte geschweifte "
-                "Klammern."
-            )
-    if gefunden:
-        return gefunden, plaetze
-    ersetzt = dict(plaetze)
-    for nummer, ersetzung in enumerate(ersetzungen, 1):
-        alt, neu = ersetzung["alt"], ersetzung["neu"]
-        treffer = [p for p, text in ersetzt.items() if alt in text]
-        if len(treffer) != 1 or ersetzt[treffer[0]].count(alt) != 1:
-            # Eine frühere Ersetzung hat alt geändert oder verdoppelt.
-            gefunden.append(
-                f"Ersetzung {nummer}: alt überschneidet sich mit einer "
-                f"anderen Ersetzung: {alt}"
-            )
-            continue
-        ersetzt[treffer[0]] = ersetzt[treffer[0]].replace(alt, neu, 1)
-    gefunden += [
-        f"Nach den Ersetzungen wäre Platz {platz} leer."
-        for platz, text in ersetzt.items()
-        if not text.strip()
-    ]
-    if gefunden:
-        return gefunden, plaetze
-    return [], ersetzt
 
 
 def _ausgabe_befunde(schema, gebaut):

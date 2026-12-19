@@ -15,6 +15,7 @@ CONFIG_SCHEMA = {
         "daten": _PFAD, "schema": _PFAD,
         "sprachen": SPRACHEN_SCHEMA,
         "korrekturrunden": KORREKTURRUNDEN_REGEL,
+        "reader_rounds": KORREKTURRUNDEN_REGEL,
         "max_zeichen": {
             "type": "integer", "minimum": 1,
             "description": "ganze Zahl ab 1 erwartet",

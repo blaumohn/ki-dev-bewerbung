@@ -37,8 +37,10 @@
 # Fragenliste liest eine frische Sitzung (blind_reader) Stelle, fertiges
 # Anschreiben und Lebenslauf ohne Vorwissen und beantwortet die offenen
 # Fragen (höchstens vier, HR-Lesart) aus blind_questions.yaml; ihre
-# Eindrücke stehen nur in der Freigabe,
-# ohne Korrektur und ohne Runde.
+# Eindrücke stehen nur in der Freigabe, ohne Korrektur und ohne Runde.
+# Daneben nennt der Leser Einwände: Ein offener geht, höchstens
+# reader_rounds mal je Auswahl oder Hinweis, in die Korrekturrunde;
+# danach steht er in der Freigabe.
 name = "bewerbung"
 ops = "./bewerbung_ops"
 start = "einlesen"
@@ -69,7 +71,8 @@ context = [
   "answer_findings", "question_findings", "answered_questions",
   "hint_findings", "letter_questions", "letter_notes",
   "blind_letter", "blind_questions", "blind_findings", "blind_notes",
-  "blind_notice", "language", "resume_changes",
+  "blind_notice", "blind_objections", "decided_points", "kept_objections",
+  "language", "resume_changes",
   "job_title", "leitlinien",
 ]
 
@@ -131,6 +134,11 @@ output.bewerbung = ["bewerbung"]
 # Aus eingabe/ablauf.json vom Startbefehl, fehlt sie: 1. Nach so vielen
 # Korrekturrunden des Schreibers übernimmt der Korrektor.
 output.korrekturrunden = ["korrekturrunden"]
+# Ebenso, fehlt die Angabe in config.toml: 1. So oft darf der HR-Leser eine
+# Korrekturrunde auslösen.
+output.reader_rounds = ["reader_rounds"]
+# Die entschiedenen Punkte des Pakets und aus anschreiben/entschieden.yaml.
+output.decided_points = ["decided_points"]
 # Aus eingabe/ablauf.json: die Datei, in die bestätigte Angaben dieser
 # Bewerbung kommen. confirmed_claims beginnt leer; decide schreibt es fort.
 output.confirmed_file = ["confirmed_file"]
@@ -148,6 +156,10 @@ output.letter_notes = ["letter_notes"]
 output.blind_notes = ["blind_notes"]
 output.blind_findings = ["blind_findings"]
 output.blind_rejections = ["blind_rejections"]
+output.reader_rounds_used = ["reader_rounds_used"]
+output.reader_findings = ["reader_findings"]
+output.blind_objections = ["blind_objections"]
+output.kept_objections = ["kept_objections"]
 # Die geprüfte frühere Bewerbung aus eingabe/previous.json, sonst null. Mit
 # ihr ist das Ereignis revise: Der Lauf geht über previous an die Ablage,
 # ohne die Auswahl zu rufen.
@@ -208,6 +220,10 @@ output.letter_notes = ["letter_notes"]
 output.blind_notes = ["blind_notes"]
 output.blind_findings = ["blind_findings"]
 output.blind_rejections = ["blind_rejections"]
+output.reader_rounds_used = ["reader_rounds_used"]
+output.reader_findings = ["reader_findings"]
+output.blind_objections = ["blind_objections"]
+output.kept_objections = ["kept_objections"]
 events = ["done", "keep_letter", "korrektur", "ohne_brief"]
 
 # Prüft Plätze und E-Mail, setzt Bausteine und Felder ein und schreibt
@@ -263,6 +279,10 @@ output.letter_notes = ["letter_notes"]
 output.blind_notes = ["blind_notes"]
 output.blind_findings = ["blind_findings"]
 output.blind_rejections = ["blind_rejections"]
+output.reader_rounds_used = ["reader_rounds_used"]
+output.reader_findings = ["reader_findings"]
+output.blind_objections = ["blind_objections"]
+output.kept_objections = ["kept_objections"]
 events = ["gemerkt", "no_letter"]
 
 # Wohin es nach der Prüfung geht, folgt aus den Befunden, ihrem Ziel und
@@ -359,14 +379,26 @@ events = ["ok", "ueberarbeiten", "nachbessern"]
 # gave_up, und die Freigabe zeigt die Meldung ohne Eindrücke.
 # Ein Zitat ohne Fundstelle in Anschreiben, Lebenslauf oder Stelle bleibt
 # als nicht gefunden stehen und hält den Lauf nicht an. Die Eindrücke sind
-# keine Befunde: keine Korrektur, keine Runde.
+# keine Befunde: keine Korrektur, keine Runde. Ein Einwand mit decided null
+# dagegen geht, solange reader_rounds_used unter reader_rounds liegt, als
+# Befund zum Brief an den Schreiber oder Korrektor (ueberarbeiten oder
+# nachbessern, zählt eine Runde).
 [op.evaluate_blind_read]
 do = "evaluate_blind_read"
-input = ["blind_answers", "stelle", "fassung", "blind_rejections"]
+input = [
+  "blind_answers", "objections", "decided_points", "stelle", "fassung",
+  "blind_rejections", "bogen", "runde", "korrekturrunden", "reader_rounds",
+  "reader_rounds_used",
+]
 output.blind_notes = ["blind_notes"]
 output.blind_findings = ["blind_findings"]
 output.blind_rejections = ["blind_rejections"]
-events = ["done", "rejected", "gave_up"]
+output.blind_objections = ["blind_objections"]
+output.brief_befunde = ["brief_befunde"]
+output.reader_findings = ["reader_findings"]
+output.runde = ["runde"]
+output.reader_rounds_used = ["reader_rounds_used"]
+events = ["done", "rejected", "gave_up", "ueberarbeiten", "nachbessern"]
 
 # Wendet die Ersetzungen der Korrekturrunde auf die Plätze an und gibt
 # die geltende E-Mail weiter: email_neu, wenn die Runde eine liefert,
@@ -374,16 +406,22 @@ events = ["done", "rejected", "gave_up"]
 # jeder Runde Pflicht, ein älteres überschreibt also nie die E-Mail
 # eines späteren Briefs. Ein Fehler oder eine Runde ohne Ersetzung und
 # ohne email_neu ist ein Befund: Plätze und E-Mail bleiben unverändert,
-# und es geht ohne neue Runde an die Rolle der Runde zurück.
+# und es geht ohne neue Runde an die Rolle der Runde zurück. kept nennt
+# Einwände des HR-Lesers mit Grund, die der Brief nicht aufnimmt; nennt es
+# alle, ist eine Runde ohne Änderung gültig. Bei Befunden anderer
+# Kontrollen ist kept ein Befund.
 [op.anwenden]
 do = "anwenden"
 input = [
   "plaetze", "ersetzungen", "email", "email_neu", "runde",
-  "korrekturrunden",
+  "korrekturrunden", "kept", "brief_befunde", "reader_findings",
+  "kept_objections",
 ]
 output.plaetze = ["plaetze"]
 output.email = ["email"]
 output.ersetzung_befunde = ["ersetzung_befunde"]
+output.reader_findings = ["reader_findings"]
+output.kept_objections = ["kept_objections"]
 events = ["done", "ueberarbeiten", "nachbessern"]
 
 [[state]]
@@ -811,17 +849,35 @@ session = "fresh"
 template = "blind-read"
 context = [
   { use = "stelle" }, { use = "blind_letter" }, { use = "fassung" },
-  { use = "blind_questions" }, { use = "blind_findings" },
+  { use = "blind_questions" }, { use = "decided_points" },
+  { use = "blind_findings" },
 ]
 [state.operation.input]
 stelle = "einlesen"
 fassung = "auswahl_ablage"
+decided_points = "einlesen"
 blind_findings = { from = "blind_result", optional = true }
 
 # Nur hier wird die Form der Antwort geprüft; evaluate_blind_read prüft, ob
 # jede Frage genau einmal beantwortet ist.
 [state.answer_schema]
-required = ["blind_answers"]
+required = ["blind_answers", "objections"]
+
+# decided ist die id eines entschiedenen Punkts oder null; ob es sie gibt,
+# prüft evaluate_blind_read.
+[state.answer_schema.properties.objections]
+type = "array"
+
+[state.answer_schema.properties.objections.items]
+type = "object"
+required = ["text", "quote", "decided"]
+additionalProperties = false
+
+[state.answer_schema.properties.objections.items.properties]
+text = { type = "string", minLength = 1, pattern = "\\S" }
+# Leer, wenn etwas fehlt.
+quote = { type = "string" }
+decided = { type = ["string", "null"] }
 
 [state.answer_schema.properties.blind_answers]
 type = "array"
@@ -869,14 +925,29 @@ sprache = "auswahl_ablage"
 job_title = { from = "auswahl_ablage", optional = true }
 plaetze = ["brief", "previous"]
 email = ["brief", "previous"]
-brief_befunde = ["auswertung", "brief_ablage"]
+brief_befunde = ["auswertung", "brief_ablage", "blind_result"]
 brief_bogen = "brief_ablage"
 ersetzung_befunde = { from = "anwenden", optional = true }
 leitlinien = "einlesen"
 hinweise = { from = ["hinweise", "previous"], optional = true }
 
 [state.answer_schema]
-required = ["ersetzungen", "email_neu"]
+required = ["ersetzungen", "email_neu", "kept"]
+
+# Einwände des HR-Lesers, die der Brief nicht aufnimmt: Nummer aus dem
+# Befund und Grund; sonst leer. Pflicht wie email_neu, damit keine Angabe
+# einer früheren Runde stehen bleibt.
+[state.answer_schema.properties.kept]
+type = "array"
+
+[state.answer_schema.properties.kept.items]
+type = "object"
+required = ["number", "reason"]
+additionalProperties = false
+
+[state.answer_schema.properties.kept.items.properties]
+number = { type = "integer", minimum = 1 }
+reason = { type = "string", minLength = 1, pattern = "\\S" }
 
 # Leer nur, wenn die Runde allein die E-Mail ändert; leer und
 # email_neu null ist ein Befund von anwenden.
@@ -943,14 +1014,29 @@ sprache = "auswahl_ablage"
 job_title = { from = "auswahl_ablage", optional = true }
 plaetze = ["brief", "previous"]
 email = ["brief", "previous"]
-brief_befunde = ["auswertung", "brief_ablage"]
+brief_befunde = ["auswertung", "brief_ablage", "blind_result"]
 brief_bogen = "brief_ablage"
 ersetzung_befunde = { from = "anwenden", optional = true }
 leitlinien = "einlesen"
 hinweise = { from = ["hinweise", "previous"], optional = true }
 
 [state.answer_schema]
-required = ["ersetzungen", "email_neu"]
+required = ["ersetzungen", "email_neu", "kept"]
+
+# Einwände des HR-Lesers, die der Brief nicht aufnimmt: Nummer aus dem
+# Befund und Grund; sonst leer. Pflicht wie email_neu, damit keine Angabe
+# einer früheren Runde stehen bleibt.
+[state.answer_schema.properties.kept]
+type = "array"
+
+[state.answer_schema.properties.kept.items]
+type = "object"
+required = ["number", "reason"]
+additionalProperties = false
+
+[state.answer_schema.properties.kept.items.properties]
+number = { type = "integer", minimum = 1 }
+reason = { type = "string", minLength = 1, pattern = "\\S" }
 
 # Leer nur, wenn die Runde allein die E-Mail ändert; leer und
 # email_neu null ist ein Befund von anwenden.
@@ -1049,6 +1135,7 @@ context = [
   { use = "hint_findings" }, { use = "resume_changes" },
   { use = "freigabe_anschreiben" }, { use = "letter_notes" },
   { use = "blind_notes" }, { use = "blind_notice" },
+  { use = "blind_objections" }, { use = "kept_objections" },
   { use = "freigabe_markdown" },
 ]
 # Die Zeile zur E-Mail richtet sich zuerst nach bogen: Bei bogen null
@@ -1067,6 +1154,8 @@ letter_notes = { from = "letter_check_result", optional = true }
 # auswahl_ablage und letter_hint leeren.
 blind_notes = { from = "blind_result", optional = true }
 blind_findings = { from = "blind_result", optional = true }
+blind_objections = { from = "blind_result", optional = true }
+kept_objections = { from = "anwenden", optional = true }
 
 # aendern und brief_aendern verlangen einen Hinweis; ki-dev weist die
 # Antwort sonst ab, und der Lauf bleibt am Halt.
@@ -1332,6 +1421,20 @@ source = "blind_result"
 event = "gave_up"
 target = "freigabe"
 hint = "Auch die zweite Antwort abgewiesen, Freigabe mit Meldung"
+
+# Offene Einwände des Lesers gehen in die Korrektur, solange reader_rounds
+# eine Runde frei lässt; danach laufen die Kontrollen wie zuvor.
+[[transition]]
+source = "blind_result"
+event = "ueberarbeiten"
+target = "ueberarbeitung"
+hint = "Einwände des HR-Lesers an den Schreiber, nur Ersetzungen"
+
+[[transition]]
+source = "blind_result"
+event = "nachbessern"
+target = "nachbesserung"
+hint = "Einwände des HR-Lesers an den Korrektor, nur Ersetzungen"
 
 # Ein Alarm führt höchstens einmal zur Korrektur, danach zur Freigabe.
 [[transition]]

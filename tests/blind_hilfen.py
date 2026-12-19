@@ -10,9 +10,13 @@ VORLAGEN = Path(__file__).resolve().parent.parent / "templates" / "bewerbung"
 BLIND_TEXT = (VORLAGEN / "blind-read.txt").read_text("utf-8")
 
 
-def _blind_read(zitate=None, **texte):
+def _einwand(text, quote="", decided=None):
+    return {"text": text, "quote": quote, "decided": decided}
+
+
+def _blind_read(zitate=None, einwaende=(), **texte):
     """Antwort des Lesers: je Frage ein Text und die Zitate aus ``zitate``
-    (id → Liste), ohne Angabe keine."""
+    (id → Liste), ohne Angabe keine; ``einwaende`` aus ``_einwand``."""
     zitate = zitate or {}
     antworten = [
         {
@@ -22,7 +26,10 @@ def _blind_read(zitate=None, **texte):
         }
         for frage in read_blind_questions()
     ]
-    return {"event": "done", "blind_answers": antworten}
+    return {
+        "event": "done", "blind_answers": antworten,
+        "objections": list(einwaende),
+    }
 
 
 # Genug Antworten für jeden Durchgang eines Tests, in dem niemand auf den

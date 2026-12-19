@@ -235,7 +235,7 @@ def test_befund_zu_plaetzen_geht_vor_den_floskeln(tmp_path):
 def _ersetzung(alt, neu):
     return {
         "event": "done", "ersetzungen": [{"alt": alt, "neu": neu}],
-        "email_neu": None,
+        "email_neu": None, "kept": [],
     }
 
 

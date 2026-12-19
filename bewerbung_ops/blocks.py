@@ -11,7 +11,10 @@ from .blind_blocks import (
     blind_letter,
     blind_notes,
     blind_notice,
+    blind_objections,
     blind_questions,
+    decided_points,
+    kept_objections,
 )
 from .block_teile import befundliste as _befundliste
 from .email import AUSGESCHLOSSEN
@@ -364,6 +367,9 @@ BLOCKS = {
     "blind_findings": blind_findings,
     "blind_notes": blind_notes,
     "blind_notice": blind_notice,
+    "blind_objections": blind_objections,
+    "decided_points": decided_points,
+    "kept_objections": kept_objections,
     "freigabe_anschreiben": _freigabe_anschreiben,
     "freigabe_markdown": _freigabe_markdown,
     "job_title": job_title,

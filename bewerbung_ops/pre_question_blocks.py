@@ -1,8 +1,10 @@
 """Kontextblöcke zu den Vorabfragen an den Menschen.
 
 ``earlier_answers`` und ``suggestion_findings`` gehen an den Frage-Aufruf,
-``proposed_questions`` und ``pre_answer_findings`` an den Halt,
-``pre_answers`` an Schreiber und Korrektor. Wie ``blocks`` importiert
+``proposed_questions`` an den Halt, ``answers_to_tune`` und
+``wording_findings`` an die Abstimmung, ``wording_proposals`` an deren Halt,
+``pre_answer_findings`` an beide Halte und ``pre_answers`` an Schreiber und
+Korrektor. Wie ``blocks`` importiert
 dieses Modul kein ki_dev.
 """
 
@@ -16,6 +18,8 @@ NO_REASON = (
 )
 OMITTED = "weggelassen: nimm dazu nichts an."
 NO_SUGGESTION = "Kein Vorschlag mit gültiger Fundstelle."
+VERDICTS = {"carries": "trägt im Brief", "weak": "trägt noch nicht"}
+NOTHING_MISSING = "nichts"
 
 
 def _indented(text, spaces=4):
@@ -44,6 +48,10 @@ def earlier_answers(turn):
             "", "Frage:", "", *_indented(entry["question"]),
             "", "Antwort:", "", *_indented(entry["answer"]),
         ]
+        if "wording" in entry:
+            lines += [
+                "", "Bestätigte Fassung:", "", *_indented(entry["wording"]),
+            ]
     return lines
 
 
@@ -71,6 +79,58 @@ def proposed_questions(turn):
                 "", f"Fundstelle: {suggestion['origin']}",
                 "", *_indented(_value(suggestion["value"]), 8),
             ]
+    return lines
+
+
+def answers_to_tune(turn):
+    """Jede Frage mit Vorschlägen und der Antwort des Menschen."""
+    lines = ["", "## Fragen und Antworten des Menschen"]
+    pairs = zip(
+        turn.data["pre_questions"], turn.data["pre_drafts"], strict=True
+    )
+    for number, (question, draft) in enumerate(pairs, 1):
+        lines += [
+            "", f"Frage {number} ({question['kind']}):",
+            "", *_indented(question["text"]),
+        ]
+        for suggestion in question["suggestions"]:
+            lines += [
+                "", f"Vorschlag, Fundstelle {suggestion['origin']}:",
+                "", *_indented(suggestion["text"]),
+            ]
+        if draft["answer"] is None:
+            lines += ["", "Weggelassen; keine Abstimmung."]
+            continue
+        label = (
+            "Eigener Text des Menschen, abzustimmen:" if draft["own"]
+            else "Gewählter Vorschlag; keine Abstimmung:"
+        )
+        lines += ["", label, "", *_indented(draft["answer"])]
+    return lines
+
+
+def wording_findings(turn):
+    return befundliste(
+        "## Befunde zu deiner letzten Antwort",
+        turn.data.get("wording_findings"),
+    )
+
+
+def wording_proposals(turn):
+    """Je eigenem Text die Antwort, das Urteil und die Fassung."""
+    lines = ["", "## Abstimmung deiner Antworten"]
+    for wording in turn.data["pre_wordings"]:
+        draft = turn.data["pre_drafts"][wording["number"] - 1]
+        missing = wording["missing"].strip() or NOTHING_MISSING
+        lines += [
+            "", f"Frage {wording['number']} ({draft['kind']}):",
+            "", *_indented(draft["question"]),
+            "", "Deine Antwort:", "", *_indented(draft["answer"]),
+            "", f"Urteil: {VERDICTS[wording['verdict']]}",
+            "", "Grund:", "", *_indented(wording["reason"]),
+            "", "Es fehlt:", "", *_indented(missing),
+            "", "Fassung:", "", *_indented(wording["wording"]),
+        ]
     return lines
 
 

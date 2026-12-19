@@ -21,11 +21,14 @@ from .claim_blocks import confirmation_findings, unsupported_claims
 from .email import AUSGESCHLOSSEN
 from .letter_check_blocks import letter_notes, letter_questions
 from .pre_question_blocks import (
+    answers_to_tune,
     earlier_answers,
     pre_answer_findings,
     pre_answers,
     proposed_questions,
     suggestion_findings,
+    wording_findings,
+    wording_proposals,
 )
 from .previous import keeps_letter
 from .question_blocks import (
@@ -46,6 +49,7 @@ def _stelle(turn):
 # Die Leitlinien je Zustand; der Korrektor bekommt die des Schreibers.
 GUIDELINE_ROLES = {
     "auswahl": "auswaehler", "pre_questions": "auswaehler",
+    "wording": "auswaehler",
     "brief": "schreiber",
     "ueberarbeitung": "schreiber", "nachbesserung": "schreiber",
 }
@@ -366,6 +370,9 @@ BLOCKS = {
     "proposed_questions": proposed_questions,
     "pre_answer_findings": pre_answer_findings,
     "pre_answers": pre_answers,
+    "answers_to_tune": answers_to_tune,
+    "wording_findings": wording_findings,
+    "wording_proposals": wording_proposals,
 }
 
 

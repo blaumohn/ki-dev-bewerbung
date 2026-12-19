@@ -1,0 +1,15 @@
+Unten steht zu jeder Antwort mit eigenem Text ein Urteil und eine Fassung.
+
+Entscheide zu jeder Nummer unten: Fassung bestätigen, eigenen Text nennen
+oder die Frage weglassen. Ein eigener Text gilt so, wie du ihn schreibst,
+ohne weiteres Urteil. Erst danach legt das Paket deine Antworten im
+Datenordner unter antworten/ ab; in den Brief geht die bestätigte Fassung.
+
+Antworte mit genau einem JSON-Objekt, etwa:
+- {"event": "answered", "answers": [{"number": 1, "confirm": true}]}
+  bestätigt die Fassung zu Frage 1
+- {"event": "answered", "answers": [{"number": 1, "text": "Ich …"}, {"number": 2, "omit": true}]}
+  ersetzt die Fassung zu Frage 1 und lässt Frage 2 weg
+
+Jede Nummer unten steht genau einmal in der Liste. Fehlt eine oder gibt es sie
+nicht, fragt der Lauf erneut.

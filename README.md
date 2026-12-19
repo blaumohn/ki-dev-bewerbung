@@ -262,10 +262,10 @@ Fragen vor, die dein Urteil brauchen: genau eine zur Motivation, freiwillig
 eine zum tragenden Beleg und eine zum stärksten Einwand eines HR-Lesers. Zu
 jeder Frage stehen zwei bis drei Vorschläge mit Fundstelle und dem Wert dort.
 Die Fundstelle (`source`) ist ein Verweis in deine Lebenslauf-Daten, eine
-bestätigte Angabe oder eine frühere Antwort im Wortlaut; das Programm prüft
-sie. Ist eine ungültig, schlägt die Rolle einmal erneut vor, danach entfällt
-nur der ungültige Vorschlag. Du antwortest je Frage mit der Nummer eines
-Vorschlags oder mit eigenem Text:
+bestätigte Angabe oder eine frühere Antwort oder deren bestätigte Fassung im
+Wortlaut; das Programm prüft sie. Ist eine ungültig, schlägt die Rolle einmal
+erneut vor, danach entfällt nur der ungültige Vorschlag. Du antwortest je Frage
+mit der Nummer eines Vorschlags oder mit eigenem Text:
 
 ```bash
 ki-dev -f bewerbung.toml resume 0001 --answer '{"event": "answered", "answers": [{"number": 1, "suggestion": 2}, {"number": 2, "text": "…"}]}' --runs-dir DATENORDNER/laeufe
@@ -273,10 +273,28 @@ ki-dev -f bewerbung.toml resume 0001 --answer '{"event": "answered", "answers": 
 
 Eine nicht genannte Frage ist weggelassen; ohne Antwort zur Motivation nennt
 der Brief keinen Grund. Eine unbekannte oder doppelte Nummer schreibt nichts,
-der Lauf fragt erneut. Die Antworten gehen an Schreiber und Korrektor, gelten
-im Lauf als bestätigte Angaben und liegen unter
-`DATENORDNER/antworten/NNNN.yaml` mit `kind`, `question`, `answer` und
-`title`. Der Startbefehl kopiert `antworten/*.yaml` nach `eingabe/antworten/`;
+der Lauf fragt erneut.
+
+Hast du eine Frage mit eigenem Text beantwortet, stimmt der Lauf die Antwort
+mit dir ab, bevor geschrieben wird. Eine frische Sitzung des Auswählers
+urteilt, ob sie im Brief trägt, nennt Grund und Fehlendes und legt eine
+Fassung in ein bis zwei Sätzen vor. Passen ihre Nummern nicht zu deinen
+Antworten, antwortet sie einmal erneut; danach hält der Lauf mit Fehler. Am
+zweiten Halt (`pre_wording`) entscheidest du zu jeder gezeigten Nummer:
+
+```bash
+ki-dev -f bewerbung.toml resume 0001 --answer '{"event": "answered", "answers": [{"number": 1, "confirm": true}, {"number": 2, "text": "…"}, {"number": 3, "omit": true}]}' --runs-dir DATENORDNER/laeufe
+```
+
+`confirm` übernimmt die Fassung, `text` ersetzt sie ohne weiteres Urteil,
+`omit` lässt die Frage weg. Fehlt eine Nummer oder gibt es sie nicht, fragt
+der Lauf erneut. Gewählte Vorschläge und weggelassene Fragen brauchen keine
+Abstimmung; ohne eigenen Text gibt es keinen zweiten Halt.
+
+Abgelegt wird erst nach dem letzten Halt. Die Antworten gehen an Schreiber und
+Korrektor, zu eigenem Text als bestätigte Fassung, gelten so im Lauf als
+bestätigte Angaben und liegen unter `DATENORDNER/antworten/NNNN.yaml` mit
+`kind`, `question`, `answer`, `title` und zu eigenem Text `wording`. Der Startbefehl kopiert `antworten/*.yaml` nach `eingabe/antworten/`;
 die nächste Bewerbung schlägt eine passende Antwort als erste vor. Nach einer
 Korrektur der Auswahl oder einem Hinweis fragt der Lauf nicht erneut. Ohne
 Anschreiben und bei `revise --nur-pruefen` oder `--brief` gibt es keine

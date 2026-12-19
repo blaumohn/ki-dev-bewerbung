@@ -3,7 +3,8 @@
 Eine frische Sitzung des Auswählers schlägt Fragen mit Antworten aus den
 Daten des Menschen vor (``proposal``). ``question_gate`` lässt das je Lauf
 einmal zu, ``check_suggestions`` prüft die Fundstellen, ``store_answers``
-legt die Antworten des Menschen unter ``antworten/`` ab.
+nimmt die Antworten des Menschen an. Eigener Text geht zuerst in die
+Abstimmung (``wordings``); ``store_drafts`` legt unter ``antworten/`` ab.
 """
 
 from pathlib import Path
@@ -34,6 +35,8 @@ ANSWERS_SCHEMA = {
             },
             "question": _TEXT,
             "answer": _TEXT,
+            # Die bestätigte Fassung zu eigenem Text.
+            "wording": _TEXT,
             "title": {
                 "type": ["string", "null"], "minLength": 1,
                 "description": "Titel oder null erwartet",
@@ -66,7 +69,8 @@ def check_suggestions(context):
     """Die Fundstelle jedes Vorschlags prüfen.
 
     ``source`` ist ein Verweis in die Lebenslauf-Daten, eine bestätigte
-    Angabe im Wortlaut oder eine frühere Antwort im Wortlaut. Bei der ersten
+    Angabe im Wortlaut oder eine frühere Antwort oder deren Fassung im
+    Wortlaut. Bei der ersten
     Antwort mit ungültiger ``source`` ist das Ereignis ``rejected``, und die
     Rolle antwortet einmal erneut. Danach entfallen nur die Vorschläge ohne
     gültige ``source``; die Frage bleibt (``done``). ``pre_questions`` nennt
@@ -107,7 +111,7 @@ def _locate(source, data):
         return {"origin": CONFIRMED_ORIGIN, "value": source}
     # Die neueste frühere Bewerbung zuerst.
     for entry in reversed(data["earlier_answers"]):
-        if entry["answer"] == source:
+        if source in (entry["answer"], entry.get("wording")):
             return {"origin": _earlier_origin(entry), "value": source}
     found = aufloesen(data["lebenslauf_daten"], source)
     # Ein leerer Weg wäre die ganze Datei und keine Fundstelle.
@@ -126,49 +130,94 @@ def _source_message(kind, suggestion):
     return (
         f"Frage {kind}: Die source „{suggestion['source']}“ zum Vorschlag "
         f"„{suggestion['text']}“ ist weder ein Verweis in die "
-        "Lebenslauf-Daten noch eine bestätigte Angabe oder frühere Antwort "
-        "im Wortlaut."
+        "Lebenslauf-Daten noch eine bestätigte Angabe oder eine frühere "
+        "Antwort oder deren bestätigte Fassung im Wortlaut."
     )
 
 
 def store_answers(context):
-    """Die Antworten des Menschen ablegen und je Frage festhalten.
+    """Die Antworten des Menschen annehmen.
 
     Je Frage nennt eine Antwort die Nummer eines Vorschlags oder einen
     eigenen Text; eine nicht genannte Frage gilt als weggelassen
     (``answer`` ``None``). Eine unbekannte, doppelte oder nicht ganzzahlige
-    Nummer ist ``unclear``, und nichts wird geschrieben. Sonst gehen die
-    Antworten mit Art, Frage und Titel der Bewerbung in ``answers_file`` und
-    gelten im Lauf als bestätigte Angaben.
+    Nummer ist ``unclear``, und nichts wird geschrieben. Mit eigenem Text ist
+    das Ereignis ``tune``: Die Antworten stehen als ``pre_drafts`` für die
+    Abstimmung bereit, abgelegt wird noch nichts. Sonst legt
+    ``store_drafts`` sie ab (``done``).
     """
     data = context.inputs
     questions, answers = data["pre_questions"], data["answers"]
+    pending = {
+        "pre_answers": data["pre_answers"],
+        "confirmed_claims": data["confirmed_claims"],
+        "pre_drafts": [], "wording_findings": [], "wording_rejections": 0,
+    }
     problem = _number_problem(questions, answers)
     if problem:
         return {
-            "event": "unclear", "pre_answer_findings": [problem],
-            "pre_answers": data["pre_answers"],
-            "confirmed_claims": data["confirmed_claims"],
+            **pending, "event": "unclear", "pre_answer_findings": [problem],
         }
-    texts = {
-        a["number"]: _answer_text(questions[a["number"] - 1], a)
-        for a in answers
-    }
-    asked = [
-        {
-            "kind": q["kind"], "question": q["text"],
-            "answer": texts.get(number),
-        }
-        for number, q in enumerate(questions, 1)
-    ]
-    given = [entry for entry in asked if entry["answer"] is not None]
-    _append_answers(Path(data["answers_file"]), given, data["bewerbung"])
+    drafts = _drafts(questions, answers)
+    pending.update(pre_drafts=drafts, pre_answer_findings=[])
+    if any(draft["own"] for draft in drafts):
+        return {**pending, "event": "tune"}
+    return {**pending, **store_drafts(data, drafts), "event": "done"}
+
+
+def _drafts(questions, answers):
+    """Je Frage die Antwort; ``own`` heißt eigener Text des Menschen."""
+    given = {a["number"]: a for a in answers}
+    drafts = []
+    for number, question in enumerate(questions, 1):
+        answer = given.get(number)
+        drafts.append({
+            "kind": question["kind"], "question": question["text"],
+            "answer": (
+                None if answer is None else _answer_text(question, answer)
+            ),
+            "wording": None,
+            "own": answer is not None and "text" in answer,
+        })
+    return drafts
+
+
+def store_drafts(data, drafts):
+    """Die Antworten ablegen und je Frage für den Lauf festhalten.
+
+    ``answers_file`` bekommt je beantworteter Frage die Antwort, zu eigenem
+    Text auch die bestätigte Fassung (``wording``). Für den Lauf zählt die
+    Fassung, ohne eine die Antwort: Sie steht in ``pre_answers`` und gilt
+    als bestätigte Angabe.
+    """
+    given = [draft for draft in drafts if draft["answer"] is not None]
+    _append_answers(
+        Path(data["answers_file"]), [_entry(d) for d in given],
+        data["bewerbung"],
+    )
     return {
-        "event": "done", "pre_answer_findings": [], "pre_answers": asked,
+        "pre_answers": [
+            {
+                "kind": d["kind"], "question": d["question"],
+                "answer": _final_text(d),
+            }
+            for d in drafts
+        ],
         "confirmed_claims": extend_claims(
-            data["confirmed_claims"], [entry["answer"] for entry in given]
+            data["confirmed_claims"], [_final_text(d) for d in given]
         ),
     }
+
+
+def _entry(draft):
+    entry = {key: draft[key] for key in ("kind", "question", "answer")}
+    if draft["wording"] is not None:
+        entry["wording"] = draft["wording"]
+    return entry
+
+
+def _final_text(draft):
+    return draft["answer"] if draft["wording"] is None else draft["wording"]
 
 
 def _number_problem(questions, answers):

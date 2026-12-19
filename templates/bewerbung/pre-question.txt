@@ -4,7 +4,9 @@ Nummer, dazu Vorschläge mit Nummer und dem Wert an ihrer Fundstelle.
 Beantworte jede Frage mit der Nummer eines Vorschlags oder mit eigenem Text
 (Stichworte genügen). Eine Frage, die du nicht nennst, gilt als weggelassen:
 Der Brief sagt dazu nichts, ohne Antwort zur Motivation nennt er keinen
-Grund. Jede Antwort gilt in diesem Lauf als bestätigte Angabe; das Paket legt
+Grund. Zu eigenem Text bekommst du zuerst ein Urteil und eine Fassung, die du
+bestätigst, änderst oder weglässt. Jede Antwort, zu eigenem Text die
+bestätigte Fassung, gilt in diesem Lauf als bestätigte Angabe; das Paket legt
 sie im Datenordner unter antworten/ ab und schlägt sie dir bei der nächsten
 Bewerbung wieder vor.
 

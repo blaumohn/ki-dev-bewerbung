@@ -23,7 +23,7 @@ Vorschläge:
   - einen Verweis in die Lebenslauf-Daten wie datei:weg.zum.eintrag
     (Listenpositionen ab 0, ohne .yaml), oder
   - eine bestätigte Angabe im Wortlaut, oder
-  - eine frühere Antwort im Wortlaut.
+  - eine frühere Antwort oder deren bestätigte Fassung im Wortlaut.
 - Das Programm prüft jede source.
 - Stelle die Frage auf Deutsch.
 

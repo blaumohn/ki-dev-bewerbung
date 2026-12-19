@@ -22,11 +22,11 @@ from bewerbung_ops.pre_questions import question_gate
 
 FRAGEN_TEXT = (VORLAGEN / "pre-questions.txt").read_text("utf-8")
 GRUND = "Ich nenne Grund 1."
-EIGENES = "Stichworte: lange Cluster betrieben."
+EINWAND_GRUND = "Ich habe gelernt."
 EINWAND = {
     "text": "Wie erklärst du die Lücke?",
     "suggestions": [
-        {"text": "Ich habe gelernt.", "source": "lebenslauf:kenntnisse"},
+        {"text": EINWAND_GRUND, "source": "lebenslauf:kenntnisse"},
         {"text": "Ich war frei tätig.", "source": "lebenslauf:berufserfahrung"},
     ],
 }
@@ -93,11 +93,11 @@ def test_every_suggestion_shows_source_and_value_there(fall):
     assert erste in meldung
 
 
-def test_chosen_suggestion_and_own_text_are_stored_and_reach_writer(fall):
+def test_chosen_suggestions_are_stored_and_reach_writer(fall):
     _halt(fall)
 
     status = fall.beantworte_vorab(
-        {"number": 1, "suggestion": 1}, {"number": 2, "text": EIGENES},
+        {"number": 1, "suggestion": 1}, {"number": 2, "suggestion": 1},
     )
 
     assert status["state"] == "freigabe"
@@ -108,21 +108,21 @@ def test_chosen_suggestion_and_own_text_are_stored_and_reach_writer(fall):
         },
         {
             "kind": "objection", "question": EINWAND["text"],
-            "answer": EIGENES, "title": None,
+            "answer": EINWAND_GRUND, "title": None,
         },
     ]
     block = _schreiber(fall).partition(
         "## Antworten des Menschen vor dem Schreiben"
     )[2]
     assert f"    {GRUND}" in block
-    assert f"    {EIGENES}" in block
+    assert f"    {EINWAND_GRUND}" in block
     assert not fall.confirmed_file.exists()
 
 
 def test_omitted_motivation_reaches_writer_with_no_reason_rule(fall):
     _halt(fall)
 
-    fall.beantworte_vorab({"number": 2, "text": EIGENES})
+    fall.beantworte_vorab({"number": 2, "suggestion": 1})
 
     uebergabe = _schreiber(fall)
     assert "weggelassen: Nenne im Brief keinen Grund" in uebergabe

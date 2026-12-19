@@ -44,8 +44,10 @@
 # danach steht er in der Freigabe.
 # Vor dem ersten Brief eines Laufs schlägt eine frische Sitzung des
 # Auswählers bis zu drei Fragen mit Antworten aus den Daten vor; der Mensch
-# wählt, schreibt selbst oder lässt weg. Die Antworten gehen an den
-# Schreiber und nach antworten/ im Datenordner.
+# wählt, schreibt selbst oder lässt weg. Zu eigenem Text urteilt eine
+# weitere frische Sitzung des Auswählers und legt eine Fassung vor, die der
+# Mensch bestätigt, ändert oder weglässt (eine Runde). Danach gehen die
+# Antworten an den Schreiber und nach antworten/ im Datenordner.
 name = "bewerbung"
 ops = "./bewerbung_ops"
 start = "einlesen"
@@ -58,10 +60,11 @@ events = [
   "ueberarbeiten", "nachbessern", "freigeben", "ablehnen", "aendern",
   "gemerkt", "brief_aendern", "no_letter", "unclear", "question", "ask_human", "limit_reached", "answered",
   "with_letter", "revise", "select", "check_only", "keep_letter", "rejected",
-  "gave_up", "ask_first", "skip_questions",
+  "gave_up", "ask_first", "skip_questions", "tune",
 ]
 operations = [
   "question_gate", "check_suggestions", "store_answers",
+  "check_wordings", "store_wordings",
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
   "merken", "remember_letter_hint", "release", "confirm_named", "check_questions", "answer_questions", "turn", "ask",
   "letter_gate", "evaluate_letter_check", "load_previous",
@@ -80,6 +83,7 @@ context = [
   "language", "resume_changes",
   "job_title", "leitlinien", "earlier_answers", "suggestion_findings",
   "proposed_questions", "pre_answer_findings", "pre_answers",
+  "answers_to_tune", "wording_findings", "wording_proposals",
 ]
 
 [roles.auswaehler]
@@ -264,12 +268,41 @@ output.suggestion_findings = ["suggestion_findings"]
 output.suggestion_rejections = ["suggestion_rejections"]
 events = ["done", "rejected"]
 
-# Legt die Antworten des Menschen in answers_file ab; sie gelten im Lauf als
-# bestätigte Angaben. Eine unbekannte oder doppelte Nummer ist unclear.
+# Nimmt die Antworten des Menschen an. Mit eigenem Text tune: erst die
+# Abstimmung, abgelegt wird noch nichts. Sonst legt sie in answers_file ab;
+# die Antworten gelten im Lauf als bestätigte Angaben. Eine unbekannte oder
+# doppelte Nummer ist unclear.
 [op.store_answers]
 do = "store_answers"
 input = [
   "pre_questions", "answers", "answers_file", "bewerbung",
+  "confirmed_claims", "pre_answers",
+]
+output.pre_answers = ["pre_answers"]
+output.pre_answer_findings = ["pre_answer_findings"]
+output.confirmed_claims = ["confirmed_claims"]
+output.pre_drafts = ["pre_drafts"]
+output.wording_findings = ["wording_findings"]
+output.wording_rejections = ["wording_rejections"]
+events = ["done", "tune", "unclear"]
+
+# Je eigenem Text genau eine Beurteilung. Beim ersten Fehler rejected: Die
+# Rolle antwortet einmal erneut; beim zweiten hält der Lauf mit Fehler.
+[op.check_wordings]
+do = "check_wordings"
+input = ["wordings", "pre_drafts", "wording_rejections"]
+output.pre_wordings = ["pre_wordings"]
+output.wording_findings = ["wording_findings"]
+output.wording_rejections = ["wording_rejections"]
+events = ["done", "rejected"]
+
+# Legt ab, was der Mensch bestätigt oder geändert hat; die Fassung gilt im
+# Lauf als bestätigte Angabe. Jede Nummer der Abstimmung genau einmal,
+# sonst unclear.
+[op.store_wordings]
+do = "store_wordings"
+input = [
+  "pre_drafts", "pre_wordings", "answers", "answers_file", "bewerbung",
   "confirmed_claims", "pre_answers",
 ]
 output.pre_answers = ["pre_answers"]
@@ -786,6 +819,104 @@ kind = "work"
 operation = [{ do = "store_answers", repeatable = true }]
 
 [[state]]
+id = "wording"
+kind = "work"
+actor = "Auswähler"
+
+# Eigene frische Sitzung: Sie bekommt Fragen, Vorschläge und Antworten als
+# Kontext.
+[[state.operation]]
+do = "turn"
+role = "auswaehler"
+session = "fresh"
+template = "wording"
+context = [
+  { use = "leitlinien" },
+  { use = "stelle" }, { use = "language" }, { use = "selection_files" },
+  { use = "fassung" }, { use = "belege" },
+  { use = "confirmed_claims" }, { use = "decided_points" },
+  { use = "answers_to_tune" }, { use = "wording_findings" },
+]
+[state.operation.input]
+leitlinien = "einlesen"
+stelle = "einlesen"
+selection_files = "einlesen"
+confirmed_claims = "einlesen"
+decided_points = "einlesen"
+pre_questions = "suggestion_check"
+pre_drafts = "pre_answering"
+wording_findings = { from = "wording_check", optional = true }
+fassung = "auswahl_ablage"
+sprache = "auswahl_ablage"
+vorschlag = ["auswahl", "previous"]
+
+# Ob die Nummern zu den eigenen Texten passen, prüft check_wordings.
+[state.answer_schema]
+required = ["wordings"]
+
+[state.answer_schema.properties.wordings]
+type = "array"
+
+[state.answer_schema.properties.wordings.items]
+type = "object"
+required = ["number", "verdict", "reason", "missing", "wording"]
+additionalProperties = false
+
+[state.answer_schema.properties.wordings.items.properties]
+number = { type = "integer", minimum = 1 }
+verdict = { enum = ["carries", "weak"] }
+reason = { type = "string", minLength = 1, pattern = "\\S" }
+# Leer, wenn nichts fehlt.
+missing = { type = "string" }
+wording = { type = "string", minLength = 1, pattern = "\\S" }
+
+[[state]]
+id = "wording_check"
+kind = "work"
+operation = [{ do = "check_wordings", repeatable = true }]
+
+[[state]]
+id = "pre_wording"
+kind = "wait"
+actor = "Mensch"
+
+# Je Nummer bestätigen, eigener Text oder weglassen; ob jede Nummer genau
+# einmal vorkommt, prüft store_wordings.
+[[state.operation]]
+do = "ask"
+template = "pre-wording"
+context = [{ use = "wording_proposals" }, { use = "pre_answer_findings" }]
+[state.operation.input]
+pre_drafts = "pre_answering"
+pre_wordings = "wording_check"
+pre_answer_findings = { from = "wording_answering", optional = true }
+
+[state.answer_schema]
+required = ["answers"]
+
+[state.answer_schema.properties.answers]
+type = "array"
+
+[state.answer_schema.properties.answers.items]
+type = "object"
+required = ["number"]
+additionalProperties = false
+oneOf = [
+  { required = ["confirm"] }, { required = ["text"] }, { required = ["omit"] },
+]
+
+[state.answer_schema.properties.answers.items.properties]
+number = { type = "integer", minimum = 1 }
+confirm = { const = true }
+omit = { const = true }
+text = { type = "string", minLength = 1, pattern = "\\S" }
+
+[[state]]
+id = "wording_answering"
+kind = "work"
+operation = [{ do = "store_wordings", repeatable = true }]
+
+[[state]]
 id = "brief"
 kind = "work"
 actor = "Schreiber"
@@ -812,7 +943,7 @@ vorlage = "einlesen"
 confirmed_claims = "einlesen"
 questions_asked = "einlesen"
 answered_questions = { from = "answering", optional = true }
-pre_answers = { from = ["einlesen", "pre_answering"], optional = true }
+pre_answers = { from = ["einlesen", "pre_answering", "wording_answering"], optional = true }
 question_findings = { from = "question_check", optional = true }
 previous = { from = "einlesen", optional = true }
 bogen = ["auswahl", "previous"]
@@ -1141,7 +1272,7 @@ context = [
   { use = "job_title" }, { use = "pre_answers" },
 ]
 [state.operation.input]
-pre_answers = { from = ["einlesen", "pre_answering"], optional = true }
+pre_answers = { from = ["einlesen", "pre_answering", "wording_answering"], optional = true }
 stelle = "einlesen"
 confirmed_claims = "einlesen"
 vorschlag = ["auswahl", "previous"]
@@ -1231,7 +1362,7 @@ context = [
   { use = "job_title" }, { use = "pre_answers" },
 ]
 [state.operation.input]
-pre_answers = { from = ["einlesen", "pre_answering"], optional = true }
+pre_answers = { from = ["einlesen", "pre_answering", "wording_answering"], optional = true }
 stelle = "einlesen"
 confirmed_claims = "einlesen"
 vorschlag = ["auswahl", "previous"]
@@ -1482,6 +1613,47 @@ source = "pre_answering"
 event = "unclear"
 target = "pre_question"
 hint = "Nummer ungültig, erneut fragen"
+
+[[transition]]
+source = "pre_answering"
+event = "tune"
+target = "wording"
+hint = "Eigene Antwort abstimmen"
+
+[[transition]]
+source = "wording"
+event = "done"
+target = "wording_check"
+
+[[transition]]
+source = "wording_check"
+event = "rejected"
+target = "wording"
+hint = "Unpassende Nummern, einmal erneut beurteilen"
+
+[[transition]]
+source = "wording_check"
+event = "done"
+target = "pre_wording"
+hint = "Fassung an den Menschen"
+
+[[transition]]
+source = "pre_wording"
+event = "answered"
+target = "wording_answering"
+hint = "Entscheidung ablegen"
+
+[[transition]]
+source = "wording_answering"
+event = "done"
+target = "brief"
+hint = "Bestätigte Fassung an den Schreiber"
+
+[[transition]]
+source = "wording_answering"
+event = "unclear"
+target = "pre_wording"
+hint = "Nummer ungültig oder fehlt, erneut fragen"
 
 # Der vorhandene Brief gehört zum gewählten Bogen; kein neuer Entwurf.
 [[transition]]

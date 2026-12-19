@@ -52,6 +52,8 @@ from .store import (
     hinweise_merken,
     schreiben,
 )
+from .wordings import check_wordings as check_wordings
+from .wordings import store_wordings as store_wordings
 
 
 def auswahl_ablegen(context):

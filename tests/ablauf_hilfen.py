@@ -10,6 +10,7 @@ from pathlib import Path
 import yaml
 from blind_hilfen import OHNE_EINDRUCK
 from eingabe_hilfen import _ablauf_schreiben, _sprachen_schreiben
+from vorab_hilfen import VORAB, VorabHalt, _mit_vorab, mit_vorab  # noqa: F401
 
 from bewerbung_ops.anschreiben import (
     plaetze,
@@ -110,7 +111,7 @@ PUNKTE = "lebenslauf:berufserfahrung.0.stellen.0.punkte"
 
 
 @dataclass
-class Fall:
+class Fall(VorabHalt):
     """Fallordner, Vorgang und Umgebung eines Testlaufs."""
 
     ordner: Path
@@ -143,10 +144,14 @@ class Fall:
 
     def starte(self, *antworten, schreiber=None, pruefer=(OHNE_BEFUND,),
                korrektor=(), letter_checker=OHNE_ALARM,
-               blind_reader=OHNE_EINDRUCK, ordner=None):
+               blind_reader=OHNE_EINDRUCK, ordner=None, vorab=True,
+               vorab_nach=None):
         """Lauf mit den Antworten von Auswahl, Schreiber, Prüfer,
         Korrektor, Brief-Leser (ohne Angabe ohne Alarm) und Leser ohne
         Vorwissen.
+
+        Die Vorabfragen (``vorab``, ``vorab_nach``: ``_mit_vorab``) gehen
+        mit allem weggelassen weiter; nur bei ``vorab=True``.
 
         Eine Antwort aus ``_antwort`` trägt die Plätze ihres Briefs mit;
         ohne ``schreiber`` füllt der Schreiber jedes Mal die Plätze der
@@ -163,6 +168,7 @@ class Fall:
             schreiber = [
                 _brief(mit_bogen[-1]["anschreiben"].get("plaetze", {}))
             ] * len(antworten) if mit_bogen else []
+        auswahl = _mit_vorab(auswahl, self.ordner, vorab, vorab_nach)
         rollen = {
             "auswaehler": auswahl, "schreiber": schreiber,
             "pruefer": pruefer, "korrektor": korrektor,
@@ -170,10 +176,13 @@ class Fall:
             "blind_reader": blind_reader,
         }
         profil.write_text(_profil(self.ordner, rollen), "utf-8")
-        return self.rufe(
+        status = self.rufe(
             "start", self.bead, "--profile", str(profil),
             "--run-id", "lauf", ordner=ordner,
         )
+        if vorab is True and status["state"] == "pre_question":
+            return self.beantworte_vorab()
+        return status
 
     def antworte(self, ereignis):
         return self.rufe(

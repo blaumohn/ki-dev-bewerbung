@@ -105,7 +105,8 @@ def test_muster_profil_hat_sechs_rollen_mit_kommentar(tmp_path):
     profil = load_profile(ziel)
     assert set(rollen) <= set(tomllib.loads(text))
     assert profil.container == {}
-    # Eine Runde ohne Befund (5), eine Korrekturrunde (2), ein Hinweis (5)
-    # und Reserve für zwei Fehlschläge (je 1).
-    assert tomllib.loads(text)["limits"]["max_agent_calls"] == 5 + 2 + 4 + 5 + 2
-    assert "16 + 2 = 18" in text
+    # Eine Runde ohne Befund (5), die Vorabfragen (1), eine Korrekturrunde
+    # (2), eine des Lesers (4), ein Hinweis (5) und zwei Fehlschläge (je 1).
+    limit = tomllib.loads(text)["limits"]["max_agent_calls"]
+    assert limit == 5 + 1 + 2 + 4 + 5 + 2
+    assert "17 + 2 = 19" in text

@@ -11,7 +11,7 @@ from ablauf_hilfen import (
 )
 from blind_hilfen import _blind_read
 from test_questions import _frage
-from test_start import ANTWORT, BRIEF, OHNE_BEFUND, Anwender, _rolle
+from test_start import ANTWORT, BRIEF, OHNE_BEFUND, VORAB, Anwender, _rolle
 
 from bewerbung import probe as probe_module
 from bewerbung.daten import Orte, StartFehler
@@ -27,7 +27,7 @@ MANGEL = "Der Satz zur Arbeit mit KI fehlt."
 def _profil(schreiber=(), pruefer=(OHNE_BEFUND,), letter=OHNE_ALARM,
             leser=OHNE_EINDRUCK):
     return (
-        _rolle("auswaehler", ANTWORT) + _rolle("schreiber", *schreiber)
+        _rolle("auswaehler", ANTWORT, VORAB) + _rolle("schreiber", *schreiber)
         + _rolle("korrektor") + _rolle("letter_checker", *letter)
         + _rolle("blind_reader", *leser) + _rolle("pruefer", *pruefer)
     )

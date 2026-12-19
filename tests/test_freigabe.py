@@ -187,7 +187,7 @@ def test_gebaute_fassung_gegen_schema_verletzt_ist_befund(fall):
     ohne_stationen = _antwort(auswahl={STATIONEN: []})
 
     # Ohne zweite Antwort hält der mock-Executor im Zustand auswahl.
-    status = fall.starte(ohne_stationen)
+    status = fall.starte(ohne_stationen, vorab=None)
 
     assert status["state"] == "auswahl"
     assert not fall.ausgabe.exists()

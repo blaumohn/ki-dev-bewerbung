@@ -140,6 +140,7 @@ Arbeitsordner und legt an:
 - `basis/0001/`: das Git-Repo dazu
 - `profile/0001.toml`: Profil dieser Bewerbung
 - `laeufe/`: Daten der Läufe
+- `antworten/0001.yaml`: erst, wenn du eine Vorabfrage beantwortest,
 - `confirmed/0001.yaml`: erst, wenn du etwas bestätigst,
   siehe **Unbelegte Aussagen** unten; was dort von früheren Bewerbungen liegt,
   gilt in neuen Läufen als belegt
@@ -255,6 +256,32 @@ unbekanntes Feld), hält der Lauf vor dem ersten Aufruf der KI und nennt
 Datei und Feldpfad, nie den Wert. Ein symbolischer Link in `confirmed/`
 bricht `start` ab, bevor es etwas anlegt.
 
+**Vorabfragen.** Vor dem ersten Brief eines Laufs hält der Lauf einmal in
+`pre_question`. Eine frische Sitzung des Auswählers schlägt höchstens drei
+Fragen vor, die dein Urteil brauchen: genau eine zur Motivation, freiwillig
+eine zum tragenden Beleg und eine zum stärksten Einwand eines HR-Lesers. Zu
+jeder Frage stehen zwei bis drei Vorschläge mit Fundstelle und dem Wert dort.
+Die Fundstelle (`source`) ist ein Verweis in deine Lebenslauf-Daten, eine
+bestätigte Angabe oder eine frühere Antwort im Wortlaut; das Programm prüft
+sie. Ist eine ungültig, schlägt die Rolle einmal erneut vor, danach entfällt
+nur der ungültige Vorschlag. Du antwortest je Frage mit der Nummer eines
+Vorschlags oder mit eigenem Text:
+
+```bash
+ki-dev -f bewerbung.toml resume 0001 --answer '{"event": "answered", "answers": [{"number": 1, "suggestion": 2}, {"number": 2, "text": "…"}]}' --runs-dir DATENORDNER/laeufe
+```
+
+Eine nicht genannte Frage ist weggelassen; ohne Antwort zur Motivation nennt
+der Brief keinen Grund. Eine unbekannte oder doppelte Nummer schreibt nichts,
+der Lauf fragt erneut. Die Antworten gehen an Schreiber und Korrektor, gelten
+im Lauf als bestätigte Angaben und liegen unter
+`DATENORDNER/antworten/NNNN.yaml` mit `kind`, `question`, `answer` und
+`title`. Der Startbefehl kopiert `antworten/*.yaml` nach `eingabe/antworten/`;
+die nächste Bewerbung schlägt eine passende Antwort als erste vor. Nach einer
+Korrektur der Auswahl oder einem Hinweis fragt der Lauf nicht erneut. Ohne
+Anschreiben und bei `revise --nur-pruefen` oder `--brief` gibt es keine
+Vorabfragen.
+
 **Frage des Schreibers.** Fehlt dem Schreiber eine Tatsache über dich, nimmt
 er sie nicht an, sondern fragt: Er antwortet mit dem Ereignis `question`
 und einer Liste `questions`. Der Lauf hält im Zustand `question` und
@@ -287,7 +314,7 @@ der Zahl der noch freien Fragen und schreibt ohne die Frage weiter.
 
 **Runden.** Jede Runde kostet Aufrufe der KI. Ihre Zahl im ganzen Lauf
 begrenzt `max_agent_calls` unter `[limits]` im Profil, damit auch die
-Zahl der Runden; `beispiele/profil.toml` setzt 14, ohne Angabe gilt die
+Zahl der Runden; `beispiele/profil.toml` setzt 19, ohne Angabe gilt die
 Vorgabe von ki-dev (6). Was eine Runde kostet, steht unter
 [Rollen und Kosten](#rollen-und-kosten). Ist die Grenze erreicht, hält
 der Lauf. Erhöhe
@@ -598,6 +625,8 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
 
 - eine Runde ohne Befund: 5 (Auswahl, Schreiber, Prüfer, Brief-Leser,
   Leser ohne Vorwissen); ohne Anschreiben 2 (Auswahl, Prüfer);
+- die Vorabfragen: 1 je Lauf mit Anschreiben (Auswähler), bei ungültiger
+  Fundstelle 2;
 - jede Korrekturrunde des Prüfers: 2 (Schreiber oder Korrektor, Prüfer);
   die beiden Leser ruft erst die Prüfung ohne Befund;
 - ein Alarm der Fragenliste: eine Korrektur, also 3 mehr (Schreiber oder

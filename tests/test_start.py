@@ -13,7 +13,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from ablauf_hilfen import OHNE_ALARM, OHNE_EINDRUCK
+from ablauf_hilfen import OHNE_ALARM, OHNE_EINDRUCK, VORAB, mit_vorab
 from eingabe_hilfen import SPRACHEN
 from ki_dev.runner.profile import load_profile
 
@@ -68,7 +68,7 @@ def _rolle(name, *antworten):
 PRUEFER = _rolle("schreiber", BRIEF) + _rolle("korrektor") + (
     _rolle("letter_checker", *OHNE_ALARM) + _rolle("blind_reader", *OHNE_EINDRUCK)
     + _rolle("pruefer", OHNE_BEFUND))
-PROFIL = _rolle("auswaehler", ANTWORT) + PRUEFER
+PROFIL = _rolle("auswaehler", ANTWORT, VORAB) + PRUEFER
 
 
 class Anwender:
@@ -104,11 +104,11 @@ class Anwender:
         (self.config / name).write_text(text, "utf-8")
 
     def rufe(self, *argumente, **env):
-        return subprocess.run(
+        return mit_vorab(self, argumente, lambda: subprocess.run(
             [sys.executable, "-m", "bewerbung", *map(str, argumente)],
             cwd=WURZEL, env={**self.env, **env}, capture_output=True,
             text=True, check=False, timeout=180,
-        )
+        ))
 
     def starte(self, *argumente, **env):
         return self.rufe("start", self.stelle, *argumente, **env)
@@ -316,8 +316,8 @@ def test_pfad_und_start_laufen_ohne_ki_dev(anwender):
     pfad = rufe("pfad")
     assert pfad.returncode == 0, pfad.stderr
     assert _zeile(pfad.stdout, "Datenordner") == str(anwender.daten)
-
-    ergebnis = rufe("start", anwender.stelle)
+    stelle = anwender.stelle
+    ergebnis = mit_vorab(anwender, ("start",), lambda: rufe("start", stelle))
 
     assert ergebnis.returncode == 0, ergebnis.stderr
     status = json.loads(ergebnis.stdout[ergebnis.stdout.index("\n{"):])
@@ -791,15 +791,15 @@ def test_korrekturrunden_aus_der_config(tmp_path, monkeypatch, zeile, erwartet):
     config = tmp_path / "ki-dev-bewerbung" / "config.toml"
     config.parent.mkdir()
     config.write_text(f'daten = "{tmp_path}"\n{zeile}', "utf-8")
-
     orte = orte_lesen()
     bewerbung_schreiben(
-        {}, "T", tmp_path, orte.korrekturrunden, "/c/T.yaml", reader_rounds=1)
+        {}, "T", tmp_path, orte.korrekturrunden, "/c/T.yaml", reader_rounds=1,
+        answers_file="/a/T.yaml")
     assert orte.korrekturrunden == erwartet
     ablauf = tmp_path / "eingabe" / "ablauf.json"
     assert json.loads(ablauf.read_text("utf-8")) == {
         "korrekturrunden": erwartet, "reader_rounds": 1,
-        "confirmed_file": "/c/T.yaml"}
+        "confirmed_file": "/c/T.yaml", "answers_file": "/a/T.yaml"}
 
 
 def test_ohne_config_gelten_die_korrekturrunden_der_beispiele(
@@ -813,11 +813,11 @@ def test_ohne_config_gelten_die_korrekturrunden_der_beispiele(
 
 def test_start_schreibt_korrekturrunden_nach_eingabe(anwender):
     _runden(2)(anwender)
-
     ergebnis = anwender.starte()
 
     assert ergebnis.returncode == 0, ergebnis.stderr
     ablauf = anwender.daten / "bewerbungen" / "0001" / "eingabe" / "ablauf.json"
     erwartet = {"korrekturrunden": 2, "reader_rounds": 1, "confirmed_file": str(
-        anwender.daten / "confirmed" / "0001.yaml")}
+        anwender.daten / "confirmed" / "0001.yaml"), "answers_file": str(
+        anwender.daten / "antworten" / "0001.yaml")}
     assert json.loads(ablauf.read_text("utf-8")) == erwartet

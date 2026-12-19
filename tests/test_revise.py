@@ -8,6 +8,7 @@ import sys
 import pytest
 import yaml
 from test_start import WURZEL, Anwender
+from vorab_hilfen import mit_vorab
 
 HINWEIS = "Anschreiben kürzer, drei Absätze."
 
@@ -126,12 +127,12 @@ def test_revise_geht_auch_nach_geaenderter_ablaufdatei(tmp_path):
     )
     assert ablauf.read_bytes() != (WURZEL / "bewerbung.toml").read_bytes()
 
-    ergebnis = subprocess.run(
-        [sys.executable, "-m", "bewerbung", "revise", "0001",
-         "--hinweis", HINWEIS],
+    befehl = ("revise", "0001", "--hinweis", HINWEIS)
+    ergebnis = mit_vorab(anwender, befehl, lambda: subprocess.run(
+        [sys.executable, "-m", "bewerbung", *befehl],
         cwd=paket, env=anwender.env, capture_output=True, text=True,
         check=False, timeout=180,
-    )
+    ))
 
     assert ergebnis.returncode == 0, ergebnis.stderr
     assert _status(ergebnis)["state"] == "freigabe"

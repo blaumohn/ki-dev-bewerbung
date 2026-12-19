@@ -35,7 +35,10 @@ def _eingabe(ordner):
     eingabe = ordner / "eingabe"
     eingabe.mkdir(exist_ok=True)
     (eingabe / "ablauf.json").write_text(
-        json.dumps({"korrekturrunden": 2, "reader_rounds": 1, "confirmed_file": "/c/1.yaml"}),
+        json.dumps({
+            "korrekturrunden": 2, "reader_rounds": 1,
+            "confirmed_file": "/c/1.yaml", "answers_file": "/a/1.yaml",
+        }),
         "utf-8",
     )
 

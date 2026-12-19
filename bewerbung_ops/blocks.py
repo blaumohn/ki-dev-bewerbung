@@ -20,6 +20,13 @@ from .block_teile import befundliste as _befundliste
 from .claim_blocks import confirmation_findings, unsupported_claims
 from .email import AUSGESCHLOSSEN
 from .letter_check_blocks import letter_notes, letter_questions
+from .pre_question_blocks import (
+    earlier_answers,
+    pre_answer_findings,
+    pre_answers,
+    proposed_questions,
+    suggestion_findings,
+)
 from .previous import keeps_letter
 from .question_blocks import (
     answer_findings,
@@ -38,7 +45,8 @@ def _stelle(turn):
 
 # Die Leitlinien je Zustand; der Korrektor bekommt die des Schreibers.
 GUIDELINE_ROLES = {
-    "auswahl": "auswaehler", "brief": "schreiber",
+    "auswahl": "auswaehler", "pre_questions": "auswaehler",
+    "brief": "schreiber",
     "ueberarbeitung": "schreiber", "nachbesserung": "schreiber",
 }
 
@@ -353,6 +361,11 @@ BLOCKS = {
     "job_title": job_title,
     "language": language,
     "resume_changes": resume_changes,
+    "earlier_answers": earlier_answers,
+    "suggestion_findings": suggestion_findings,
+    "proposed_questions": proposed_questions,
+    "pre_answer_findings": pre_answer_findings,
+    "pre_answers": pre_answers,
 }
 
 

@@ -17,6 +17,7 @@ from bewerbung_ops.inputs import lesen, runden_pruefen, sprachen_pruefen
 
 BEISPIELE = Path(__file__).parent.parent / "beispiele"
 CONFIRMED = "/daten/confirmed/0001.yaml"
+ANSWERS = "/daten/antworten/0001.yaml"
 SPRACHEN = tomllib.loads(
     (BEISPIELE.parent / "bewerbung" / "sprachen.toml").read_text("utf-8")
 )["sprachen"]
@@ -31,6 +32,7 @@ def ordner(tmp_path):
     eingabe.mkdir(exist_ok=True)
     _schreiben(ziel, "ablauf.json", {
         "korrekturrunden": 2, "reader_rounds": 1, "confirmed_file": CONFIRMED,
+        "answers_file": ANSWERS,
     })
     _schreiben(ziel, "sprachen.json", SPRACHEN)
     _schreiben(ziel, "bewerbung.json", {"titel": "Stelle für Größe"})
@@ -48,7 +50,10 @@ def _lesen(ordner):
 
 def _ablauf(feld):
     """ablauf.json mit gültigem ``confirmed_file`` und dem Feld ``feld``."""
-    return f'{{"confirmed_file": "{CONFIRMED}", "reader_rounds": 1, {feld}}}'
+    return (
+        f'{{"confirmed_file": "{CONFIRMED}", "answers_file": "{ANSWERS}", '
+        f'"reader_rounds": 1, {feld}}}'
+    )
 
 
 def _erwartete_laufdaten():
@@ -121,6 +126,8 @@ def _erwartete_laufdaten():
         "blind_findings": [], "blind_rejections": 0,
         "reader_rounds_used": 0, "reader_findings": [],
         "blind_objections": [], "kept_objections": [],
+        "answers_file": ANSWERS, "earlier_answers": [], "pre_answers": [],
+        "suggestion_findings": [], "suggestion_rejections": 0,
     }
 
 
@@ -158,10 +165,10 @@ def test_ungueltige_korrekturrunden_zeigen_den_wert_nicht(ordner, wert):
     ("inhalt", "genannt"),
     [
         ("{}", ("ablauf.json: korrekturrunden: fehlt; reader_rounds: fehlt; "
-                "confirmed_file: fehlt")),
+                "confirmed_file: fehlt; answers_file: fehlt")),
         (_ablauf('"korrekturrunden": 1, "x": 2'),
          "ablauf.json: x: unbekanntes Feld"),
-        ('{"korrekturrunden": 1, "reader_rounds": 1, "confirmed_file": 5}',
+        (_ablauf('"korrekturrunden": 1').replace(f'"{CONFIRMED}"', "5"),
          "ablauf.json: confirmed_file: absoluter Pfad erwartet"),
         (_ablauf('"korrekturrunden": 1').replace(CONFIRMED, "rel/1.yaml"),
          "ablauf.json: confirmed_file: absoluter Pfad erwartet"),

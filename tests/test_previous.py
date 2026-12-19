@@ -42,6 +42,11 @@ def _ablegen(fall, previous):
 def _starte(fall, previous, *auswahl, **rollen):
     _ablegen(fall, previous)
     rollen.setdefault("schreiber", (_brief(text=NEUER_BRIEF),))
+    if previous is None or "entry" in previous:
+        rollen.setdefault("vorab", None)
+    elif not previous.get("select"):
+        # Ohne Auswahl davor ist der Frage-Aufruf der erste.
+        rollen.setdefault("vorab_nach", -1)
     return fall.starte(*auswahl, **rollen)
 
 
@@ -49,8 +54,9 @@ def test_lauf_ab_previous_ruft_die_auswahl_nicht(gross):
     status = _starte(gross, _previous())
 
     assert status["state"] == "freigabe"
-    # Schreiber, Prüfer, Brief-Leser und Leser ohne Vorwissen, je einmal.
-    assert status["usage"]["calls"] == 4
+    # Vorabfragen, Schreiber, Prüfer, Brief-Leser und Leser ohne Vorwissen,
+    # je einmal.
+    assert status["usage"]["calls"] == 5
     assert gross.uebergaben(ROLLENTEXT) == []
     wege = _wege(gross)
     assert ("einlesen", "revise", "previous") in wege
@@ -90,7 +96,7 @@ def test_passt_ein_beleg_nicht_mehr_geht_der_lauf_zur_auswahl(gross):
     alt = _antwort(wert=7)
     gut = _antwort("Zweite Auswahl.")
 
-    status = _starte(gross, _previous(alt), gut)
+    status = _starte(gross, _previous(alt), gut, vorab_nach=0)
 
     assert status["state"] == "freigabe"
     assert ("auswahl_ablage", "korrektur", "auswahl") in _wege(gross)

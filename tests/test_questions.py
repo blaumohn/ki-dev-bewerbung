@@ -136,7 +136,8 @@ def test_run_without_question_takes_the_same_states_as_before(fall):
 
     assert _state(status) == ("awaiting_input", "freigabe")
     assert [ziel for _, _, ziel in _wege(fall)] == [
-        "auswahl", "auswahl_ablage", "brief", "brief_ablage", "pruefung",
+        "auswahl", "auswahl_ablage", "question_gate", "pre_questions",
+        "suggestion_check", "pre_question", "pre_answering", "brief", "brief_ablage", "pruefung",
         "auswertung", "letter_gate", "letter_check", "letter_check_result",
         "blind_read", "blind_result", "freigabe",
     ]

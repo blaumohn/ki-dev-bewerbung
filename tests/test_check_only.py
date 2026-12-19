@@ -105,7 +105,7 @@ def test_neue_auswahl_mit_anderem_bogen_zeigt_dem_schreiber_den_brief(gross):
     status = _starte(gross, _veraltet(), andere, schreiber=KERN)
 
     assert status["state"] == "freigabe"
-    assert ("auswahl_ablage", "done", "brief") in _wege(gross)
+    assert ("question_gate", "skip_questions", "brief") in _wege(gross)
     (uebergabe,) = gross.uebergaben(SCHREIBER_TEXT)
     letzter = uebergabe.partition("## Dein letzter Brief")[2]
     assert ALTER_BRIEF in letzter
@@ -127,7 +127,7 @@ def test_anderer_bogen_mit_befund_zum_brief_zeigt_brief_und_befund(gross):
 
     assert status["state"] == "freigabe"
     (uebergabe,) = gross.uebergaben(SCHREIBER_TEXT)
-    assert ("auswahl_ablage", "done", "brief") in _wege(gross)
+    assert ("question_gate", "skip_questions", "brief") in _wege(gross)
     assert "## Bogen kurz" in uebergabe
     befunde = uebergabe.partition("## Befunde zum letzten Brief")[2]
     assert "Satz zu lang." in befunde
@@ -150,7 +150,7 @@ def test_nach_check_only_ruft_aendern_auswahl_und_schreiber(gross):
     status = _mit_hinweis(gross, "aendern")
 
     assert status["state"] == "freigabe"
-    assert ("auswahl_ablage", "done", "brief") in _wege(gross)
+    assert ("question_gate", "skip_questions", "brief") in _wege(gross)
     (uebergabe,) = gross.uebergaben(SCHREIBER_TEXT)
     assert ALTER_BRIEF in uebergabe
 

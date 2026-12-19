@@ -56,13 +56,14 @@ effort = "medium"
 
 # Jeder Aufruf einer Rolle zählt; die Grenze gilt für den ganzen Lauf.
 # Ohne Befund kostet eine Runde 5 Aufrufe (Auswahl, Schreiber, Prüfer,
-# Brief-Leser, Leser ohne Vorwissen), jede Korrekturrunde des Prüfers 2
+# Brief-Leser, Leser ohne Vorwissen), dazu einmal je Lauf die Vorabfragen 1
+# (bei ungültiger Fundstelle 2), jede Korrekturrunde des Prüfers 2
 # mehr (Schreiber oder Korrektor, Prüfer; die beiden Leser ruft erst die
 # Prüfung ohne Befund), jeder Fehlschlag (Ersetzungsfehler, Befund der
 # Ablage) 1, jede Korrekturrunde nach Einwänden des Lesers 4 (Schreiber
 # oder Korrektor, Prüfer, beide Leser). Ein Lauf mit einer Korrekturrunde
 # des Prüfers, einer des Lesers und einem Hinweis braucht
-# 5 + 2 + 4 + 5 = 16; mit Reserve für zwei Fehlschläge 16 + 2 = 18.
+# 5 + 1 + 2 + 4 + 5 = 17; mit Reserve für zwei Fehlschläge 17 + 2 = 19.
 # Vorgabe von ki-dev: 6.
 [limits]
-max_agent_calls = 18
+max_agent_calls = 19

@@ -204,7 +204,9 @@ def test_sprachen_und_bewerbung_gibt_nur_das_einlesen_aus():
             if name in op["input"]
         }
         assert quellen == ["einlesen"]
-        assert leser == {"auswahl_ablage", "brief_ablage"}
+        # store_answers hält den Titel zu jeder Antwort fest.
+        answers = {"store_answers"} if name == "bewerbung" else set()
+        assert leser == {"auswahl_ablage", "brief_ablage"} | answers
 
 
 def test_paket_enthaelt_keinen_monatsnamen():

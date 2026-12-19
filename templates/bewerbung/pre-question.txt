@@ -1,0 +1,18 @@
+Vor dem Schreiben braucht der Brief dein Urteil. Unten steht jede Frage mit
+Nummer, dazu Vorschläge mit Nummer und dem Wert an ihrer Fundstelle.
+
+Beantworte jede Frage mit der Nummer eines Vorschlags oder mit eigenem Text
+(Stichworte genügen). Eine Frage, die du nicht nennst, gilt als weggelassen:
+Der Brief sagt dazu nichts, ohne Antwort zur Motivation nennt er keinen
+Grund. Jede Antwort gilt in diesem Lauf als bestätigte Angabe; das Paket legt
+sie im Datenordner unter antworten/ ab und schlägt sie dir bei der nächsten
+Bewerbung wieder vor.
+
+Antworte mit genau einem JSON-Objekt, etwa:
+- {"event": "answered", "answers": [{"number": 1, "suggestion": 2}, {"number": 2, "text": "…"}]}
+  wählt zu Frage 1 den Vorschlag 2 und beantwortet Frage 2 selbst
+- {"event": "answered", "answers": []} lässt alle Fragen weg
+
+Jede Nummer ist eine ganze Zahl ab 1; eine Fragenummer steht höchstens
+einmal in der Liste. Nennst du eine Nummer, die es nicht gibt, fragt der Lauf
+erneut.

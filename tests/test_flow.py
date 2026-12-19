@@ -54,7 +54,7 @@ def test_antwort_beendet_den_lauf(fall, ereignis):
 def test_korrektur_geht_mit_befund_zur_auswahl(fall, schlecht, befund):
     gut = _antwort("Zweiter Entwurf.")
 
-    status = fall.starte(schlecht, gut)
+    status = fall.starte(schlecht, gut, vorab_nach=1)
 
     assert status["state"] == "freigabe"
     assert _abgelegt(fall) == (gut["vorschlag"], _text(gut))
@@ -105,7 +105,7 @@ def test_listenelement_ist_als_wert_belegbar(fall):
         beleg="lebenslauf:kenntnisse.0.tags.0", wert="PostgreSQL"
     )
 
-    status = fall.starte(_liste_als_wert(), element)
+    status = fall.starte(_liste_als_wert(), element, vorab_nach=1)
 
     assert status["state"] == "freigabe"
     assert _abgelegt(fall)[0] == element["vorschlag"]

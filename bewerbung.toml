@@ -42,6 +42,10 @@
 # weight: entbehrlicher Satz): Ein offener geht, höchstens
 # reader_rounds mal je Auswahl oder Hinweis, in die Korrekturrunde;
 # danach steht er in der Freigabe.
+# Vor dem ersten Brief eines Laufs schlägt eine frische Sitzung des
+# Auswählers bis zu drei Fragen mit Antworten aus den Daten vor; der Mensch
+# wählt, schreibt selbst oder lässt weg. Die Antworten gehen an den
+# Schreiber und nach antworten/ im Datenordner.
 name = "bewerbung"
 ops = "./bewerbung_ops"
 start = "einlesen"
@@ -54,9 +58,10 @@ events = [
   "ueberarbeiten", "nachbessern", "freigeben", "ablehnen", "aendern",
   "gemerkt", "brief_aendern", "no_letter", "unclear", "question", "ask_human", "limit_reached", "answered",
   "with_letter", "revise", "select", "check_only", "keep_letter", "rejected",
-  "gave_up",
+  "gave_up", "ask_first", "skip_questions",
 ]
 operations = [
+  "question_gate", "check_suggestions", "store_answers",
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
   "merken", "remember_letter_hint", "release", "confirm_named", "check_questions", "answer_questions", "turn", "ask",
   "letter_gate", "evaluate_letter_check", "load_previous",
@@ -73,7 +78,8 @@ context = [
   "blind_letter", "blind_questions", "blind_findings", "blind_notes",
   "blind_notice", "blind_objections", "decided_points", "kept_objections",
   "language", "resume_changes",
-  "job_title", "leitlinien",
+  "job_title", "leitlinien", "earlier_answers", "suggestion_findings",
+  "proposed_questions", "pre_answer_findings", "pre_answers",
 ]
 
 [roles.auswaehler]
@@ -173,6 +179,13 @@ output.hinweise = ["hinweise"]
 output.brief_bogen = ["brief_bogen"]
 # Die Befunde zum Brief beginnen leer; auswerten und release schreiben sie.
 output.brief_befunde = ["brief_befunde"]
+# Die Antworten auf Vorabfragen: earlier_answers aus
+# eingabe/antworten/*.yaml, answers_file die Datei dieser Bewerbung.
+output.earlier_answers = ["earlier_answers"]
+output.answers_file = ["answers_file"]
+output.pre_answers = ["pre_answers"]
+output.suggestion_findings = ["suggestion_findings"]
+output.suggestion_rejections = ["suggestion_rejections"]
 events = ["eingelesen", "revise"]
 
 # Legt die frühere Bewerbung aus previous.json als letzte Antwort von
@@ -228,6 +241,41 @@ output.reader_findings = ["reader_findings"]
 output.blind_objections = ["blind_objections"]
 output.kept_objections = ["kept_objections"]
 events = ["done", "keep_letter", "korrektur", "ohne_brief"]
+
+# Ohne KI: skip_questions, wenn der Lauf schon vorab gefragt hat oder nur
+# eine frühere Bewerbung prüft, sonst ask_first.
+[op.question_gate]
+do = "question_gate"
+input = ["previous", "pre_answers"]
+output = {}
+events = ["ask_first", "skip_questions"]
+
+# Prüft jede source der Vorschläge. Beim ersten Fehler rejected: Die Rolle
+# antwortet einmal erneut. Danach entfallen nur die Vorschläge ohne gültige
+# source (done).
+[op.check_suggestions]
+do = "check_suggestions"
+input = [
+  "proposal", "lebenslauf_daten", "confirmed_claims", "earlier_answers",
+  "suggestion_rejections",
+]
+output.pre_questions = ["pre_questions"]
+output.suggestion_findings = ["suggestion_findings"]
+output.suggestion_rejections = ["suggestion_rejections"]
+events = ["done", "rejected"]
+
+# Legt die Antworten des Menschen in answers_file ab; sie gelten im Lauf als
+# bestätigte Angaben. Eine unbekannte oder doppelte Nummer ist unclear.
+[op.store_answers]
+do = "store_answers"
+input = [
+  "pre_questions", "answers", "answers_file", "bewerbung",
+  "confirmed_claims", "pre_answers",
+]
+output.pre_answers = ["pre_answers"]
+output.pre_answer_findings = ["pre_answer_findings"]
+output.confirmed_claims = ["confirmed_claims"]
+events = ["done", "unclear"]
 
 # Prüft Plätze und E-Mail, setzt Bausteine und Felder ein und schreibt
 # ausgabe/anschreiben.md und ausgabe/email.md; schließt die Antwort
@@ -586,6 +634,158 @@ kind = "work"
 operation = [{ do = "auswahl_ablage", repeatable = true }]
 
 [[state]]
+id = "question_gate"
+kind = "work"
+operation = [{ do = "question_gate", repeatable = true }]
+
+[[state]]
+id = "pre_questions"
+kind = "work"
+actor = "Auswähler"
+
+[[state.operation]]
+do = "turn"
+role = "auswaehler"
+session = "fresh"
+template = "pre-questions"
+context = [
+  { use = "leitlinien" },
+  { use = "stelle" }, { use = "language" }, { use = "selection_files" },
+  { use = "fassung" }, { use = "belege" },
+  { use = "confirmed_claims" }, { use = "earlier_answers" },
+  { use = "decided_points" }, { use = "suggestion_findings" },
+]
+[state.operation.input]
+leitlinien = "einlesen"
+stelle = "einlesen"
+selection_files = "einlesen"
+confirmed_claims = "einlesen"
+earlier_answers = "einlesen"
+decided_points = "einlesen"
+suggestion_findings = { from = "suggestion_check", optional = true }
+fassung = "auswahl_ablage"
+sprache = "auswahl_ablage"
+vorschlag = ["auswahl", "previous"]
+
+# Genau eine Frage zur Motivation, dazu freiwillig je eine zum Beleg und zum
+# Einwand: zusammen höchstens drei. Die source prüft check_suggestions.
+[state.answer_schema]
+required = ["proposal"]
+
+[state.answer_schema.properties.proposal]
+type = "object"
+required = ["motivation"]
+additionalProperties = false
+
+[state.answer_schema.properties.proposal.properties.motivation]
+type = "object"
+required = ["text", "suggestions"]
+additionalProperties = false
+
+[state.answer_schema.properties.proposal.properties.motivation.properties]
+text = { type = "string", minLength = 1 }
+
+[state.answer_schema.properties.proposal.properties.motivation.properties.suggestions]
+type = "array"
+minItems = 2
+maxItems = 3
+
+[state.answer_schema.properties.proposal.properties.motivation.properties.suggestions.items]
+type = "object"
+required = ["text", "source"]
+additionalProperties = false
+
+[state.answer_schema.properties.proposal.properties.motivation.properties.suggestions.items.properties]
+text = { type = "string", minLength = 1 }
+source = { type = "string", minLength = 1 }
+
+[state.answer_schema.properties.proposal.properties.evidence]
+type = "object"
+required = ["text", "suggestions"]
+additionalProperties = false
+
+[state.answer_schema.properties.proposal.properties.evidence.properties]
+text = { type = "string", minLength = 1 }
+
+[state.answer_schema.properties.proposal.properties.evidence.properties.suggestions]
+type = "array"
+minItems = 2
+maxItems = 3
+
+[state.answer_schema.properties.proposal.properties.evidence.properties.suggestions.items]
+type = "object"
+required = ["text", "source"]
+additionalProperties = false
+
+[state.answer_schema.properties.proposal.properties.evidence.properties.suggestions.items.properties]
+text = { type = "string", minLength = 1 }
+source = { type = "string", minLength = 1 }
+
+[state.answer_schema.properties.proposal.properties.objection]
+type = "object"
+required = ["text", "suggestions"]
+additionalProperties = false
+
+[state.answer_schema.properties.proposal.properties.objection.properties]
+text = { type = "string", minLength = 1 }
+
+[state.answer_schema.properties.proposal.properties.objection.properties.suggestions]
+type = "array"
+minItems = 2
+maxItems = 3
+
+[state.answer_schema.properties.proposal.properties.objection.properties.suggestions.items]
+type = "object"
+required = ["text", "source"]
+additionalProperties = false
+
+[state.answer_schema.properties.proposal.properties.objection.properties.suggestions.items.properties]
+text = { type = "string", minLength = 1 }
+source = { type = "string", minLength = 1 }
+
+[[state]]
+id = "suggestion_check"
+kind = "work"
+operation = [{ do = "check_suggestions", repeatable = true }]
+
+[[state]]
+id = "pre_question"
+kind = "wait"
+actor = "Mensch"
+
+# Je Frage die Nummer eines Vorschlags oder ein eigener Text; eine nicht
+# genannte Frage ist weggelassen. Ob die Nummern passen, prüft store_answers.
+[[state.operation]]
+do = "ask"
+template = "pre-question"
+context = [{ use = "proposed_questions" }, { use = "pre_answer_findings" }]
+[state.operation.input]
+pre_questions = "suggestion_check"
+pre_answer_findings = { from = "pre_answering", optional = true }
+
+[state.answer_schema]
+required = ["answers"]
+
+[state.answer_schema.properties.answers]
+type = "array"
+
+[state.answer_schema.properties.answers.items]
+type = "object"
+required = ["number"]
+additionalProperties = false
+oneOf = [{ required = ["suggestion"] }, { required = ["text"] }]
+
+[state.answer_schema.properties.answers.items.properties]
+number = { type = "integer", minimum = 1 }
+suggestion = { type = "integer", minimum = 1 }
+text = { type = "string", minLength = 1, pattern = "\\S" }
+
+[[state]]
+id = "pre_answering"
+kind = "work"
+operation = [{ do = "store_answers", repeatable = true }]
+
+[[state]]
 id = "brief"
 kind = "work"
 actor = "Schreiber"
@@ -603,7 +803,7 @@ context = [
   { use = "fassung" }, { use = "brief_befunde" },
   { use = "letzter_brief" }, { use = "email" }, { use = "hinweis" },
   { use = "confirmed_claims" }, { use = "answered_questions" },
-  { use = "question_findings" },
+  { use = "question_findings" }, { use = "pre_answers" },
 ]
 [state.operation.input]
 leitlinien = "einlesen"
@@ -612,6 +812,7 @@ vorlage = "einlesen"
 confirmed_claims = "einlesen"
 questions_asked = "einlesen"
 answered_questions = { from = "answering", optional = true }
+pre_answers = { from = ["einlesen", "pre_answering"], optional = true }
 question_findings = { from = "question_check", optional = true }
 previous = { from = "einlesen", optional = true }
 bogen = ["auswahl", "previous"]
@@ -937,9 +1138,10 @@ context = [
   { use = "plaetze" }, { use = "email" }, { use = "brief_befunde" },
   { use = "ersetzung_befunde" }, { use = "hinweis" },
   { use = "confirmed_claims" }, { use = "language" },
-  { use = "job_title" },
+  { use = "job_title" }, { use = "pre_answers" },
 ]
 [state.operation.input]
+pre_answers = { from = ["einlesen", "pre_answering"], optional = true }
 stelle = "einlesen"
 confirmed_claims = "einlesen"
 vorschlag = ["auswahl", "previous"]
@@ -1026,9 +1228,10 @@ context = [
   { use = "plaetze" }, { use = "email" }, { use = "brief_befunde" },
   { use = "ersetzung_befunde" }, { use = "hinweis" },
   { use = "confirmed_claims" }, { use = "language" },
-  { use = "job_title" },
+  { use = "job_title" }, { use = "pre_answers" },
 ]
 [state.operation.input]
+pre_answers = { from = ["einlesen", "pre_answering"], optional = true }
 stelle = "einlesen"
 confirmed_claims = "einlesen"
 vorschlag = ["auswahl", "previous"]
@@ -1231,7 +1434,54 @@ target = "auswahl_ablage"
 [[transition]]
 source = "auswahl_ablage"
 event = "done"
+target = "question_gate"
+
+[[transition]]
+source = "question_gate"
+event = "ask_first"
+target = "pre_questions"
+hint = "Vorschläge für die Vorabfragen"
+
+[[transition]]
+source = "question_gate"
+event = "skip_questions"
 target = "brief"
+hint = "Schon gefragt oder nur prüfend"
+
+[[transition]]
+source = "pre_questions"
+event = "done"
+target = "suggestion_check"
+
+[[transition]]
+source = "suggestion_check"
+event = "rejected"
+target = "pre_questions"
+hint = "Ungültige Fundstelle, einmal erneut vorschlagen"
+
+[[transition]]
+source = "suggestion_check"
+event = "done"
+target = "pre_question"
+hint = "Vorabfragen an den Menschen"
+
+[[transition]]
+source = "pre_question"
+event = "answered"
+target = "pre_answering"
+hint = "Antworten ablegen"
+
+[[transition]]
+source = "pre_answering"
+event = "done"
+target = "brief"
+hint = "Antworten an den Schreiber"
+
+[[transition]]
+source = "pre_answering"
+event = "unclear"
+target = "pre_question"
+hint = "Nummer ungültig, erneut fragen"
 
 # Der vorhandene Brief gehört zum gewählten Bogen; kein neuer Entwurf.
 [[transition]]

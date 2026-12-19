@@ -32,6 +32,9 @@ Form:
   email_neu neu an.
 - Unter "Vom Menschen bestätigte Angaben" stehende Angaben darfst du wie
   Belege nutzen; sie gelten als belegt.
+- „Antworten des Menschen vor dem Schreiben“ gelten auch für deine
+  Ersetzungen: Ist die Motivation dort weggelassen, nennst du keinen Grund,
+  warum dieses Unternehmen oder dieser Bereich.
 - Lege keine Dateien an; das macht der Ablauf.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:

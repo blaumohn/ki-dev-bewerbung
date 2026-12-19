@@ -15,6 +15,7 @@ from .anschreiben import felder, genannte_bausteine
 from .auswahl import eindeutig_pruefen
 from .confirmation import read_confirmed_dir
 from .letter_check import letter_check_reset
+from .pre_questions import read_answers_dir
 from .previous import previous_pruefen
 from .reading import eingaben_lesen
 from .schema import (
@@ -66,6 +67,10 @@ def lesen(context):
     ``CONFIRMED_SCHEMA`` geprüft, ein Verstoß hält den Lauf. Die Antworten
     des Menschen im Lauf ergänzen die Liste.
 
+    ``earlier_answers`` sind die Antworten auf Vorabfragen aus
+    ``eingabe/antworten/*.yaml``, ``answers_file`` (aus ``ablauf.json``) die
+    Datei für die dieser Bewerbung; ``pre_answers`` beginnt leer.
+
     ``questions_asked`` (0) und ``answered_questions`` (leer) beginnen
     jeden Lauf neu; ``check_questions`` und ``answer_questions``
     schreiben sie fort. Sie stehen schon hier, weil Paketfunktionen in
@@ -80,6 +85,10 @@ def lesen(context):
     confirmed = read_confirmed_dir(
         Path(context.workdir) / EINGABE_ORDNER / "confirmed",
         f"{EINGABE_ORDNER}/confirmed",
+    )
+    earlier = read_answers_dir(
+        Path(context.workdir) / EINGABE_ORDNER / "antworten",
+        f"{EINGABE_ORDNER}/antworten",
     )
     _felder_pruefen(eingaben, bewerbung)
     schema = buendel_lesen(context.workdir)
@@ -105,6 +114,9 @@ def lesen(context):
         "confirmed_claims": confirmed,
         "confirmed": None,
         "questions_asked": 0, "answered_questions": [],
+        "answers_file": ablauf["answers_file"], "earlier_answers": earlier,
+        "pre_answers": [], "suggestion_findings": [],
+        "suggestion_rejections": 0,
         **letter_check_reset(),
     }
 
@@ -286,12 +298,18 @@ KORREKTURRUNDEN_REGEL = {
 
 ABLAUF_SCHEMA = {
     "type": "object", "description": "Objekt erwartet",
-    "required": ["korrekturrunden", "reader_rounds", "confirmed_file"],
+    "required": [
+        "korrekturrunden", "reader_rounds", "confirmed_file", "answers_file",
+    ],
     "additionalProperties": False,
     "properties": {
         "korrekturrunden": KORREKTURRUNDEN_REGEL,
         "reader_rounds": KORREKTURRUNDEN_REGEL,
         "confirmed_file": {
+            "type": "string", "pattern": r"^/",
+            "description": "absoluter Pfad erwartet",
+        },
+        "answers_file": {
             "type": "string", "pattern": r"^/",
             "description": "absoluter Pfad erwartet",
         },

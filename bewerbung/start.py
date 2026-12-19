@@ -44,6 +44,10 @@ BRIEF_AENDERN = json.dumps(
     {"event": "brief_aendern", "hinweis": "Anschreiben kürzer, drei Absätze."},
     ensure_ascii=False,
 )
+# Frage 1 mit dem ersten Vorschlag; Nummern und Texte trägt der Mensch ein.
+VORABFRAGEN = json.dumps(
+    {"event": "answered", "answers": [{"number": 1, "suggestion": 1}]}
+)
 # Bestätigt nichts: Die Nummern der Aussagen trägt der Mensch selbst ein.
 FREIGEBEN_CONFIRMED = json.dumps({"event": "freigeben", "confirmed": []})
 
@@ -202,6 +206,7 @@ def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
                 orte.sprachen, titel, arbeit, orte.korrekturrunden,
                 orte.confirmed / f"{nummer}.yaml", sprache,
                 reader_rounds=orte.reader_rounds,
+                answers_file=orte.antworten / f"{nummer}.yaml",
             )
         if frueher is not None:
             with _schritt("Frühere Bewerbung schreiben (previous.json)"):
@@ -228,6 +233,9 @@ def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
     bestaetigt = [
         *ablauf, "resume", nummer, "--answer", FREIGEBEN_CONFIRMED, *laeufe,
     ]
+    vorab = [
+        *ablauf, "resume", nummer, "--answer", VORABFRAGEN, *laeufe,
+    ]
     ueberarbeitet = [f"Überarbeitet: {frueher.nummer}"] if frueher else []
     print(
         f"Bewerbung: {nummer} {titel}",
@@ -236,6 +244,7 @@ def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
         f"Profil dieser Bewerbung: {profil}",
         f"Läufe: {orte.laeufe}",
         f"Start: {shlex.join([programm, *start])}",
+        f"Vorabfragen beantworten: {shlex.join([programm, *vorab])}",
         f"Fortsetzen: {shlex.join([programm, *weiter])}",
         f"Ändern: {shlex.join([programm, *aendern])}",
         f"Brief ändern: {shlex.join([programm, *brief_aendern])}",

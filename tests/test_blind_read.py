@@ -164,8 +164,9 @@ def test_kritischer_eindruck_loest_keine_korrektur_und_keine_runde_aus(fall):
     )
 
     assert status["state"] == "freigabe"
-    # Auswahl, Schreiber, Prüfer, Brief-Leser, Leser: keine Korrekturrunde.
-    assert status["usage"]["calls"] == 5
+    # Auswahl, Vorabfragen, Schreiber, Prüfer, Brief-Leser, Leser: keine
+    # Korrekturrunde.
+    assert status["usage"]["calls"] == 6
     zustaende = {z for kante in _wege(fall) for z in (kante[0], kante[2])}
     assert not zustaende & {"ueberarbeitung", "nachbesserung"}
     assert "Nein, der Brief ist leer." in freigabe_meldung(fall)

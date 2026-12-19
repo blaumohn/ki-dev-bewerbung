@@ -19,6 +19,7 @@ def _ablauf_schreiben(ordner, korrekturrunden=1, reader_rounds=1):
         "korrekturrunden": korrekturrunden,
         "reader_rounds": reader_rounds,
         "confirmed_file": str(ordner.parent / "confirmed" / "0001.yaml"),
+        "answers_file": str(ordner.parent / "antworten" / "0001.yaml"),
     }
     (ordner / "eingabe/ablauf.json").write_text(json.dumps(ablauf), "utf-8")
 

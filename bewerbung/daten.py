@@ -64,6 +64,10 @@ class Orte:
         return self.daten / "confirmed"
 
     @property
+    def antworten(self):
+        return self.daten / "antworten"
+
+    @property
     def laeufe(self):
         return self.daten / "laeufe"
 
@@ -208,8 +212,8 @@ def eingaben_pruefen(stelle, daten):
 
     Lebenslauf und Anschreiben-Bögen sind je eine Datei oder ein Ordner;
     Bögen dürfen in Sprachordnern wie ``anschreiben/de/`` liegen. Dazu
-    kommt jede Datei ``confirmed/*.yaml``; sie landet unter
-    ``eingabe/confirmed/``. Fehlt der Ordner, kommt nichts dazu.
+    kommt jede Datei ``confirmed/*.yaml`` und ``antworten/*.yaml``; sie
+    landet unter ``eingabe/``. Fehlt der Ordner, kommt nichts dazu.
     """
     _datei_pruefen(stelle)
     lebenslauf = _datei_oder_ordner(daten, "lebenslauf", "yaml", "YAML")
@@ -218,12 +222,13 @@ def eingaben_pruefen(stelle, daten):
         "stelle.md": stelle,
         lebenslauf.name: lebenslauf,
         boegen.name: boegen,
-        **_bestaetigte_dateien(daten / "confirmed"),
+        **_frueheren_dateien(daten / "confirmed"),
+        **_frueheren_dateien(daten / "antworten"),
     }
 
 
-def _bestaetigte_dateien(ordner):
-    """Zielname und Quelle je ``confirmed/*.yaml``; kein Ordner: leer."""
+def _frueheren_dateien(ordner):
+    """Zielname und Quelle je ``ordner/*.yaml``; kein Ordner: leer."""
     if not os.path.lexists(ordner):
         return {}
     if ordner.is_symlink():
@@ -233,7 +238,7 @@ def _bestaetigte_dateien(ordner):
     dateien = sorted(ordner.glob("*.yaml"))
     for datei in dateien:
         _datei_pruefen(datei)
-    return {f"eingabe/confirmed/{datei.name}": datei for datei in dateien}
+    return {f"eingabe/{ordner.name}/{d.name}": d for d in dateien}
 
 
 def _datei_oder_ordner(daten, name, endung, art):
@@ -361,18 +366,20 @@ def schema_kopieren(schema, namen, ziel):
 
 
 def bewerbung_schreiben(sprachen, titel, ziel, korrekturrunden,
-                        confirmed_file, sprache=None, *, reader_rounds):
+                        confirmed_file, sprache=None, *, reader_rounds,
+                        answers_file):
     """``ziel/eingabe/sprachen.json``, ``ziel/eingabe/bewerbung.json``
     mit dem Titel (und der Sprache, wenn es eine gibt) und
     ``ziel/eingabe/ablauf.json`` mit den Korrekturrunden (auch denen des
     HR-Lesers) und der Datei
-    der bestätigten Angaben."""
+    der bestätigten Angaben und der Antworten auf Vorabfragen."""
     eingabe = ziel / "eingabe"
     eingabe.mkdir(exist_ok=True)
     ablauf = {
         "korrekturrunden": korrekturrunden,
         "reader_rounds": reader_rounds,
         "confirmed_file": str(confirmed_file),
+        "answers_file": str(answers_file),
     }
     bewerbung = {"titel": titel}
     if sprache is not None:

@@ -46,7 +46,9 @@ def test_lauf_geht_ueber_auswahl_brief_und_pruefung_zur_freigabe(fall):
         "awaiting_input", "freigabe",
     )
     assert [w[0] for w in _wege(fall)] == [
-        "einlesen", "auswahl", "auswahl_ablage", "brief", "brief_ablage",
+        "einlesen", "auswahl", "auswahl_ablage", "question_gate",
+        "pre_questions", "suggestion_check", "pre_question", "pre_answering",
+        "brief", "brief_ablage",
         "pruefung", "auswertung", "letter_gate", "letter_check",
         "letter_check_result", "blind_read", "blind_result",
     ]

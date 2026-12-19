@@ -25,6 +25,11 @@ Form:
   dort oder in den bestätigten Angaben schon steht. Eine Frage ohne
   Antwort („nicht beantwortet“) bleibt offen: Nimm dazu nichts an und
   lass die Angabe weg. Eine Antwort des Menschen gilt als belegt.
+- Stehen unten „Antworten des Menschen vor dem Schreiben“, gelten sie als
+  belegt. Der Satz dazu, warum dieses Unternehmen oder dieser Bereich,
+  stammt aus seiner Antwort zur Motivation, nicht aus der Anzeige. Ist sie
+  weggelassen, nenne keinen Grund. Zu einer weggelassenen Frage nimmst du
+  nichts an.
 - Stehen unten Befunde, schreibe deinen letzten Brief so neu, dass jeder
   davon behoben ist.
 - Steht unten dein letzter Brief, aber weder ein Befund zu ihm noch ein

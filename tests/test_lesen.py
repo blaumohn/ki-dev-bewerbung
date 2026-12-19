@@ -71,7 +71,7 @@ def test_datum_im_lebenslauf_ist_als_text_belegbar(fall):
 
 
 def test_uebergabe_enthaelt_nur_rollentext_und_falldaten(fall):
-    fall.starte(_antwort(wert=7), _antwort())
+    fall.starte(_antwort(wert=7), _antwort(), vorab_nach=1)
 
     erste, zweite = fall.uebergaben()
 

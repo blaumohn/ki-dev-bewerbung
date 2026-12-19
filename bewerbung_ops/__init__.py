@@ -29,6 +29,9 @@ from .letter_check import evaluate_letter_check as evaluate_letter_check
 from .letter_check import letter_check_reset
 from .letter_check import letter_gate as letter_gate
 from .phrases import phrase_findings
+from .pre_questions import check_suggestions as check_suggestions
+from .pre_questions import question_gate as question_gate
+from .pre_questions import store_answers as store_answers
 from .previous import check_letter_sheet, event_after_selection
 from .previous import load_previous as load_previous
 from .questions import answer_questions as answer_questions

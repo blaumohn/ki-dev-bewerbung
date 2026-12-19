@@ -9,13 +9,10 @@ Bestätigte Texte liegen in der Datei, die ``eingabe/ablauf.json`` als
 ``read_confirmed_dir``.
 """
 
-import os
 from pathlib import Path
 
-import yaml
-
+from .entry_files import read_entries, read_entry_dir, write_entries
 from .routing import route
-from .validierung import pruefen
 
 CONFIRMED_SCHEMA = {
     "type": "array", "description": "Liste erwartet",
@@ -160,64 +157,19 @@ def append_confirmed(path, texts):
     """Noch nicht enthaltene ``texts`` an die Datei ``path`` anhängen.
 
     Liest die vorhandene Datei und prüft sie gegen ``CONFIRMED_SCHEMA``,
-    bevor etwas geschrieben wird. Der Ordner wird angelegt; geschrieben
-    wird atomar über eine temporäre Datei.
+    bevor etwas geschrieben wird (``write_entries``).
     """
-    existing = _read_confirmed(path)
+    existing = read_entries(path, CONFIRMED_SCHEMA, "confirmed")
     known = {entry["text"] for entry in existing}
     new = [t for t in dict.fromkeys(texts) if t not in known]
-    if not new:
-        return
-    entries = [*existing, *({"text": t} for t in new)]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(f".{path.name}.neu")
-    try:
-        temp.write_text(
-            yaml.safe_dump(entries, allow_unicode=True, sort_keys=False),
-            encoding="utf-8",
-        )
-        temp.replace(path)
-    finally:
-        # Nach einem Fehler bleibt sonst die halbe Datei liegen.
-        temp.unlink(missing_ok=True)
+    if new:
+        write_entries(path, [*existing, *({"text": t} for t in new)])
 
 
 def read_confirmed_dir(folder, label):
-    """Alle Texte aus ``folder/*.yaml``, nach Dateinamen sortiert.
+    """Alle Texte aus ``folder/*.yaml``, jeder einmal, in Lesereihenfolge.
 
-    Jede Datei wird geprüft; jeder Text kommt nur einmal vor, in
-    Lesereihenfolge. Ohne Ordner ist die Liste leer: noch nichts
-    bestätigt. Meldungen nennen ``label/DATEI``, nie einen Wert.
+    Ohne Ordner ist die Liste leer: noch nichts bestätigt.
     """
-    if not os.path.lexists(folder):
-        return []
-    if not folder.is_dir():
-        raise ValueError(f"{label} ist kein Ordner")
-    texts = []
-    for path in sorted(folder.glob("*.yaml")):
-        entries = _read_confirmed(path, f"{label}/{path.name}")
-        texts.extend(entry["text"] for entry in entries)
-    return list(dict.fromkeys(texts))
-
-
-def _read_confirmed(path, name=None):
-    """Einträge der Datei; ohne Datei leer, ungültig ist ein Fehler.
-
-    Die Meldungen nennen die Datei (``name``, sonst ``path``) und den
-    Feldpfad, nie einen Wert; bei YAML- und Zeichenfehlern fehlt darum
-    auch die Meldung der Bibliothek.
-    """
-    name = name or path
-    if not path.exists() and not path.is_symlink():
-        return []
-    try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except OSError as error:
-        raise ValueError(f"{name} nicht lesbar: {error.strerror}") from error
-    except (UnicodeDecodeError, yaml.YAMLError):
-        raise ValueError(f"{name} ist kein gültiges YAML") from None
-    try:
-        pruefen(CONFIRMED_SCHEMA, data, "confirmed")
-    except ValueError as error:
-        raise ValueError(f"{name}: {error}") from error
-    return data
+    entries = read_entry_dir(folder, label, CONFIRMED_SCHEMA, "confirmed")
+    return list(dict.fromkeys(entry["text"] for entry in entries))

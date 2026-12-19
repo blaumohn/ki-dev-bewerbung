@@ -62,7 +62,7 @@ def eingaben_lesen(ordner):
     ordner = Path(ordner)
     stelle = text_lesen(ordner / STELLE_DATEI)
     lebenslauf, fassungen = _fassungen_lesen(ordner)
-    boegen, bausteine, floskeln, bogendateien = _boegen_lesen(ordner)
+    boegen, bausteine, floskeln, bogendateien = boegen_lesen(ordner)
     return {
         "stelle": stelle,
         "lebenslauf": lebenslauf,
@@ -130,7 +130,7 @@ def _fassungen_lesen(ordner):
     return fassungen, eintraege
 
 
-def _boegen_lesen(ordner):
+def boegen_lesen(ordner):
     """Entweder ``anschreiben.md`` oder der Ordner ``anschreiben/``.
 
     Liefert den Text je Bogen, Bausteine und Floskeln je Sprache und je

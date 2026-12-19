@@ -26,6 +26,7 @@ from .letter_check import evaluate_letter_check as evaluate_letter_check
 from .letter_check import letter_check_reset
 from .letter_check import letter_gate as letter_gate
 from .phrases import phrase_findings
+from .previous import check_letter_sheet, event_after_selection
 from .previous import load_previous as load_previous
 from .questions import answer_questions as answer_questions
 from .questions import check_questions as check_questions
@@ -67,6 +68,9 @@ def auswahl_ablegen(context):
     (``ohne_brief``) gibt es keinen Brief, sonst schreibt ihn der
     Schreiber neu. Der Zähler der Korrekturrunden (``runde``) und der
     der Fragenliste zum Brief beginnen wieder bei 0.
+    Behält der Lauf seinen Brief zum gewählten Bogen, ist das Ereignis
+    ``keep_letter`` (``event_after_selection``). Wählt die Auswahl dann
+    keinen Bogen, hält der Lauf, bevor er etwas ändert.
     """
     daten = context.inputs
     schema = daten["lebenslauf_schema"]
@@ -76,6 +80,7 @@ def auswahl_ablegen(context):
             "oder eingabe/schema/), die Laufdaten enthalten aber keines; "
             "ohne Schema legt die Ablage nichts ab"
         )
+    check_letter_sheet(daten)
     quelle = daten["lebenslauf_daten"]
     basis, auswahl, frei = (
         daten["lebenslauf"][t] for t in ("basis", "auswahl", "frei")
@@ -108,9 +113,9 @@ def auswahl_ablegen(context):
             "resume_changes": [], "job_title": None, **letter_check_reset(),
         }
     schreiben(context.workdir, daten["vorschlag"], None, gebaut)
-    ereignis = "ohne_brief" if daten["bogen"] is None else "done"
     return {
-        "event": ereignis, "auswahl_befunde": [], "fassung": gebaut,
+        "event": event_after_selection(daten), "auswahl_befunde": [],
+        "fassung": gebaut,
         "runde": 0, "sprache": sprache, "resume_changes": bericht,
         "job_title": given_title(daten["bewerbung"]),
         **letter_check_reset(),

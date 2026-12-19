@@ -16,6 +16,7 @@ from .blind_blocks import (
 from .block_teile import befundliste as _befundliste
 from .email import AUSGESCHLOSSEN
 from .letter_check_blocks import letter_notes, letter_questions
+from .previous import keeps_letter
 from .question_blocks import (
     answer_findings,
     answered_questions,
@@ -91,13 +92,18 @@ def _gleicher_bogen(turn):
 
     Wählt die Auswahl nach einem Befund der Prüfung einen anderen Bogen,
     schreibt der Schreiber frisch: ohne Befunde zum letzten Brief und
-    ohne seine Plätze, auch wenn Hinweise vorliegen.
+    ohne seine Plätze, auch wenn Hinweise vorliegen. Anders, wenn der
+    Lauf seinen Brief behält (``_behaelt_den_brief``).
     """
     return turn.data.get("brief_bogen") == turn.data["bogen"]
 
 
+def _behaelt_den_brief(turn):
+    return keeps_letter(turn.data.get("previous"), turn.data.get("hinweise"))
+
+
 def _brief_befunde(turn):
-    if not _gleicher_bogen(turn):
+    if not (_behaelt_den_brief(turn) or _gleicher_bogen(turn)):
         return []
     return _befundliste(
         "## Befunde zum letzten Brief", turn.data.get("brief_befunde")
@@ -105,8 +111,8 @@ def _brief_befunde(turn):
 
 
 def _letzte_auswahl(turn):
-    """Die letzte Antwort der Auswahl, nur nach einem Hinweis."""
-    if not turn.data.get("hinweise"):
+    """Die letzte Antwort der Auswahl: nach einem Hinweis, nur prüfend."""
+    if not (turn.data.get("hinweise") or _behaelt_den_brief(turn)):
         return []
     kopf = "## Deine letzte Auswahl:"
     return [
@@ -140,11 +146,15 @@ def _fassung(turn):
 def _letzter_sichtbar(turn):
     """Der letzte Brief ist sichtbar, nach einem Befund oder Hinweis.
 
-    Nach einem Befund zum Brief nur zum gleichen Bogen, auch wenn
-    Hinweise vorliegen: Wählt die Auswahl im Mischfall einen anderen
-    Bogen, schreibt der Schreiber frisch. Nach einem Hinweis ohne solchen
-    Befund auch zu einem anderen Bogen.
+    Behält der Lauf seinen Brief (``keeps_letter``), sieht ihn der
+    Schreiber immer, auch zu einem anderen Bogen, samt Befunden. Sonst: Nach einem Befund
+    zum Brief nur zum gleichen Bogen, auch wenn Hinweise vorliegen: Wählt
+    die Auswahl im Mischfall einen anderen Bogen, schreibt der Schreiber
+    frisch. Nach einem Hinweis ohne solchen Befund auch zu einem anderen
+    Bogen.
     """
+    if _behaelt_den_brief(turn):
+        return True
     if turn.data.get("brief_befunde"):
         return _gleicher_bogen(turn)
     return bool(turn.data.get("hinweise"))

@@ -142,9 +142,9 @@ def _sprachordner(tmp_path):
 def _lies_und_lege_ab(ordner, antwort, vorher=None):
     from types import SimpleNamespace
 
-    from bewerbung_ops import auswahl_ablegen, brief_ablegen, lesen
+    from bewerbung_ops import auswahl_ablegen, brief_ablegen, lesen_mit_previous
 
-    eingelesen = lesen(SimpleNamespace(workdir=ordner, inputs={}))
+    eingelesen = lesen_mit_previous(SimpleNamespace(workdir=ordner, inputs={}))
     if vorher is not None:
         vorher()
     daten = {**eingelesen, **_nur_auswahl(antwort)}

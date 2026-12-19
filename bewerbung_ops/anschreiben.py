@@ -25,6 +25,8 @@ _BAUSTEIN = re.compile(r"\{\{\s*baustein\b[^{}]*\}\}")
 BEWERBUNG = re.compile(r"\{\{bewerbung\.(titel|datum)\}\}")
 _BEWERBUNG = re.compile(r"\{\{\s*bewerbung\b[^{}]*\}\}")
 _KLAMMERN = re.compile(r"\{\{[^{}]*\}\}")
+# Die Stellen eines Bogens, an denen ein fertiger Brief abweichen darf.
+_OFFEN = re.compile(r"\{\{(?:frei\.([a-z0-9_]+)|bewerbung\.datum)\}\}")
 
 
 def plaetze(bogen):
@@ -209,3 +211,62 @@ def felder_einsetzen(anschreiben, werte):
     Ein Durchgang: Eingesetzter Text wird nicht noch einmal gelesen.
     """
     return BEWERBUNG.sub(lambda treffer: werte(treffer[1]), anschreiben)
+
+
+def brief_zuordnen(boegen, name, bausteine, titel, text):
+    """Plätze des von Hand geänderten Briefs ``text`` zum Bogen ``name``.
+
+    Der Brief hat die Form von ``ausgabe/anschreiben.md``: fester Text,
+    Bausteine und Titel stehen wie im Bogen; das Datum ist beliebig, die
+    Ablage setzt es neu. Passt er nicht, ``ValueError`` ohne Brieftext.
+    """
+    if name not in boegen:
+        raise ValueError(f"Bogen {name} gibt es nicht")
+    ordner = name.rpartition("/")[0]
+    vorlage = bausteine_einsetzen(boegen[name], bausteine.get(ordner, {}))
+    # Der Titel steht fest; das Datum bleibt als Platzhalter offen.
+    vorlage = felder_einsetzen(
+        vorlage,
+        lambda feld: titel if feld == "titel" else "{{bewerbung.datum}}",
+    )
+    gefuellt = _plaetze_lesen(vorlage.rstrip("\n"), text.rstrip("\n"), name)
+    gefunden = plaetze_befunde(boegen, name, gefuellt)
+    if gefunden:
+        raise ValueError(" ".join(gefunden))
+    return gefuellt
+
+
+def _plaetze_lesen(vorlage, text, name):
+    """Text je Platz: Der feste Text der ``vorlage`` trennt die Plätze.
+
+    Jeder Platz endet beim ersten Vorkommen des folgenden festen Texts,
+    der letzte vor dem Schluss des Briefs; so bleibt die Suche linear.
+    """
+    teile = _OFFEN.split(vorlage)
+    feste, offene = teile[::2], teile[1::2]
+    abweichung = f"Der Brief passt nicht zum Bogen {name}: "
+    if not text.startswith(feste[0]) or (not offene and text != feste[0]):
+        raise ValueError(abweichung + "Der feste Anfang ist geändert.")
+    gefuellt, ab = {}, len(feste[0])
+    for nummer, (platz, fest) in enumerate(zip(offene, feste[1:]), 1):
+        stelle = "dem Datum" if platz is None else f"dem Platz {platz}"
+        if nummer == len(offene):
+            bis = len(text) - len(fest) if text.endswith(fest) else -1
+        else:
+            erstes = len(text) - len(text[ab:].lstrip())
+            bis = text.find(fest, erstes + 1)
+        if bis <= ab:
+            raise ValueError(
+                f"{abweichung}Der feste Text nach {stelle} fehlt oder ist "
+                "geändert."
+            )
+        inhalt = text[ab:bis]
+        if platz is None and "\n" in inhalt:
+            raise ValueError(abweichung + "Die Zeile des Datums ist geändert.")
+        if platz is not None and gefuellt.setdefault(platz, inhalt) != inhalt:
+            raise ValueError(
+                f"{abweichung}Der Platz {platz} steht mehrfach im Bogen, "
+                "aber mit verschiedenem Text."
+            )
+        ab = bis + len(fest)
+    return gefuellt

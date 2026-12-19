@@ -10,7 +10,9 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from bewerbung_ops.anschreiben import brief_zuordnen
 from bewerbung_ops.previous import previous_pruefen
+from bewerbung_ops.reading import boegen_lesen
 from bewerbung_ops.sprachen import SPRACHE_SCHEMA
 from bewerbung_ops.validierung import pruefen
 
@@ -57,7 +59,9 @@ class FruehereBewerbung:
     previous: dict
 
 
-def frueher_lesen(orte, nummer, hinweis, sprache=None, select=False):
+def frueher_lesen(
+    orte, nummer, hinweis, sprache=None, select=False, brief=None,
+):
     """Stelle, Titel, Sprache und ``previous.json`` der Bewerbung ``nummer``.
 
     Die Sprache ist ``sprache`` (``--sprache``), sonst die aus
@@ -65,11 +69,16 @@ def frueher_lesen(orte, nummer, hinweis, sprache=None, select=False):
     Datensatz des Laufs; fehlen alle drei, bricht das Lesen ab. Mit
     ``select`` passt der Auswähler zuerst den Lebenslauf neu an.
 
+    Ohne ``hinweis`` prüft der neue Lauf nur (``--nur-pruefen``), mit
+    ``brief`` (``--brief``) den Text dieser Datei; er muss zum Bogen passen.
+
     Prüft alles, bevor der Aufrufer etwas anlegt; ein Fehler nennt die
     Datei oder den Feldpfad, nie einen Wert.
     """
-    if not hinweis.strip():
+    if hinweis is not None and not hinweis.strip():
         raise StartFehler("--hinweis ist leer")
+    if select and hinweis is None:
+        raise StartFehler("--lebenslauf gilt nur zusammen mit --hinweis")
     if not NUMMER.fullmatch(nummer):
         raise StartFehler(
             f"{nummer}: keine Nummer einer Bewerbung, erwartet wie 0001"
@@ -81,10 +90,11 @@ def frueher_lesen(orte, nummer, hinweis, sprache=None, select=False):
     bewerbung = _bewerbung_lesen(arbeit / "eingabe" / "bewerbung.json")
     daten = _daten_lesen(orte.laeufe / nummer / "record.json")
     sprache = _geltende_sprache(sprache, bewerbung, daten)
+    text = None if brief is None else _brief_lesen(Path(brief))
     previous = {
         **{name: daten[name] for name in FELDER},
-        "hinweis": hinweis, "sprache": sprache,
-        **({"select": True} if select else {}),
+        "sprache": sprache,
+        **_einstieg(nummer, hinweis, select, brief, text),
     }
     try:
         previous_pruefen(previous)
@@ -92,6 +102,10 @@ def frueher_lesen(orte, nummer, hinweis, sprache=None, select=False):
         raise StartFehler(
             f"Bewerbung {nummer} lässt sich nicht überarbeiten: {fehler}"
         ) from fehler
+    if text is not None:
+        previous["plaetze"] = _brief_plaetze(
+            orte, daten["bogen"], bewerbung["titel"], brief, text
+        )
     return FruehereBewerbung(
         nummer, arbeit / "stelle.md", bewerbung["titel"], sprache, previous
     )
@@ -101,6 +115,34 @@ def previous_schreiben(previous, ziel):
     """``ziel/eingabe/previous.json``; der Ordner ``eingabe`` ist da."""
     text = json.dumps(previous, ensure_ascii=False, indent=2)
     (ziel / "eingabe" / "previous.json").write_text(f"{text}\n", "utf-8")
+
+
+def _einstieg(nummer, hinweis, select, brief, text):
+    """Die Felder von ``previous.json``, die den Einstieg bestimmen."""
+    if hinweis is not None:
+        return {"hinweis": hinweis, **({"select": True} if select else {})}
+    entry = {"number": nummer}
+    if text is not None:
+        entry.update(letter=text, file=str(Path(brief).absolute()))
+    return {"entry": entry}
+
+
+def _brief_lesen(pfad):
+    try:
+        return pfad.read_text("utf-8-sig")
+    except OSError as fehler:
+        raise StartFehler(f"--brief {pfad}: {fehler.strerror}") from fehler
+    except UnicodeDecodeError as fehler:
+        raise StartFehler(f"--brief {pfad}: kein UTF-8-Text") from fehler
+
+
+def _brief_plaetze(orte, bogen, titel, pfad, text):
+    """Die Plätze aus ``text`` zum Bogen, wie er jetzt im Datenordner steht."""
+    try:
+        boegen, bausteine, *_ = boegen_lesen(orte.daten)
+        return brief_zuordnen(boegen, bogen, bausteine, titel, text)
+    except ValueError as fehler:
+        raise StartFehler(f"--brief {pfad}: {fehler}") from fehler
 
 
 def _bewerbung_lesen(pfad):

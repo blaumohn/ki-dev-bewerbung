@@ -3,16 +3,20 @@
 Die Datei hat die Form der Antworten von Auswahl und Brief (``vorschlag``,
 ``bogen``, ``lebenslauf``, ``sprache``, ``plaetze``, ``email``) und dazu den
 ``hinweis`` des Menschen; ``select`` schickt sie zuerst an den Auswähler.
-Die Teilschemata der Antworten stehen einmal in ``bewerbung.toml`` und werden von dort gelesen;
-hier kommen nur ``bogen`` (ohne Anschreiben gibt es nichts zu überarbeiten)
-und ``hinweis`` dazu.
+Mit ``entry`` gibt es weder Hinweis noch neuen Entwurf: Der Lauf prüft nur.
+``entry.number`` ist die Nummer der früheren Bewerbung. ``entry.letter`` ist
+der von Hand geänderte Brief aus ``entry.file``; der Startbefehl hat seine
+Plätze schon nach ``plaetze`` übernommen.
+Die Teilschemata der Antworten stehen einmal in ``bewerbung.toml`` und werden
+von dort gelesen; hier kommen nur ``bogen`` (ohne Anschreiben gibt es nichts
+zu überarbeiten), ``hinweis`` und ``entry`` dazu.
 """
 
 import tomllib
 from functools import cache
 from pathlib import Path
 
-from .store import hinweise_merken
+from .store import hinweise_lesen, hinweise_merken
 from .validierung import pruefen
 
 ABLAUFDATEI = Path(__file__).resolve().parent.parent / "bewerbung.toml"
@@ -29,6 +33,29 @@ _HINWEIS = {
     "description": "nicht leerer Text bis 2000 Zeichen erwartet",
 }
 
+
+_TEXT = {
+    "type": "string", "pattern": r"\S",
+    "description": "nicht leerer Text erwartet",
+}
+
+_ENTRY = {
+    "type": "object",
+    "description": "Objekt erwartet, letter und file nur zusammen",
+    "required": ["number"], "additionalProperties": False,
+    "dependentRequired": {"letter": ["file"], "file": ["letter"]},
+    "properties": {"number": _TEXT, "letter": _TEXT, "file": _TEXT},
+}
+
+# Ohne entry ist der Hinweis Pflicht; mit entry gibt es weder ihn noch select.
+_HINWEIS_ODER_ENTRY = {
+    "if": {"required": ["entry"]},
+    "then": {
+        "not": {"anyOf": [{"required": ["hinweis"]}, {"required": ["select"]}]},
+        "description": "entry schließt hinweis und select aus",
+    },
+    "else": {"required": ["hinweis"]},
+}
 
 _ANTWORTFELDER = (
     "vorschlag", "bogen", "lebenslauf", "sprache", "plaetze", "email",
@@ -51,14 +78,69 @@ def load_previous(context):
     Lebenslauf-Daten. Der Hinweis kommt wie bei ``merken`` an
     ``ausgabe/hinweise.yaml``; ``hinweise`` sind alle Hinweise der Datei.
     Das Ereignis ist ``select`` mit ``select`` in der Datei, sonst ``done``.
+    Mit ``entry`` ist es ``check_only``; der vorhandene Brief bleibt
+    (``keeps_letter``).
     """
     previous = context.inputs["previous"]
-    gesammelt = hinweise_merken(context.workdir, previous["hinweis"])
+    antworten = {name: previous[name] for name in _ANTWORTFELDER}
+    if "entry" not in previous:
+        return {
+            **antworten,
+            "hinweise": hinweise_merken(context.workdir, previous["hinweis"]),
+            "event": "select" if previous.get("select") else "done",
+        }
     return {
-        **{name: previous[name] for name in _ANTWORTFELDER},
-        "hinweise": gesammelt,
-        "event": "select" if previous.get("select") else "done",
+        **antworten,
+        "hinweise": hinweise_lesen(context.workdir),
+        "event": "check_only",
     }
+
+
+def keeps_letter(previous, hinweise):
+    """Der Lauf prüft nur, und kein Hinweis verlangt einen neuen Brief.
+
+    Dann ersetzt kein Entwurf den vorhandenen Brief unbesehen.
+    """
+    return previous is not None and "entry" in previous and not hinweise
+
+
+def check_letter_sheet(daten):
+    """Ein nur prüfender Lauf lässt seinen Brief nicht stillschweigend fallen.
+
+    Ohne Bogen gäbe es keinen Brief: ``ValueError`` hält den Lauf beim
+    Menschen.
+    """
+    if daten["bogen"] is None and keeps_letter(
+        daten["previous"], daten["hinweise"]
+    ):
+        raise ValueError(_no_sheet_message(daten["previous"]["entry"]))
+
+
+def _no_sheet_message(entry):
+    """Meldung zum Halt mit dem Weg zurück zur früheren Bewerbung."""
+    meldung = (
+        "Der Auswähler wählt keinen Bogen; der vorhandene Brief entfiele. "
+        "Der Lauf prüft nur und hält deshalb an. Soll der Brief neu "
+        f"entstehen oder entfallen: revise {entry['number']} --hinweis \"…\""
+    )
+    if "file" in entry:
+        meldung += f"\nDer Text aus --brief steht in {entry['file']}"
+    return meldung
+
+
+def event_after_selection(daten):
+    """Ob der Brief entfällt, bleibt oder der Schreiber ihn schreibt.
+
+    Er bleibt nur zum selben Bogen und ohne offene Befunde zum Brief.
+    """
+    if daten["bogen"] is None:
+        return "ohne_brief"
+    bleibt = (
+        keeps_letter(daten["previous"], daten["hinweise"])
+        and daten["bogen"] == daten["brief_bogen"]
+        and not daten["brief_befunde"]
+    )
+    return "keep_letter" if bleibt else "done"
 
 
 @cache
@@ -80,9 +162,12 @@ def _vertrag():
     }
     freiwillig = {
         "select": {"type": "boolean", "description": "true oder false erwartet"},
+        "entry": _ENTRY,
     }
     return {
         "type": "object", "description": "Objekt erwartet",
-        "required": list(eigenschaften), "additionalProperties": False,
+        "required": [name for name in eigenschaften if name != "hinweis"],
+        "additionalProperties": False,
         "properties": {**eigenschaften, **freiwillig},
+        **_HINWEIS_ODER_ENTRY,
     }

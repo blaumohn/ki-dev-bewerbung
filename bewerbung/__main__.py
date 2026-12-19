@@ -37,7 +37,7 @@ def _starten(orte, optionen):
     if optionen.befehl == "revise":
         frueher = frueher_lesen(
             orte, optionen.nummer, optionen.hinweis, optionen.sprache,
-            optionen.lebenslauf,
+            optionen.lebenslauf, optionen.brief,
         )
         return starten(
             orte, frueher.stelle, frueher.titel, optionen.max_zeichen,
@@ -102,17 +102,25 @@ def _parser():
              "keinen nennt (nur bei einer STELLE)",
     )
     revise = befehle.add_parser(
-        "revise", help="Eine frühere Bewerbung mit Hinweis überarbeiten"
+        "revise", help="Eine frühere Bewerbung überarbeiten oder prüfen"
     )
     revise.add_argument(
         "nummer", metavar="NUMMER", help="Nummer der früheren Bewerbung"
     )
-    revise.add_argument(
-        "--hinweis", required=True, help="Was anders werden soll"
+    einstieg = revise.add_mutually_exclusive_group(required=True)
+    einstieg.add_argument("--hinweis", help="Was anders werden soll")
+    einstieg.add_argument(
+        "--nur-pruefen", action="store_true",
+        help="Ohne neuen Entwurf nur die Kontrollen laufen lassen",
+    )
+    einstieg.add_argument(
+        "--brief", metavar="DATEI",
+        help="Von Hand geänderten Brief übernehmen und nur prüfen",
     )
     revise.add_argument(
         "--lebenslauf", action="store_true",
-        help="Auch den Lebenslauf neu an die Stelle anpassen",
+        help="Auch den Lebenslauf neu an die Stelle anpassen "
+             "(nur mit --hinweis)",
     )
     for befehl in (start, revise):
         befehl.add_argument(

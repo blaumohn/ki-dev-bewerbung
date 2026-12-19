@@ -27,6 +27,9 @@ Form:
   lass die Angabe weg. Eine Antwort des Menschen gilt als belegt.
 - Stehen unten Befunde, schreibe deinen letzten Brief so neu, dass jeder
   davon behoben ist.
+- Steht unten dein letzter Brief, aber weder ein Befund zu ihm noch ein
+  Hinweis, gehört er zu einem anderen Bogen: Er ist Vorlage für den
+  Inhalt, nicht für die Form.
 - Den ganzen Brief schreibst du nur in der ersten Näherung und nach
   einem Hinweis; Korrekturen nach der Prüfung laufen über ersetzungen.
 - Lege keine Dateien an; das macht der Ablauf.

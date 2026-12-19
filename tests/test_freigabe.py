@@ -218,10 +218,10 @@ def test_ablage_prueft_gegen_schema_der_laufdaten(fall):
     from types import SimpleNamespace
 
     from bewerbung_ops import auswahl_ablegen as ablegen
-    from bewerbung_ops import lesen
+    from bewerbung_ops import lesen_mit_previous
 
     _schema_einstellen(fall, MINDESTENS_EINE_STATION)
-    eingelesen = lesen(SimpleNamespace(workdir=fall.ordner, inputs={}))
+    eingelesen = lesen_mit_previous(SimpleNamespace(workdir=fall.ordner, inputs={}))
     # Nach dem Einlesen kann die Auswahl eingabe/ ändern.
     (fall.ordner / "eingabe" / "schema.txt").unlink()
     shutil.rmtree(fall.ordner / "eingabe" / "schema")

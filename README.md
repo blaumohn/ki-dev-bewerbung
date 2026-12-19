@@ -295,7 +295,9 @@ python -m bewerbung revise NUMMER --hinweis "Anschreiben kürzer, drei Absätze.
 der früheren Bewerbung `NUMMER`, ohne die Auswahl zu wiederholen. Mit
 `--lebenslauf` passt die KI zuerst auch den Lebenslauf neu an die Stelle
 an, siehe [Anpassung an die Stelle](#anpassung-an-die-stelle).
-`--hinweis` ist Pflicht und nicht leer (bis 2000 Zeichen); `--max-zeichen`
+`--hinweis` ist nicht leer (bis 2000 Zeichen) und Pflicht, außer mit
+`--nur-pruefen` oder `--brief` (siehe
+[Nur prüfen](#nur-prüfen-ohne-neuen-entwurf)); `--max-zeichen`
 und `--sprache` gelten wie bei `start`. Die Ausgabe ist die von `start`, dazu die Zeile
 `Überarbeitet: NUMMER`. Die frühere Bewerbung, ihr Arbeitsordner und ihr
 Lauf bleiben unverändert; das gilt auch, wenn sich dieses Paket
@@ -326,6 +328,42 @@ und ruft ki-dev für den alten Lauf nicht auf.
   kommt sie dazu. Befunde und Alarme kosten wie sonst, siehe
   [Rollen und Kosten](#rollen-und-kosten).
 
+### Nur prüfen, ohne neuen Entwurf
+
+```sh
+python -m bewerbung revise NUMMER --nur-pruefen
+python -m bewerbung revise NUMMER --brief DATEI
+```
+
+`--nur-pruefen` schickt die Bewerbung, wie sie ist, durch die Kontrollen
+des jetzigen Ablaufs. `--brief` übernimmt dazu den von Hand geänderten
+Brief aus `DATEI`. Beide schließen `--hinweis`, `--lebenslauf` und
+einander aus; die neue Nummer und die Zeile `Überarbeitet: NUMMER` gibt
+es wie oben, die alte Bewerbung bleibt an ihrem Halt.
+
+- Ohne Befund laufen 3 Aufrufe der KI: Prüfer, Brief-Leser und Leser ohne
+  Vorwissen. Floskeln vergleicht die Ablage ohne KI. Auswähler und
+  Schreiber laufen nur, wenn eine Kontrolle anschlägt.
+- Passt die alte Auswahl nicht mehr, wählt der Auswähler neu; er sieht
+  dabei seine alte Auswahl und den bisherigen Bogen. Bleibt er beim
+  Bogen, geht der vorhandene Brief (mit `--brief` der aus `DATEI`) ohne
+  Schreiber in die Kontrollen, außer es ist zugleich ein Befund zum Brief
+  offen: Dann schreibt der Schreiber ihn mit diesem Befund neu. Wählt der
+  Auswähler einen anderen Bogen, schreibt der Schreiber und nimmt den
+  vorhandenen Brief als Vorlage für den Inhalt; offene Befunde zum Brief
+  bekommt er auch dann. Wählt der Auswähler keinen Bogen, hält der Lauf
+  an, statt den Brief fallen zu lassen. Die Meldung nennt `NUMMER` und
+  den Befehl `revise NUMMER --hinweis "…"`, mit `--brief` auch `DATEI`.
+  Das gilt bis zu deinem ersten Hinweis an der Freigabe; mit `aendern`
+  oder `brief_aendern` schreibt der Schreiber wie sonst.
+- `DATEI` ist Markdown in der Form von `ausgabe/anschreiben.md`: am
+  einfachsten eine Kopie davon bearbeiten. Ändern lässt sich nur der Text
+  der Plätze. Der feste Text des Bogens, Bausteine und Titel müssen so
+  stehen, wie sie der Bogen im Datenordner jetzt ergibt. Das Datum der
+  Datei gilt nicht, die Ablage setzt das von heute.
+- Passt `DATEI` nicht zum Bogen oder bleibt ein Platz leer, bricht
+  `revise` ab, bevor es etwas anlegt.
+
 ## Rollen und Kosten
 
 Das Profil nennt sechs Rollen. Jede sieht nur, was sie braucht;
@@ -342,7 +380,8 @@ Das Profil nennt sechs Rollen. Jede sieht nur, was sie braucht;
   Die Grenze von `--max-zeichen` gilt für seine Übergabe, die von
   den Dateien nur die Liste enthält, dazu die Leitlinien.
 - `schreiber`: Stelle, gewählten Bogen, Belege und gebaute Fassung,
-  nach einem Befund der Ablage oder einem Hinweis auch den letzten Brief.
+  nach einem Befund der Ablage oder einem Hinweis (und in einem
+  [nur prüfenden](#nur-prüfen-ohne-neuen-entwurf) Lauf) auch den letzten Brief.
   Er schreibt die erste Näherung und ist als teure Rolle gedacht. Zum
   Brief gibt er die E-Mail an, siehe unten. In
   seinen Korrekturrunden sieht er nur Stelle, Belege, gebaute Fassung,

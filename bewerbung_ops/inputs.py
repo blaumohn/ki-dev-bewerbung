@@ -121,11 +121,20 @@ def lesen_mit_previous(context):
     ``eingelesen``; mit ihr ist es ``revise``: Der Lauf überarbeitet eine
     frühere Bewerbung, ohne die Auswahl zu rufen. Ein Verstoß der Datei
     hält den Lauf vor dem ersten Aufruf der KI an.
+
+    ``hinweise`` und ``brief_befunde`` beginnen leer. ``brief_bogen`` ist bei ``entry`` der Bogen
+    des vorhandenen Briefs, sonst ``None``.
     """
     laufdaten = lesen(context)
     previous = _previous_lesen(context.workdir)
     ereignis = "eingelesen" if previous is None else "revise"
-    return {**laufdaten, "previous": previous, "event": ereignis}
+    nur_pruefen = previous is not None and "entry" in previous
+    return {
+        **laufdaten, "previous": previous, "hinweise": [],
+        "brief_befunde": [],
+        "brief_bogen": previous["bogen"] if nur_pruefen else None,
+        "event": ereignis,
+    }
 
 
 def _ablauf_lesen(ordner):

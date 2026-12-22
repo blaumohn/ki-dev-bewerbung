@@ -234,7 +234,7 @@ def test_invalid_numbers_are_unclear_and_write_nothing(
         "unsupported": AUSSAGEN, "confirmed": nummern,
         "confirmed_file": str(datei), "confirmed_claims": [],
         "bogen": "anschreiben", "runde": 0, "korrekturrunden": 1,
-        "sent_to_correction": [],
+        "sent_to_correction": [], "vorschlag": {"aussagen": []}, "fassung": {},
     }))
 
     assert ergebnis["event"] == "unclear"

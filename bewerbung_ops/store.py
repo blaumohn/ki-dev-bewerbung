@@ -38,6 +38,28 @@ def email_schreiben(ordner, text):
     datei.write_text(text, encoding="utf-8")
 
 
+def vorschlag_schreiben(ordner, vorschlag):
+    """Nur ``ausgabe/vorschlag.yaml`` ersetzen; Brief und E-Mail bleiben."""
+    ausgabe = Path(ordner) / AUSGABE_ORDNER
+    ausgabe.mkdir(parents=True, exist_ok=True)
+    daten = yaml.safe_dump(vorschlag, allow_unicode=True, sort_keys=False)
+    (ausgabe / VORSCHLAG_DATEI).write_text(daten, encoding="utf-8")
+
+
+def brief_texte(ordner):
+    """Anschreiben und, falls es eine gibt, E-Mail unter ``ausgabe/``.
+
+    Das Anschreiben muss vorliegen; ``email.md`` fehlt bei einer Bewerbung
+    ohne E-Mail.
+    """
+    ausgabe = Path(ordner) / AUSGABE_ORDNER
+    email = ausgabe / EMAIL_DATEI
+    return [
+        text_lesen(ausgabe / ANSCHREIBEN_DATEI),
+        *([text_lesen(email)] if email.exists() else []),
+    ]
+
+
 def schreiben(ordner, vorschlag, anschreiben, lebenslauf):
     """Entwurf unter ``ordner/ausgabe`` ablegen; prüft nicht.
 

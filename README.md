@@ -149,7 +149,8 @@ Auswähler, Schreiber, Prüfer, Brief-Leser, HR-Leser;
   Einwand des Lesers);
 - die Streichung der unbelegten Aussagen an der Freigabe (`freigeben` mit
   `confirmed: []`) löste einen neuen Durchgang ab der Auswahl aus, 12
-  weitere Aufrufe, davon 8 bis zur Grenze 20;
+  weitere Aufrufe, davon 8 bis zur Grenze 20; heute korrigiert der
+  Korrektor stattdessen den geprüften Brief, ohne neuen Fund 4 Aufrufe;
 - die 19 aus `beispiele/profil.toml` reichten nicht; der Lauf stand an der
   Grenze 20 und lief mit 28 weiter.
 

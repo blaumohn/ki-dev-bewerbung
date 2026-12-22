@@ -242,6 +242,12 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
   je Durchgang höchstens einmal;
 - unbelegte Aussagen: 0, erst Streichungen bei `freigeben` kosten die
   Aufrufe der Rolle, an die sie gehen, und die der Kontrollen danach;
+  steht das Zitat in genau einer Aussage der Belege, sind es ohne neuen
+  Fund 4 (Korrektor, Prüfer, Brief-Leser, Leser ohne Vorwissen), steht es
+  dabei nicht im Brief 3 (ohne Korrektor), ohne Anschreiben 1 (Prüfer);
+  sonst bei einer Aussage der Belege oder des Lebenslaufs ein ganzer
+  Durchgang ab der Auswahl, bei einer im Brief 4 (Schreiber oder Korrektor
+  und die drei Kontrollen);
 - jede Frage des Schreibers: 1 zusätzlicher Aufruf des Schreibers, denn
   der Aufruf mit den Fragen liefert keinen Brief und er schreibt danach
   erneut; mehrere Fragen in einer Antwort kosten zusammen nur 1, die
@@ -264,9 +270,11 @@ Einwand des Lesers). Die Streichung der unbelegten Aussagen an der Freigabe
 (`freigeben` mit `confirmed: []`) führte zu einem neuen Durchgang ab der
 Auswahl: 12 weitere Aufrufe, davon 8 bis zur Grenze 20. Die 19 aus
 `beispiele/profil.toml` reichten nicht; der Lauf endete nach 24 Aufrufen
-und 3,77 USD, nachdem die Grenze auf 28 stieg. `beispiele/profil.toml`
-bleibt bei 19; wer unbelegte Aussagen streichen lässt, setzt die Grenze
-höher.
+und 3,77 USD, nachdem die Grenze auf 28 stieg. Heute stünde das Zitat der
+gestrichenen Aussage zu den Belegen dort in genau einer Aussage: Die
+Streichung kostete ohne neuen Fund 4 Aufrufe statt 12. `beispiele/profil.toml`
+bleibt bei 19; wer unbelegte Aussagen streichen lässt, die nicht in den
+Belegen stehen, setzt die Grenze höher.
 
 ## Urteilsprobe
 

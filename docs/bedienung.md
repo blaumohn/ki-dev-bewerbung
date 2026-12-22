@@ -232,8 +232,25 @@ ki-dev -f bewerbung.toml resume 0001 \
 
 Nennst du alle Nummern, ist der Lauf ohne weiteren Aufruf der KI beendet.
 Sonst endet er noch nicht: Die nicht genannten Aussagen gelten als
-gestrichen, Auswahl oder Schreiber entfernen sie, die Kontrollen laufen neu,
-und der Lauf hält wieder in `freigabe`. Bei `aendern` und `brief_aendern` ist
+gestrichen, die Kontrollen laufen neu, und der Lauf hält wieder in
+`freigabe`. Steht das Zitat einer gestrichenen Aussage in genau einer
+Aussage der Belege und nicht im Lebenslauf (der gebauten Fassung), setzt das
+Programm deren Text auf den belegten Wert (auch in
+`ausgabe/vorschlag.yaml`), ohne neue Auswahl; ein Wert, der eine Zahl ist,
+wird dabei Text. Steht das Zitat auch in Anschreiben oder E-Mail, bleibt der
+geprüfte Brief: Der Korrektor ändert nur die Sätze, die mehr sagen als
+belegt, behält das Belegte und streicht weitere gestrichene Aussagen im
+Brief mit; danach lesen Prüfer, Brief-Leser und Leser ohne Vorwissen neu.
+Steht es nicht im Brief, oder gibt es kein Anschreiben, wird der Korrektor
+nicht gerufen: Der Prüfer prüft gleich neu, danach lesen die Leser, falls
+es einen Brief gibt. Den heutigen Weg wie Befunde an die Rolle, die die
+Aussage geschrieben hat (Schreiber oder Korrektor, bei einer Aussage der
+Belege oder des Lebenslaufs eine neue Auswahl), nehmen die Streichungen,
+wenn das Zitat in keiner oder in mehreren Aussagen der Belege oder im
+Lebenslauf steht oder der belegte Wert leer, `null` oder ein Wahrheitswert
+ist. Geht dabei auch nur eine Streichung an die Auswahl, erhält die neue
+Auswahl alle Streichungen.
+Bei `aendern` und `brief_aendern` ist
 `confirmed` freiwillig: Genannte Nummern sind bestätigt, die übrigen bleiben
 offen, ohne Streichung. `ablehnen` braucht nichts. Fehlt `confirmed` bei
 `freigeben` mit offenen Aussagen, oder ist eine Nummer unbekannt, doppelt

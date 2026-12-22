@@ -2,8 +2,11 @@
 
 Der Prüfer meldet unbelegte Aussagen, der Mensch nennt an der Freigabe die
 Nummern, die er bestätigt. Bei ``freigeben`` gilt jede nicht genannte
-Aussage als gestrichen und geht als Befund an die Rolle, die sie
-geschrieben hat; bei ``aendern`` und ``brief_aendern`` bleibt sie offen.
+Aussage als gestrichen. Steht ihr Zitat in genau einer Aussage des
+Vorschlags, wird deren Text zum belegten Wert; steht es auch im Brief,
+passt der Korrektor ihn an, sonst prüft der Prüfer gleich neu
+(``strike_to_evidence``). Sonst geht sie als Befund an die Rolle, die sie
+geschrieben hat. Bei ``aendern`` und ``brief_aendern`` bleibt sie offen.
 Bestätigte Texte liegen in der Datei, die ``eingabe/ablauf.json`` als
 ``confirmed_file`` nennt; die Dateien früherer Bewerbungen liest
 ``read_confirmed_dir``.
@@ -13,7 +16,9 @@ from pathlib import Path
 
 from .entry_files import read_entries, read_entry_dir, write_entries
 from .findings import REVIEWER, sent
+from .quotes import normalized
 from .routing import route
+from .store import brief_texte, vorschlag_schreiben
 
 CONFIRMED_SCHEMA = {
     "type": "array", "description": "Liste erwartet",
@@ -31,37 +36,140 @@ CONFIRMED_SCHEMA = {
 def release(context):
     """``freigeben``: Genannte Aussagen bestätigen, die übrigen streichen.
 
-    Die Streichungen leitet ``route`` wie Befunde des Prüfers; bleibt keine
-    Aussage offen, ist das Ereignis ``ok``. Fehlt ``confirmed`` bei offenen
-    Aussagen oder stimmt eine Nummer nicht, ist es ``unclear``. Die
-    Streichbefunde zum Brief kommen mit der Rolle ``pruefer`` an
-    ``sent_to_correction``; die zur Auswahl beginnen mit der nächsten
-    Auswahl neu.
+    Fehlt ``confirmed`` bei offenen Aussagen oder stimmt eine Nummer nicht,
+    ist das Ereignis ``unclear``. Hat ``strike_to_evidence`` einen neuen
+    Vorschlag, liegt er unter ``ausgabe/vorschlag.yaml``. Gibt es dazu
+    Befunde zum Brief, gehen sie an den Korrektor (``nachbessern``, zählt
+    eine Runde); sonst prüft der Prüfer gleich neu (``recheck``, keine
+    Runde). Ohne neuen Vorschlag leitet ``route`` die Streichungen wie
+    Befunde des Prüfers; die zur Auswahl beginnen mit der nächsten Auswahl
+    neu. Bleibt keine Aussage offen, ist das Ereignis ``ok``. Die Befunde
+    zum Brief kommen mit der Rolle ``pruefer`` an ``sent_to_correction``.
     """
     data = context.inputs
     state, problem = _confirm(data, required=True)
     if problem:
         return {
             "event": "unclear", "auswahl_befunde": [], "brief_befunde": [],
-            "runde": data["runde"], **state,
+            "runde": data["runde"], "vorschlag": data["vorschlag"], **state,
             "sent_to_correction": data["sent_to_correction"],
         }
-    struck = [
-        {"ziel": claim["target"], "befund": _strike_finding(claim["quote"])}
-        for claim in state["unsupported"]
-    ]
-    routing = route(
-        struck, data["bogen"], data["runde"], data["korrekturrunden"],
-    )
+    vorschlag, routing = _strike(data, state["unsupported"], context.workdir)
+    if vorschlag is not data["vorschlag"]:
+        vorschlag_schreiben(context.workdir, vorschlag)
     gesendet = [] if routing["event"] == "zur_auswahl" else routing[
         "brief_befunde"
     ]
     return {
-        **routing, **state, "unsupported": [],
+        **routing, **state, "unsupported": [], "vorschlag": vorschlag,
         "sent_to_correction": sent(
             data["sent_to_correction"], REVIEWER, gesendet
         ),
     }
+
+
+def _strike(data, claims, workdir):
+    """(Vorschlag, Ereignis mit Befunden und Runde) zu den Streichungen."""
+    brief = [] if data["bogen"] is None or not claims else brief_texte(workdir)
+    korrektur = strike_to_evidence(
+        claims, data["vorschlag"], data["fassung"], brief,
+    )
+    if korrektur is None:
+        struck = [
+            {"ziel": claim["target"], "befund": _strike_finding(claim["quote"])}
+            for claim in claims
+        ]
+        return data["vorschlag"], route(
+            struck, data["bogen"], data["runde"], data["korrekturrunden"],
+        )
+    vorschlag, befunde = korrektur
+    if not befunde:
+        return vorschlag, {
+            "event": "recheck", "auswahl_befunde": [], "brief_befunde": [],
+            "runde": data["runde"],
+        }
+    return vorschlag, {
+        "event": "nachbessern", "auswahl_befunde": [],
+        "brief_befunde": befunde, "runde": data["runde"] + 1,
+    }
+
+
+def strike_to_evidence(claims, vorschlag, fassung, brief):
+    """(Neuer Vorschlag, Befunde zum Brief) oder ``None`` für den Rückfall.
+
+    Steht das Zitat einer gestrichenen Aussage in genau einer Aussage des
+    Vorschlags und nirgends in der gebauten Fassung (``evidence_index``),
+    wird deren ``text`` zu ihrem ``wert``. Steht das Zitat auch in einem
+    Text von ``brief`` (Anschreiben und E-Mail, ohne Brief leer), verlangt
+    ein Befund, Belegtes im Brief zu behalten; sonst gibt es im Brief
+    nichts zu ändern. Eine übrige Aussage zum Brief behält ihren
+    Streichbefund. ``None`` heißt: Keine Aussage trifft zu, oder eine
+    übrige Aussage gehört zur Auswahl oder hat keinen Brief; dann gilt für
+    alle der Weg über ``route``.
+    """
+    aussagen = vorschlag["aussagen"]
+    neu = [dict(aussage) for aussage in aussagen]
+    befunde, getroffen = [], False
+    for claim in claims:
+        index = evidence_index(claim["quote"], aussagen, fassung)
+        if index is None:
+            if claim["target"] != "brief" or not brief:
+                return None
+            befunde.append(_strike_finding(claim["quote"]))
+            continue
+        getroffen = True
+        neu[index]["text"] = evidence_text(aussagen[index]["wert"])
+        if _in_letter(claim["quote"], brief):
+            befunde.append(
+                _keep_evidence_finding(claim["quote"], neu[index]["text"])
+            )
+    if not getroffen:
+        return None
+    return {**vorschlag, "aussagen": neu}, befunde
+
+
+def _in_letter(quote, brief):
+    """Ob ``quote`` (Leerraum vereinheitlicht) in einem Brieftext steht."""
+    return any(normalized(quote) in normalized(text) for text in brief)
+
+
+def evidence_index(quote, aussagen, fassung):
+    """Nummer (ab 0) der einzigen Aussage mit ``quote`` oder ``None``.
+
+    ``None`` auch, wenn das Zitat in der gebauten Fassung steht oder der
+    ``wert`` der Aussage kein Text ist (``evidence_text``).
+    """
+    if _contains(fassung, quote):
+        return None
+    treffer = [i for i, aussage in enumerate(aussagen) if quote in aussage["text"]]
+    if len(treffer) != 1:
+        return None
+    [index] = treffer
+    return None if evidence_text(aussagen[index]["wert"]) is None else index
+
+
+def evidence_text(wert):
+    """Der ``wert`` eines Belegs als Text der Aussage oder ``None``.
+
+    Ein Text mit Inhalt bleibt, eine Zahl wird ihr Text; ``null``,
+    Wahrheitswerte und leere Texte ergeben keine Aussage.
+    """
+    if isinstance(wert, str):
+        return wert if wert.strip() else None
+    if isinstance(wert, (int, float)) and not isinstance(wert, bool):
+        return str(wert)
+    return None
+
+
+def _contains(daten, quote):
+    """Ob ``quote`` in einem Text der verschachtelten ``daten`` steht."""
+    if isinstance(daten, str):
+        return quote in daten
+    if isinstance(daten, dict):
+        return any(_contains(wert, quote) for wert in daten.values())
+    if isinstance(daten, list):
+        return any(_contains(wert, quote) for wert in daten)
+    return False
 
 
 def confirm_named(context):
@@ -164,6 +272,15 @@ def _repeated_message(repeated):
 
 def _strike_finding(quote):
     return f"Streiche die Aussage „{quote}“; der Mensch hat sie nicht bestätigt."
+
+
+def _keep_evidence_finding(quote, wert):
+    return (
+        f"Der Mensch hat die Aussage „{quote}“ nicht bestätigt; in den "
+        f"Belegen steht dafür jetzt nur der belegte Wert „{wert}“. Ändere "
+        "die Sätze des Briefs, die mehr sagen: Behalte, was dieser Wert "
+        "belegt, streiche nur das Unbelegte und lass die Sätze stimmig."
+    )
 
 
 def append_confirmed(path, texts):

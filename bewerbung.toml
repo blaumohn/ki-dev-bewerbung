@@ -70,7 +70,7 @@ events = [
   "ueberarbeiten", "nachbessern", "freigeben", "ablehnen", "aendern",
   "gemerkt", "brief_aendern", "no_letter", "unclear", "question", "ask_human", "limit_reached", "answered",
   "with_letter", "revise", "select", "check_only", "keep_letter", "rejected",
-  "gave_up", "ask_first", "skip_questions", "tune",
+  "gave_up", "ask_first", "skip_questions", "tune", "recheck",
 ]
 operations = [
   "question_gate", "check_suggestions", "store_answers",
@@ -408,7 +408,12 @@ output.sent_to_correction = ["sent_to_correction"]
 events = ["ok", "zur_auswahl", "ueberarbeiten", "nachbessern"]
 
 # freigeben: Die in confirmed genannten Aussagen kommen in confirmed_file
-# und confirmed_claims und gelten als belegt; jede nicht genannte wird ein
+# und confirmed_claims und gelten als belegt. Steht das Zitat einer nicht
+# genannten in genau einer Aussage des Vorschlags und nicht in der Fassung,
+# wird deren text zu ihrem wert (auch in ausgabe/vorschlag.yaml), ohne neue
+# Auswahl. Steht das Zitat auch im Brief, passt der Korrektor ihn an
+# (nachbessern, zählt eine Runde); sonst, auch ohne Bogen, prüft der Prüfer
+# gleich neu (recheck, keine Runde). Sonst wird jede nicht genannte ein
 # Befund zum Streichen an die Rolle ihres target und geht wie bei auswerten
 # in die Korrektur. ok, wenn keine offen bleibt. Solange Aussagen offen sind,
 # ist confirmed Pflicht; fehlt es oder stimmt eine Nummer nicht, ist das
@@ -417,8 +422,10 @@ events = ["ok", "zur_auswahl", "ueberarbeiten", "nachbessern"]
 do = "release"
 input = [
   "bogen", "runde", "korrekturrunden", "unsupported", "confirmed",
-  "confirmed_file", "confirmed_claims", "sent_to_correction",
+  "confirmed_file", "confirmed_claims", "sent_to_correction", "vorschlag",
+  "fassung",
 ]
+output.vorschlag = ["vorschlag"]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.brief_befunde = ["brief_befunde"]
 output.runde = ["runde"]
@@ -429,7 +436,9 @@ output.unsupported = ["unsupported"]
 output.confirmed = ["confirmed"]
 output.confirmation_findings = ["confirmation_findings"]
 output.hint_findings = ["hint_findings"]
-events = ["ok", "zur_auswahl", "ueberarbeiten", "nachbessern", "unclear"]
+events = [
+  "ok", "zur_auswahl", "ueberarbeiten", "nachbessern", "recheck", "unclear",
+]
 
 # aendern und brief_aendern: Genannte Nummern gelten als bestätigt und
 # fallen aus unsupported; die übrigen bleiben offen, ohne Streichung.
@@ -614,7 +623,7 @@ hinweise = { from = ["hinweise", "previous"], optional = true }
 # Die letzte Auswahl, sichtbar nach einem Hinweis des Menschen und im nur
 # prüfenden Lauf (entry in previous).
 previous = { from = "einlesen", optional = true }
-vorschlag = { from = ["auswahl", "previous"], optional = true }
+vorschlag = { from = ["auswahl", "previous", "release"], optional = true }
 bogen = { from = ["auswahl", "previous"], optional = true }
 lebenslauf = { from = ["auswahl", "previous"], optional = true }
 
@@ -752,7 +761,7 @@ decided_points = "einlesen"
 suggestion_findings = { from = "suggestion_check", optional = true }
 fassung = "auswahl_ablage"
 sprache = "auswahl_ablage"
-vorschlag = ["auswahl", "previous"]
+vorschlag = ["auswahl", "previous", "release"]
 
 # Genau eine Frage zur Motivation, dazu freiwillig je eine zum Beleg und zum
 # Einwand: zusammen höchstens drei. Die source prüft check_suggestions.
@@ -902,7 +911,7 @@ pre_drafts = "pre_answering"
 wording_findings = { from = "wording_check", optional = true }
 fassung = "auswahl_ablage"
 sprache = "auswahl_ablage"
-vorschlag = ["auswahl", "previous"]
+vorschlag = ["auswahl", "previous", "release"]
 
 # Ob die Nummern zu den eigenen Texten passen, prüft check_wordings.
 [state.answer_schema]
@@ -1001,7 +1010,7 @@ pre_answers = { from = ["einlesen", "pre_answering", "wording_answering"], optio
 question_findings = { from = "question_check", optional = true }
 previous = { from = "einlesen", optional = true }
 bogen = ["auswahl", "previous"]
-vorschlag = ["auswahl", "previous"]
+vorschlag = ["auswahl", "previous", "release"]
 fassung = "auswahl_ablage"
 sprache = "auswahl_ablage"
 job_title = { from = "auswahl_ablage", optional = true }
@@ -1140,7 +1149,7 @@ vorlage = "einlesen"
 confirmed_claims = "einlesen"
 fassung = "auswahl_ablage"
 resume_changes = "auswahl_ablage"
-vorschlag = ["auswahl", "previous"]
+vorschlag = ["auswahl", "previous", "release"]
 # Ohne Anschreiben antwortet die Auswahl mit bogen null; null gilt bei
 # einer Pflichteingabe als nicht geliefert, darum optional.
 bogen = { from = ["auswahl", "previous"], optional = true }
@@ -1334,7 +1343,7 @@ context = [
 pre_answers = { from = ["einlesen", "pre_answering", "wording_answering"], optional = true }
 stelle = "einlesen"
 confirmed_claims = "einlesen"
-vorschlag = ["auswahl", "previous"]
+vorschlag = ["auswahl", "previous", "release"]
 bogen = ["auswahl", "previous"]
 fassung = "auswahl_ablage"
 sprache = "auswahl_ablage"
@@ -1424,7 +1433,7 @@ context = [
 pre_answers = { from = ["einlesen", "pre_answering", "wording_answering"], optional = true }
 stelle = "einlesen"
 confirmed_claims = "einlesen"
-vorschlag = ["auswahl", "previous"]
+vorschlag = ["auswahl", "previous", "release"]
 bogen = ["auswahl", "previous"]
 fassung = "auswahl_ablage"
 sprache = "auswahl_ablage"
@@ -1963,11 +1972,23 @@ event = "ueberarbeiten"
 target = "ueberarbeitung"
 hint = "Streichungen an den Schreiber, nur Ersetzungen"
 
+# Auch wenn ein Text des Vorschlags zum belegten Wert wurde: Der Korrektor
+# behält Belegtes im Brief; der Lauf hält nach den Kontrollen wieder in
+# freigabe.
 [[transition]]
 source = "release"
 event = "nachbessern"
 target = "nachbesserung"
 hint = "Streichungen an den Korrektor, nur Ersetzungen"
+
+# Der Text des Vorschlags wurde zum belegten Wert, im Brief steht das Zitat
+# nicht, oder es gibt keinen: kein Korrektor, gleich die Prüfung und danach
+# die Leser, falls es einen Brief gibt.
+[[transition]]
+source = "release"
+event = "recheck"
+target = "pruefung"
+hint = "Belegter Wert im Vorschlag, Prüfung ohne Korrektur"
 
 [[transition]]
 source = "release"

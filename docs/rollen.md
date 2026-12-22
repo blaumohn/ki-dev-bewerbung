@@ -182,9 +182,9 @@ zugleich in einem anderen Block der Freigabe. Jeder Fund hat die Felder
 `value`, das Zitat wörtlich; ohne Zitat leer), `suggestions` (leer) und
 `free_text` (`true`).
 
-`ausgabe/restliste.yaml` nennt jeden offenen Fund mit `state: open` und
-jeden früheren Fund mit geändertem Zitat mit `state: text_changed`,
-jeden Befund von Prüfer (auch die Streichungen bei `freigeben`),
+`ausgabe/restliste.yaml` nennt jeden offenen Fund mit `state: open`,
+jeden früheren Fund mit geändertem Zitat mit `state: text_changed`
+und jeden Befund von Prüfer (auch die Streichungen bei `freigeben`),
 Fragenliste und HR-Leser, der an eine Korrektur ging, mit
 `state: sent_to_correction`, je mit `origin`. Es heißt bewusst nicht
 „behoben“: Niemand hat das geprüft. Eine neue Auswahl und ein neuer Hinweis
@@ -250,11 +250,11 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
 - jeder Befund der Ablage und jeder Ersetzungsfehler: 1 für die Rolle,
   die nachbessert.
 
-Ein Lauf mit einer Korrekturrunde und einem Hinweis braucht also
-5 + 2 + 5 = 12 Aufrufe. `beispiele/profil.toml` setzt 14 und lässt so
-Reserve für zwei Fehlschläge, etwa einen Ersetzungsfehler und einen
-Befund der Ablage. Der
-Schreiber ist teuer und wird selten gerufen; wer mehr Korrekturrunden
+Ein Lauf mit einer Korrekturrunde des Prüfers, einer des Lesers und einem
+Hinweis braucht also 5 + 1 + 2 + 4 + 5 = 17 Aufrufe.
+`beispiele/profil.toml` setzt 19 und lässt so Reserve für zwei
+Fehlschläge, etwa einen Ersetzungsfehler und einen Befund der Ablage.
+Der Schreiber ist teuer und wird selten gerufen; wer mehr Korrekturrunden
 zulässt, braucht eine höhere Grenze.
 
 ## Urteilsprobe

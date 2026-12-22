@@ -2,7 +2,7 @@
 name = "ki-dev-bewerbung"
 version = "0"
 requires-python = ">=3.11"
-dependencies = ["plumbum", "jsonschema"]
+dependencies = ["plumbum", "jsonschema", "pyyaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

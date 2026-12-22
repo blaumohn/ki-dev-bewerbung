@@ -40,6 +40,18 @@ dir freigegeben.**
   Freigabe, und du bestätigst oder streichst sie.
   Siehe [Rollen und Kosten](docs/rollen.md#rollen-und-kosten).
 
+## Installation und Voraussetzungen
+
+- Python ab 3.11, ki-dev, `bd` und `git` im PATH
+- für Schritt 4: ki-dev-Profil mit Modellzugang (Muster `beispiele/profil.toml`)
+
+Installiere die Abhängigkeiten aus `pyproject.toml` im Ordner dieses
+Repos:
+
+```sh
+python -m pip install plumbum jsonschema pyyaml
+```
+
 ## Beispiel: eine Bewerbung
 
 Der mitgelieferte Fall `beispiele/fall` (erfundene Person, erfundene
@@ -82,7 +94,7 @@ belegt von `tests/test_einsetzen.py::test_ohne_kontaktdatei_gelten_demo_daten`)
 ```sh
 demo=$(mktemp -d)/fall && mkdir "$demo"
 cp beispiele/fall/lebenslauf.yaml "$demo"
-XDG_CONFIG_HOME=$(mktemp -d) python3 kontakt/einsetzen.py \
+XDG_CONFIG_HOME=$(mktemp -d) python kontakt/einsetzen.py \
   "$demo" --ziel "$(mktemp -d)"
 ```
 
@@ -111,18 +123,12 @@ den Halt zur Freigabe; mit echtem Modell ist der Lauf nicht geprüft.
    `Fortsetzen:`, den `start` zeigt (ungeprüft).
 
 Aufwand ohne Befund: 6 Aufrufe des Modells (Auswähler für die
-Vorabfragen, dann Auswähler, Schreiber, Prüfer, Brief-Leser, HR-Leser),
-echte Tokens, mindestens 2 Halte (Vorabfragen, Freigabe); die Dauer ist
-ungeprüft. Der Lauf schreibt nach `beispiele/fall/`.
+Vorabfragen, dann Auswähler, Schreiber, Prüfer, Brief-Leser, HR-Leser;
+`beispiele/profil.toml` erlaubt höchstens 19), echte Tokens, mindestens
+2 Halte (Vorabfragen, Freigabe); die Dauer ist ungeprüft. Der Lauf
+schreibt nach `beispiele/fall/`.
 Siehe [Start](docs/bedienung.md#start) und
 [Rollen und Kosten](docs/rollen.md#rollen-und-kosten).
-
-## Voraussetzungen
-
-- Python ab 3.11 mit PyYAML, plumbum und jsonschema
-- ki-dev, `bd` und `git` im PATH
-- für Schritt 4: ein ki-dev-Profil mit Modellzugang, Muster
-  `beispiele/profil.toml`
 
 ## Eigene Daten
 
@@ -154,11 +160,13 @@ Im Datenordner liegen `lebenslauf.yaml` (oder `lebenslauf/`) und
 | Anschreiben | der Text an die Firma, gebaut aus dem Bogen |
 | Beleg | ein Auszug aus deinen Daten, der eine Aussage stützt |
 | Befund | eine Beanstandung, die eine Korrektur auslöst |
+| Restliste | `ausgabe/restliste.yaml`: Funde und Befunde, die an der Freigabe offen sind |
 | Auswähler, Schreiber, Prüfer, Korrektor | Rollen, siehe [Rollen und Kosten](docs/rollen.md#rollen-und-kosten) |
 | Brief-Leser, HR-Leser | prüfende Leser, siehe [HR-Leser](docs/rollen.md#leser-ohne-vorwissen-und-einwände) |
 | Halt | jede Rückfrage des Laufs an dich |
 | Freigabe | der letzte Halt: freigeben, ändern oder ablehnen |
 | Programm | Code ohne KI, der Eingaben und Ausgaben prüft |
+| Update-Ablauf | geplanter zweiter Ablauf: du meldest ein Ereignis (etwa ein Vorstellungsgespräch), er aktualisiert Notizen und Zustand der Bewerbung und bereitet Folgenachrichten vor; fehlt noch |
 
 ## Was wo liegt
 

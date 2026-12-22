@@ -40,8 +40,8 @@ den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
 ## Start
 
 Der Befehl braucht Python ab 3.11 mit PyYAML, Plumbum und jsonschema
-(`python3 -m pip install plumbum jsonschema`; `pyproject.toml`
-deklariert beide) sowie
+(`python -m pip install plumbum jsonschema pyyaml`; `pyproject.toml`
+deklariert alle drei) sowie
 ki-dev, `bd` und `git` im PATH. Er startet sie über Plumbum. `git`,
 `bd` und `ki-dev workdir init` haben eine Zeitgrenze von 300 Sekunden;
 den Ablauf selbst begrenzt nichts, weil er beliebig lange beim Menschen

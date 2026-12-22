@@ -436,6 +436,11 @@ es wie oben, die alte Bewerbung bleibt an ihrem Halt.
   der Plätze. Der feste Text des Bogens, Bausteine und Titel müssen so
   stehen, wie sie der Bogen im Datenordner jetzt ergibt. Das Datum der
   Datei gilt nicht, die Ablage setzt das von heute.
+- Grenzen zwei Plätze nur mit Leerzeilen aneinander (im Beispiel-Bogen
+  `frei.bezug` und `frei.erfahrung`), liest `--brief` die Grenze nur,
+  wenn beide Plätze je einen Absatz haben. Hat einer mehrere, bricht
+  `revise` ab und nennt beide Plätze, statt die Absätze zu raten; ein
+  fester Text zwischen den Plätzen im Bogen behebt das.
 - Passt `DATEI` nicht zum Bogen oder bleibt ein Platz leer, bricht
   `revise` ab, bevor es etwas anlegt.
 

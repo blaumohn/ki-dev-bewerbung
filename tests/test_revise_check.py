@@ -72,11 +72,8 @@ def test_nur_pruefen_laeuft_ohne_auswaehler_und_schreiber(frueher):
 
 
 def test_brief_uebernimmt_den_text_der_datei(frueher):
-    # Der Platz vor dem festen Anlage-Satz: nur dort ist ein Absatz mehr
-    # eindeutig dem Platz zuzuordnen, zwischen zwei Plätzen wäre er es nicht.
     text = _anschreiben(frueher, "0001").replace(
-        "Text.\n\nMeinen Lebenslauf",
-        "Von Hand.\n\nZweiter Absatz.\n\nMeinen Lebenslauf",
+        "Text.\n\nMeinen Lebenslauf", "Von Hand.\n\nMeinen Lebenslauf"
     )
     assert "Von Hand." in text
 
@@ -89,8 +86,27 @@ def test_brief_uebernimmt_den_text_der_datei(frueher):
     plaetze = _record(frueher, "0002")["data"]["plaetze"]
     assert plaetze == {
         **_record(frueher, "0001")["data"]["plaetze"],
-        "erfahrung": "Von Hand.\n\nZweiter Absatz.",
+        "erfahrung": "Von Hand.",
     }
+
+
+def test_brief_mit_mehr_absaetzen_zwischen_aneinandergrenzenden_plaetzen(
+    frueher,
+):
+    # bezug und erfahrung grenzen im Beispiel-Bogen aneinander: Ein Absatz
+    # mehr lässt sich keinem der beiden Plätze sicher zuordnen.
+    text = _anschreiben(frueher, "0001").replace(
+        "Text.\n\nMeinen Lebenslauf",
+        "Von Hand.\n\nZweiter Absatz.\n\nMeinen Lebenslauf",
+    )
+
+    ergebnis = frueher.rufe(
+        "revise", "0001", "--brief", _datei(frueher, text)
+    )
+
+    assert ergebnis.returncode == 1
+    assert "Plätze bezug und erfahrung grenzen aneinander" in ergebnis.stderr
+    assert not (frueher.daten / "bewerbungen" / "0002").exists()
 
 
 def test_brief_bleibt_auch_nach_neuer_auswahl(frueher):

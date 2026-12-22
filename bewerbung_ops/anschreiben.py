@@ -241,6 +241,8 @@ def _plaetze_lesen(vorlage, text, name):
 
     Jeder Platz endet beim ersten Vorkommen des folgenden festen Texts,
     der letzte vor dem Schluss des Briefs; so bleibt die Suche linear.
+    Grenzen Plätze nur mit Leerraum aneinander, kann der Brief mehrere
+    Grenzen haben: Das ist ein Fehler, keine Vermutung.
     """
     teile = _OFFEN.split(vorlage)
     feste, offene = teile[::2], teile[1::2]
@@ -255,6 +257,9 @@ def _plaetze_lesen(vorlage, text, name):
         else:
             erstes = len(text) - len(text[ab:].lstrip())
             bis = text.find(fest, erstes + 1)
+            _nachbarn_pruefen(
+                text, erstes, (feste, offene), nummer - 1, abweichung
+            )
         if bis <= ab:
             raise ValueError(
                 f"{abweichung}Der feste Text nach {stelle} fehlt oder ist "
@@ -270,3 +275,51 @@ def _plaetze_lesen(vorlage, text, name):
             )
         ab = bis + len(fest)
     return gefuellt
+
+
+def _nachbarn_pruefen(text, erstes, vorlage, nummer, abweichung):
+    """Fehler, wenn die Grenze zwischen aneinandergrenzenden Plätzen offen ist.
+
+    Plätze, zwischen denen nur Leerraum steht, bilden eine Reihe; geprüft
+    wird an ihrem Anfang. Hat der Brief dort mehr Trennstellen (der Leerraum
+    nach dem ersten Platz) als der Bogen Grenzen, kann das Einlesen nicht
+    sagen, wo ein Platz endet; es nennt die Plätze statt zu raten.
+    ``nummer`` zählt die Plätze ab 0; ``vorlage`` ist (feste, offene).
+    """
+    feste, offene = vorlage
+    if nummer and _grenzt_an(feste, offene, nummer - 1):
+        return
+    reihe = _reihe(feste, offene, nummer)
+    if len(reihe) < 2:
+        return
+    schluss = feste[reihe[-1] + 1]
+    if reihe[-1] == len(offene) - 1:
+        ende = len(text) - len(schluss) if text.endswith(schluss) else -1
+    else:
+        ende = text.find(schluss, erstes + 1)
+    trenner = feste[nummer + 1]
+    grenzen = sum(1 for platz in reihe[:-1] if feste[platz + 1] == trenner)
+    if ende > erstes and text[erstes:ende].strip().count(trenner) > grenzen:
+        namen = " und ".join(offene[platz] for platz in reihe)
+        raise ValueError(
+            f"{abweichung}Die Plätze {namen} grenzen aneinander; wo einer "
+            "endet, ist nicht zu erkennen. Der Bogen braucht festen Text "
+            "zwischen ihnen."
+        )
+
+
+def _reihe(feste, offene, nummer):
+    """Nummern der Plätze ab ``nummer``, die nur mit Leerraum aneinandergrenzen."""
+    reihe = [nummer]
+    while _grenzt_an(feste, offene, reihe[-1]):
+        reihe.append(reihe[-1] + 1)
+    return reihe
+
+
+def _grenzt_an(feste, offene, nummer):
+    """Folgt auf Platz ``nummer`` nur Leerraum und dann ein weiterer Platz?"""
+    return (
+        nummer + 1 < len(offene)
+        and None not in (offene[nummer], offene[nummer + 1])
+        and not feste[nummer + 1].strip()
+    )

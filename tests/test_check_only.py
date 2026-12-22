@@ -198,10 +198,45 @@ def _zuordnen(text, boegen=BOEGEN, name="de/web"):
 def test_zuordnen_mit_bausteinen_titel_und_beliebigem_datum():
     text = (
         "{{kontakt.name}}, 3. März 2001\n\n# Entwicklung\n\nEins.\n\n"
-        "Zwei.\n\nDrei.\n\nGruß"
+        "Zwei.\n\nGruß"
     )
 
-    assert _zuordnen(text) == {"a": "Eins.", "b": "Zwei.\n\nDrei."}
+    assert _zuordnen(text) == {"a": "Eins.", "b": "Zwei."}
+
+
+@pytest.mark.parametrize("a, b", [
+    ("Eins.\n\nZwei.", "Drei."),
+    ("Eins.", "Zwei.\n\nDrei."),
+])
+def test_zuordnen_meldet_aneinandergrenzende_plaetze_mit_mehreren_absaetzen(
+    a, b,
+):
+    text = (
+        f"{{{{kontakt.name}}}}, 1\n\n# Entwicklung\n\n{a}\n\n{b}\n\nGruß"
+    )
+
+    with pytest.raises(ValueError, match="Plätze a und b grenzen aneinander"):
+        _zuordnen(text)
+
+
+def test_zuordnen_liest_drei_aneinandergrenzende_plaetze_ohne_zuviel():
+    boegen = {"x": "Anfang\n\n{{frei.a}}\n\n{{frei.b}}\n\n{{frei.c}}\n\nEnde"}
+
+    text = "Anfang\n\nEins.\n\nZwei.\n\nDrei.\n\nEnde"
+    assert _zuordnen(text, boegen, "x") == {
+        "a": "Eins.", "b": "Zwei.", "c": "Drei.",
+    }
+    with pytest.raises(ValueError, match="Plätze a und b und c grenzen"):
+        _zuordnen(text.replace("Drei.", "Drei.\n\nVier."), boegen, "x")
+
+
+def test_zuordnen_liest_plaetze_mit_festem_text_dazwischen_wie_bisher():
+    boegen = {"x": "{{frei.a}}\n\nDazwischen\n\n{{frei.b}}"}
+
+    text = "Eins.\n\nZwei.\n\nDazwischen\n\nDrei.\n\nVier."
+    assert _zuordnen(text, boegen, "x") == {
+        "a": "Eins.\n\nZwei.", "b": "Drei.\n\nVier.",
+    }
 
 
 @pytest.mark.parametrize(

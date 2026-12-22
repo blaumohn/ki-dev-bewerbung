@@ -46,7 +46,8 @@ def _lauf(
     return evaluate_letter_check(SimpleNamespace(inputs={
         "letter_answers": antworten, "plaetze": plaetze, "fassung": fassung,
         "bogen": bogen, "runde": runde, "korrekturrunden": 2,
-        "letter_check_rounds": runden,
+        "letter_check_rounds": runden, "sent_to_correction": [],
+        "letter_alarms": [], "earlier_findings": [],
     }))
 
 
@@ -120,6 +121,8 @@ def test_without_alarm_event_is_ok_and_notes_are_empty():
     assert ergebnis == {
         "event": "ok", "auswahl_befunde": [], "brief_befunde": [],
         "runde": 0, "letter_check_rounds": 0, "letter_notes": [],
+        "letter_alarms": [], "sent_to_correction": [],
+        "earlier_findings": [],
     }
 
 
@@ -301,3 +304,23 @@ def test_reader_accepts_four_questions(tmp_path):
     fragen = [_frage(id=f"frage_{n}") for n in range(4)]
 
     assert len(read_letter_questions(_liste(tmp_path, fragen))) == 4
+
+
+def test_second_pass_archives_the_alarms_of_the_first():
+    antworten = _antworten(same_facts="yes")
+    _zitat(antworten, "same_facts", "Das gefällt mir.")
+    erste = _lauf(antworten, runden=1)
+    assert erste["letter_alarms"]
+
+    zweite = evaluate_letter_check(SimpleNamespace(inputs={
+        "letter_answers": _antworten(), "plaetze": PLAETZE,
+        "fassung": FASSUNG, "bogen": "de/web", "runde": 0,
+        "korrekturrunden": 2, "letter_check_rounds": 1,
+        "sent_to_correction": [], "letter_alarms": erste["letter_alarms"],
+        "earlier_findings": [],
+    }))
+
+    assert zweite["letter_alarms"] == []
+    assert [f["text"] for f in zweite["earlier_findings"]] == [
+        a["text"] for a in erste["letter_alarms"]
+    ]

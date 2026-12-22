@@ -26,7 +26,8 @@ STELLE = "Wir suchen Verstärkung für das Planungsteam."
 # Eine abgewiesene Antwort leitet nichts und zählt keine Runde.
 _OHNE_RUNDE = {
     "blind_objections": [], "brief_befunde": [], "reader_findings": [],
-    "runde": 0, "reader_rounds_used": 0,
+    "runde": 0, "reader_rounds_used": 0, "decided_objections": [],
+    "sent_to_correction": [], "earlier_findings": [],
 }
 
 
@@ -48,7 +49,8 @@ def _lauf(tmp_path, antworten, rejections=0, **eingaben):
             "blind_rejections": rejections, "objections": [],
             "decided_points": [], "bogen": "anschreiben", "runde": 0,
             "korrekturrunden": 1, "reader_rounds": 1, "reader_rounds_used": 0,
-            **eingaben,
+            "sent_to_correction": [], "blind_notes": [],
+            "decided_objections": [], "earlier_findings": [], **eingaben,
         },
     ))
 
@@ -244,3 +246,21 @@ def test_meldung_der_freigabe_steht_nur_ohne_eindruecke_mit_befund():
     assert blind_notice(_turn(blind_notes=notes, blind_findings=[meldung])) == []
     assert blind_notice(_turn(blind_notes=[], blind_findings=[])) == []
     assert blind_notice(_turn()) == []
+
+
+def test_a_new_answer_archives_the_notes_and_decided_of_the_last_one(tmp_path):
+    erste = _lauf(tmp_path, _antworten(stumbles=["Zitat S."]))
+    entschieden = [{
+        "text": "E.", "quote": "Zitat E.", "kind": "doubt",
+        "decided": "kontakt_platzhalter",
+    }]
+
+    zweite = _lauf(
+        tmp_path, _antworten(), blind_notes=erste["blind_notes"],
+        decided_objections=entschieden,
+    )
+
+    assert [f["kind"] for f in zweite["earlier_findings"]] == [
+        "stumbles", "decided",
+    ]
+    assert zweite["earlier_findings"][0]["quotes"] == ["Zitat S."]

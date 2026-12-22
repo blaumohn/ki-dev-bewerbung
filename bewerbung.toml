@@ -24,7 +24,7 @@
 # eine eigene Rolle (letter_checker) Brief und gebaute Fassung mit höchstens
 # vier Logikfragen aus letter_questions.yaml; ein Alarm führt je Auswahl
 # und je Hinweis höchstens einmal zur Korrektur, danach stehen übrige
-# Alarme als Hinweise in der Freigabe. Ohne Anschreiben entfällt die Fragenliste. Liegt
+# Alarme als offene Funde in der Freigabe. Ohne Anschreiben entfällt die Fragenliste. Liegt
 # eingabe/previous.json vor (Auswahl, Brief und E-Mail einer früheren
 # Bewerbung samt Hinweis), beginnt der Lauf ohne Auswahl: previous legt sie
 # als letzte Antworten ab, die Ablage prüft sie gegen die jetzigen
@@ -41,7 +41,17 @@
 # Daneben nennt der Leser Einwände (kind doubt: zögert beim Einladen;
 # weight: entbehrlicher Satz): Ein offener geht, höchstens
 # reader_rounds mal je Auswahl oder Hinweis, in die Korrekturrunde;
-# danach steht er in der Freigabe.
+# danach steht er in der Freigabe. Kein Fund einer prüfenden Rolle geht
+# verloren: Vor der Freigabe bildet der Zustand open_findings ohne KI die
+# offenen Funde (übrige Alarme, offene und stehen gelassene Einwände, die
+# Antwort auf stumbles, Einwände mit decided), die die Freigabe
+# nummeriert zeigt; ausgabe/restliste.yaml nennt sie mit state open und die
+# an eine Korrektur gegebenen Befunde mit sent_to_correction. Funde früherer
+# Lesungen (earlier_findings: übrige Alarme, offene Einwände, die an keine
+# Korrektur gingen, stumbles, Einwände mit decided) bleiben bis zum
+# Neubeginn: Steht ihr Zitat noch im Brief, in der Fassung oder in der
+# Stelle, folgen sie den Funden der letzten Runde,
+# sonst nennt sie nur die Restliste mit state text_changed.
 # Vor dem ersten Brief eines Laufs schlägt eine frische Sitzung des
 # Auswählers bis zu drei Fragen mit Antworten aus den Daten vor; der Mensch
 # wählt, schreibt selbst oder lässt weg. Zu eigenem Text urteilt eine
@@ -68,7 +78,7 @@ operations = [
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
   "merken", "remember_letter_hint", "release", "confirm_named", "check_questions", "answer_questions", "turn", "ask",
   "letter_gate", "evaluate_letter_check", "load_previous",
-  "evaluate_blind_read",
+  "evaluate_blind_read", "collect_findings",
 ]
 context = [
   "stelle", "selection_files", "auswahl_befunde", "letzte_auswahl",
@@ -77,9 +87,9 @@ context = [
   "freigabe_anschreiben", "freigabe_markdown", "unsupported_claims",
   "confirmation_findings", "confirmed_claims", "questions",
   "answer_findings", "question_findings", "answered_questions",
-  "hint_findings", "letter_questions", "letter_notes",
+  "hint_findings", "letter_questions",
   "blind_letter", "blind_questions", "blind_findings", "blind_notes",
-  "blind_notice", "blind_objections", "decided_points", "kept_objections",
+  "blind_notice", "decided_points", "open_findings",
   "language", "resume_changes",
   "job_title", "leitlinien", "earlier_answers", "suggestion_findings",
   "proposed_questions", "pre_answer_findings", "pre_answers",
@@ -173,6 +183,10 @@ output.reader_rounds_used = ["reader_rounds_used"]
 output.reader_findings = ["reader_findings"]
 output.blind_objections = ["blind_objections"]
 output.kept_objections = ["kept_objections"]
+output.letter_alarms = ["letter_alarms"]
+output.decided_objections = ["decided_objections"]
+output.sent_to_correction = ["sent_to_correction"]
+output.earlier_findings = ["earlier_findings"]
 # Die geprüfte frühere Bewerbung aus eingabe/previous.json, sonst null. Mit
 # ihr ist das Ereignis revise: Der Lauf geht über previous an die Ablage,
 # ohne die Auswahl zu rufen.
@@ -244,6 +258,10 @@ output.reader_rounds_used = ["reader_rounds_used"]
 output.reader_findings = ["reader_findings"]
 output.blind_objections = ["blind_objections"]
 output.kept_objections = ["kept_objections"]
+output.letter_alarms = ["letter_alarms"]
+output.decided_objections = ["decided_objections"]
+output.sent_to_correction = ["sent_to_correction"]
+output.earlier_findings = ["earlier_findings"]
 events = ["done", "keep_letter", "korrektur", "ohne_brief"]
 
 # Ohne KI: skip_questions, wenn der Lauf schon vorab gefragt hat oder nur
@@ -367,6 +385,10 @@ output.reader_rounds_used = ["reader_rounds_used"]
 output.reader_findings = ["reader_findings"]
 output.blind_objections = ["blind_objections"]
 output.kept_objections = ["kept_objections"]
+output.letter_alarms = ["letter_alarms"]
+output.decided_objections = ["decided_objections"]
+output.sent_to_correction = ["sent_to_correction"]
+output.earlier_findings = ["earlier_findings"]
 events = ["gemerkt", "no_letter"]
 
 # Wohin es nach der Prüfung geht, folgt aus den Befunden, ihrem Ziel und
@@ -377,10 +399,12 @@ events = ["gemerkt", "no_letter"]
 # zeigt die der letzten Prüfung.
 [op.auswerten]
 do = "auswerten"
-input = ["befunde", "bogen", "runde", "korrekturrunden"]
+input = ["befunde", "bogen", "runde", "korrekturrunden", "sent_to_correction"]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.brief_befunde = ["brief_befunde"]
 output.runde = ["runde"]
+# Die Befunde zum Brief kommen an die Liste der an eine Korrektur gegebenen.
+output.sent_to_correction = ["sent_to_correction"]
 events = ["ok", "zur_auswahl", "ueberarbeiten", "nachbessern"]
 
 # freigeben: Die in confirmed genannten Aussagen kommen in confirmed_file
@@ -393,11 +417,13 @@ events = ["ok", "zur_auswahl", "ueberarbeiten", "nachbessern"]
 do = "release"
 input = [
   "bogen", "runde", "korrekturrunden", "unsupported", "confirmed",
-  "confirmed_file", "confirmed_claims",
+  "confirmed_file", "confirmed_claims", "sent_to_correction",
 ]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.brief_befunde = ["brief_befunde"]
 output.runde = ["runde"]
+# Die Streichbefunde zum Brief kommen als pruefer an die Liste der gegebenen.
+output.sent_to_correction = ["sent_to_correction"]
 output.confirmed_claims = ["confirmed_claims"]
 output.unsupported = ["unsupported"]
 output.confirmed = ["confirmed"]
@@ -464,13 +490,20 @@ events = ["with_letter", "no_letter"]
 do = "evaluate_letter_check"
 input = [
   "letter_answers", "plaetze", "fassung", "bogen", "runde",
-  "korrekturrunden", "letter_check_rounds",
+  "korrekturrunden", "letter_check_rounds", "sent_to_correction",
+  "letter_alarms", "earlier_findings",
 ]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.brief_befunde = ["brief_befunde"]
 output.runde = ["runde"]
 output.letter_check_rounds = ["letter_check_rounds"]
 output.letter_notes = ["letter_notes"]
+# Je übrigem Alarm Text und wörtliches Zitat; die Freigabe zeigt sie als
+# offene Funde, letter_notes bleibt für die Probe.
+output.letter_alarms = ["letter_alarms"]
+output.sent_to_correction = ["sent_to_correction"]
+# Die Alarme der vorigen Runde, die diese ersetzt, bleiben bis zum Neubeginn.
+output.earlier_findings = ["earlier_findings"]
 events = ["ok", "ueberarbeiten", "nachbessern"]
 
 # Prüft die Antwort des Lesers ohne Vorwissen: Jede Frage genau einmal, nur
@@ -489,17 +522,38 @@ do = "evaluate_blind_read"
 input = [
   "blind_answers", "objections", "decided_points", "stelle", "fassung",
   "blind_rejections", "bogen", "runde", "korrekturrunden", "reader_rounds",
-  "reader_rounds_used",
+  "reader_rounds_used", "sent_to_correction", "blind_notes",
+  "decided_objections", "earlier_findings",
 ]
 output.blind_notes = ["blind_notes"]
 output.blind_findings = ["blind_findings"]
 output.blind_rejections = ["blind_rejections"]
 output.blind_objections = ["blind_objections"]
+# Einwände mit decided; sie lösen keine Korrektur aus.
+output.decided_objections = ["decided_objections"]
+output.sent_to_correction = ["sent_to_correction"]
+# Eindrücke und Einwände mit decided der vorigen Runde, die diese ersetzt.
+output.earlier_findings = ["earlier_findings"]
 output.brief_befunde = ["brief_befunde"]
 output.reader_findings = ["reader_findings"]
 output.runde = ["runde"]
 output.reader_rounds_used = ["reader_rounds_used"]
 events = ["done", "rejected", "gave_up", "ueberarbeiten", "nachbessern"]
+
+# Bildet vor der Freigabe die offenen Funde (open_findings) und schreibt
+# ausgabe/restliste.yaml: die offenen mit state open, die an eine Korrektur
+# gegebenen Befunde mit sent_to_correction. Die Op läuft auf jedem Weg zur
+# Freigabe, auch ohne Anschreiben und nach einer zweimal abgewiesenen
+# Antwort des Lesers; die Liste ist dann gültig, notfalls leer.
+[op.collect_findings]
+do = "collect_findings"
+input = [
+  "letter_alarms", "blind_objections", "kept_objections", "blind_notes",
+  "decided_objections", "sent_to_correction", "earlier_findings",
+  "fassung", "stelle",
+]
+output.open_findings = ["open_findings"]
+events = ["done"]
 
 # Wendet die Ersetzungen der Korrekturrunde auf die Plätze an und gibt
 # die geltende E-Mail weiter: email_neu, wenn die Runde eine liefert,
@@ -517,7 +571,7 @@ do = "anwenden"
 input = [
   "plaetze", "ersetzungen", "email", "email_neu", "runde",
   "korrekturrunden", "kept", "brief_befunde", "reader_findings",
-  "kept_objections",
+  "kept_objections", "blind_objections",
 ]
 output.plaetze = ["plaetze"]
 output.email = ["email"]
@@ -1254,6 +1308,11 @@ kind = "work"
 operation = [{ do = "evaluate_blind_read", repeatable = true }]
 
 [[state]]
+id = "open_findings"
+kind = "work"
+operation = [{ do = "collect_findings", repeatable = true }]
+
+[[state]]
 id = "ueberarbeitung"
 kind = "work"
 actor = "Schreiber"
@@ -1459,9 +1518,8 @@ template = "freigabe"
 context = [
   { use = "confirmation_findings" }, { use = "hint_findings" },
   { use = "unsupported_claims" }, { use = "resume_changes" },
-  { use = "freigabe_anschreiben" }, { use = "letter_notes" },
+  { use = "freigabe_anschreiben" }, { use = "open_findings" },
   { use = "blind_notes" }, { use = "blind_notice" },
-  { use = "blind_objections" }, { use = "kept_objections" },
   { use = "freigabe_markdown" },
 ]
 # Die Zeile zur E-Mail richtet sich zuerst nach bogen: Bei bogen null
@@ -1477,15 +1535,13 @@ hint_findings = { from = "letter_hint", optional = true }
 unsupported = { from = ["pruefung", "release", "confirm_change", "confirm_letter"], optional = true }
 confirmation_findings = { from = ["release", "confirm_change", "confirm_letter"], optional = true }
 resume_changes = { from = "auswahl_ablage", optional = true }
-# Die übrigen Alarme der Fragenliste; ki-dev liest den letzten Wert aus
-# den Laufdaten, auch den leeren von auswahl_ablage und letter_hint.
-letter_notes = { from = "letter_check_result", optional = true }
+# Die offenen Funde aller prüfenden Rollen, nummeriert; jeder Weg zur
+# Freigabe führt über open_findings, nach unclear bleibt die Liste gleich.
+open_findings = "open_findings"
 # Die Eindrücke des Lesers ohne Vorwissen; auch hier der letzte Wert, den
 # auswahl_ablage und letter_hint leeren.
 blind_notes = { from = "blind_result", optional = true }
 blind_findings = { from = "blind_result", optional = true }
-blind_objections = { from = "blind_result", optional = true }
-kept_objections = { from = "anwenden", optional = true }
 
 # confirmed nennt die Nummern der bestätigten Aussagen. Form und Pflicht
 # prüfen release und confirm_named, damit jede falsche Angabe mit Meldung
@@ -1774,7 +1830,7 @@ hint = "Befunde an den Korrektor, nur Ersetzungen"
 [[transition]]
 source = "letter_gate"
 event = "no_letter"
-target = "freigabe"
+target = "open_findings"
 
 [[transition]]
 source = "letter_gate"
@@ -1801,6 +1857,12 @@ target = "blind_result"
 [[transition]]
 source = "blind_result"
 event = "done"
+target = "open_findings"
+
+# Jeder Weg zur Freigabe führt über die offenen Funde.
+[[transition]]
+source = "open_findings"
+event = "done"
 target = "freigabe"
 
 # Eine Frage fehlt, steht doppelt oder die id ist unbekannt: Der Leser
@@ -1815,7 +1877,7 @@ hint = "Antwort mit Meldung abgewiesen, Leser antwortet einmal erneut"
 [[transition]]
 source = "blind_result"
 event = "gave_up"
-target = "freigabe"
+target = "open_findings"
 hint = "Auch die zweite Antwort abgewiesen, Freigabe mit Meldung"
 
 # Offene Einwände des Lesers gehen in die Korrektur, solange reader_rounds

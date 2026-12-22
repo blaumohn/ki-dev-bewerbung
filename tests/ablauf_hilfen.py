@@ -23,12 +23,9 @@ from bewerbung_ops.letter_check import read_letter_questions
 
 WURZEL = Path(__file__).resolve().parent.parent
 
-
 ABLAUF = WURZEL / "bewerbung.toml"
 
-
 BEISPIELE = WURZEL / "beispiele"
-
 
 EINGABEDATEIEN = ["stelle.md", "lebenslauf.yaml", "anschreiben.md"]
 
@@ -240,6 +237,9 @@ def _fall_anlegen(tmp_path, *zusatz):
         name: wert for name, wert in os.environ.items()
         if not name.startswith(("BEADS_", "BD_", "GIT_"))
     }
+    # ki-dev trägt --runs-dir unter XDG_DATA_HOME ein: nie in den Ordner des
+    # Benutzers.
+    env["XDG_DATA_HOME"] = str(tmp_path / "xdg")
     for rolle in ("AUTHOR", "COMMITTER"):
         env[f"GIT_{rolle}_NAME"] = "Test"
         env[f"GIT_{rolle}_EMAIL"] = "test@example.org"

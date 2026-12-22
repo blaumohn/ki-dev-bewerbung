@@ -21,11 +21,13 @@ def anwenden(context):
     """Die Ersetzungen der Korrekturrunde anwenden, die E-Mail übernehmen.
 
     ``kept`` nennt Einwände des HR-Lesers, die der Brief nicht aufnimmt, je
-    mit ``number`` (Stelle in ``brief_befunde``) und ``reason``. Es gilt
+    mit ``number`` (Stelle in ``brief_befunde``, gleich der in
+    ``blind_objections``) und ``reason``. Es gilt
     nur, solange die Befunde die des Lesers sind (``reader_findings``);
     sonst ist es ein Befund. Nennt ``kept`` alle Einwände, ist auch eine
-    Runde ohne Änderung gültig. Mit ``done`` kommen die Einwände samt Grund
-    in ``kept_objections``, und ``reader_findings`` wird leer.
+    Runde ohne Änderung gültig. Mit ``done`` kommen die Einwände (Text,
+    Zitat, Art) samt Grund in ``kept_objections``, und ``reader_findings``
+    wird leer.
 
     Sind alle Befunde ``weight``-Einwände des Lesers, dürfen die
     Ersetzungen die Plätze zusammen nicht verlängern.
@@ -73,7 +75,8 @@ def anwenden(context):
         "kept_objections": [
             *daten["kept_objections"],
             *(
-                {"finding": findings[k["number"] - 1], "reason": k["reason"]}
+                {**daten["blind_objections"][k["number"] - 1],
+                 "reason": k["reason"]}
                 for k in kept
             ),
         ],

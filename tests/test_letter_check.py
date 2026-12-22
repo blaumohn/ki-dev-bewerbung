@@ -30,7 +30,7 @@ from blind_hilfen import freigabe_meldung
 
 from bewerbung_ops import letter_gate
 from bewerbung_ops.letter_check import read_letter_questions
-from bewerbung_ops.letter_check_blocks import letter_notes, letter_questions
+from bewerbung_ops.letter_check_blocks import letter_questions
 
 LETTER_TEXT = (VORLAGEN / "letter-check.txt").read_text("utf-8")
 WIEDERHOLUNG = "Ich mag Python."
@@ -76,13 +76,14 @@ def test_ohne_alarm_ruft_die_rolle_einmal_und_haelt_in_freigabe(fall):
     assert ("pruefung", "done", "auswertung") in wege
     assert ("auswertung", "ok", "letter_gate") in wege
     assert ("letter_gate", "with_letter", "letter_check") in wege
-    assert wege[-4:] == [
+    assert wege[-5:] == [
         ("letter_check", "done", "letter_check_result"),
         ("letter_check_result", "ok", "blind_read"),
         ("blind_read", "done", "blind_result"),
-        ("blind_result", "done", "freigabe"),
+        ("blind_result", "done", "open_findings"),
+        ("open_findings", "done", "freigabe"),
     ]
-    assert "## Übrige Alarme" not in freigabe_meldung(fall)
+    assert FINDING not in freigabe_meldung(fall)
 
 
 def test_alarm_fuehrt_zu_einer_korrektur_mit_befund_und_zitat(fall):
@@ -97,7 +98,7 @@ def test_alarm_fuehrt_zu_einer_korrektur_mit_befund_und_zitat(fall):
     assert WIEDERHOLUNG not in _abgelegt(fall)[1]
     zweite = fall.uebergaben(LETTER_TEXT)[1]
     assert ERSATZ in zweite
-    assert "## Übrige Alarme" not in freigabe_meldung(fall)
+    assert FINDING not in freigabe_meldung(fall)
 
 
 def test_alarm_nur_aus_der_fassung_fuehrt_einmal_in_die_korrektur(fall):
@@ -113,7 +114,7 @@ def test_alarm_nur_aus_der_fassung_fuehrt_einmal_in_die_korrektur(fall):
     (korrektur,) = fall.uebergaben(KORREKTUR_TEXT)
     assert f"Fundstelle im Lebenslauf: „{NUR_FASSUNG}“" in korrektur
     assert "ändere den Brief, nicht den Lebenslauf" in korrektur
-    assert "## Übrige Alarme" not in freigabe_meldung(fall)
+    assert FINDING not in freigabe_meldung(fall)
 
 
 def test_bleibt_der_alarm_haelt_der_lauf_ohne_weitere_korrektur(fall):
@@ -126,8 +127,9 @@ def test_bleibt_der_alarm_haelt_der_lauf_ohne_weitere_korrektur(fall):
     assert len(fall.uebergaben(LETTER_TEXT)) == 2
     assert ("letter_check_result", "ok", "blind_read") in _wege(fall)
     meldung = freigabe_meldung(fall)
-    assert "## Übrige Alarme" in meldung
-    assert f"- {FINDING} Fundstelle im Brief: „{ERSATZ}“" in meldung
+    assert "## Offene Funde" in meldung
+    assert f"    {FINDING} Fundstelle im Brief: „{ERSATZ}“" in meldung
+    assert f"    Zitat: {ERSATZ}" in meldung
 
 
 def test_uebergabe_zeigt_jede_frage_mit_id_aber_nicht_den_alarm(fall):
@@ -157,7 +159,7 @@ def test_nach_aendern_ist_wieder_eine_korrektur_moeglich(fall):
     assert status["state"] == "freigabe"
     assert _anzahl(fall) == 2
     assert len(fall.uebergaben(LETTER_TEXT)) == 4
-    assert "## Übrige Alarme" not in freigabe_meldung(fall)
+    assert FINDING not in freigabe_meldung(fall)
 
 
 def test_nach_brief_aendern_ist_wieder_eine_korrektur_moeglich(fall):
@@ -200,7 +202,7 @@ def test_erfundenes_zitat_loest_keine_korrektur_aus(fall):
     assert status["state"] == "freigabe"
     assert _anzahl(fall) == 0
     assert len(fall.uebergaben(LETTER_TEXT)) == 1
-    assert "## Übrige Alarme" not in freigabe_meldung(fall)
+    assert FINDING not in freigabe_meldung(fall)
 
 
 def test_ohne_anschreiben_entfaellt_die_fragenliste(fall):
@@ -208,9 +210,10 @@ def test_ohne_anschreiben_entfaellt_die_fragenliste(fall):
 
     assert status["state"] == "freigabe"
     assert fall.uebergaben(LETTER_TEXT) == []
-    assert _wege(fall)[-2:] == [
+    assert _wege(fall)[-3:] == [
         ("auswertung", "ok", "letter_gate"),
-        ("letter_gate", "no_letter", "freigabe"),
+        ("letter_gate", "no_letter", "open_findings"),
+        ("open_findings", "done", "freigabe"),
     ]
 
 
@@ -243,13 +246,6 @@ def test_block_letter_questions_nennt_id_und_frage_ohne_alarm():
     assert len(zeilen) == len(fragen) + 3
     assert all(f["id"] in "\n".join(zeilen) for f in fragen)
     assert not any(f["finding"] in "\n".join(zeilen) for f in fragen)
-
-
-def test_block_letter_notes_ist_ohne_alarm_leer():
-    assert letter_notes(SimpleNamespace(data={"letter_notes": []})) == []
-    assert letter_notes(SimpleNamespace(data={})) == []
-    zeilen = letter_notes(SimpleNamespace(data={"letter_notes": ["A", "B"]}))
-    assert zeilen[-2:] == ["- A", "- B"]
 
 
 def test_rollentext_nennt_brief_und_fassung_als_gegenstand_und_beide_zitatquellen():

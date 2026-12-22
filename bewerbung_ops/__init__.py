@@ -21,6 +21,8 @@ from .corrections import KEINE_AENDERUNG as KEINE_AENDERUNG
 from .corrections import anwenden as anwenden
 from .email import email_befunde, email_text, given_title
 from .evidence import befunde
+from .findings import REVIEWER, sent
+from .findings_op import collect_findings as collect_findings
 
 # Op der Datei bewerbung.toml; liegt in inputs, die Anbindung sucht sie hier.
 from .inputs import lesen as lesen
@@ -274,10 +276,19 @@ def auswerten(context):
     bis zur Freigabe.
     """
     daten = context.inputs
-    return route(
+    routing = route(
         daten["befunde"], daten["bogen"], daten["runde"],
         daten["korrekturrunden"],
     )
+    # Befunde zur Auswahl beginnen mit der nächsten Auswahl neu.
+    gesendet = [] if routing["event"] == "zur_auswahl" else routing[
+        "brief_befunde"
+    ]
+    return {
+        **routing, "sent_to_correction": sent(
+            daten["sent_to_correction"], REVIEWER, gesendet
+        ),
+    }
 
 
 def _ausgabe_befunde(schema, gebaut):

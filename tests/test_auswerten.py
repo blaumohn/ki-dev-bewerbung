@@ -18,7 +18,7 @@ def test_auswertung_zaehlt_runden_bis_zum_korrektor(
     ergebnis = auswerten(_Kontext({
         "befunde": [{"ziel": "brief", "befund": "B."}], "unsupported": [],
         "bogen": "anschreiben", "runde": runde,
-        "korrekturrunden": korrekturrunden,
+        "korrekturrunden": korrekturrunden, "sent_to_correction": [],
     }))
 
     assert (ergebnis["event"], ergebnis["runde"]) == (ereignis, runde + 1)
@@ -33,7 +33,7 @@ def test_auswertung_ohne_befund_zum_brief_zaehlt_nicht(befunde, ereignis):
 
     ergebnis = auswerten(_Kontext({
         "befunde": befunde, "unsupported": [], "bogen": "anschreiben",
-        "runde": 1, "korrekturrunden": 1,
+        "runde": 1, "korrekturrunden": 1, "sent_to_correction": [],
     }))
 
     assert (ergebnis["event"], ergebnis["runde"]) == (ereignis, 1)

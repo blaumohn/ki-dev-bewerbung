@@ -126,6 +126,8 @@ def _erwartete_laufdaten():
         "blind_findings": [], "blind_rejections": 0,
         "reader_rounds_used": 0, "reader_findings": [],
         "blind_objections": [], "kept_objections": [],
+        "letter_alarms": [], "decided_objections": [],
+        "sent_to_correction": [], "earlier_findings": [],
         "answers_file": ANSWERS, "earlier_answers": [], "pre_answers": [],
         "suggestion_findings": [], "suggestion_rejections": 0,
     }

@@ -32,7 +32,7 @@ def test_lauf_legt_gewaehlte_lebenslauf_fassung_ab(fall):
         "awaiting_input", "freigabe",
     )
     assert sorted(p.name for p in fall.ausgabe.iterdir()) == [
-        "anschreiben.md", "lebenslauf.yaml", "vorschlag.yaml",
+        "anschreiben.md", "lebenslauf.yaml", "restliste.yaml", "vorschlag.yaml",
     ]
     erste, zweite = LEBENSLAUF["berufserfahrung"]
     (stelle,) = erste["stellen"]

@@ -17,6 +17,7 @@ LEBENSLAUF_DATEI = "lebenslauf.yaml"
 ANSCHREIBEN_DATEI = "anschreiben.md"
 EMAIL_DATEI = "email.md"
 HINWEISE_DATEI = "hinweise.yaml"
+RESTLISTE_DATEI = "restliste.yaml"
 
 
 def anschreiben_schreiben(ordner, anschreiben):
@@ -58,6 +59,14 @@ def schreiben(ordner, vorschlag, anschreiben, lebenslauf):
     else:
         datei.write_text(anschreiben, encoding="utf-8")
     email_schreiben(ordner, None)
+
+
+def restliste_schreiben(ordner, eintraege):
+    """``ausgabe/restliste.yaml`` schreiben, ersetzt die frühere; prüft nicht."""
+    ausgabe = Path(ordner) / AUSGABE_ORDNER
+    ausgabe.mkdir(parents=True, exist_ok=True)
+    daten = yaml.safe_dump(eintraege, allow_unicode=True, sort_keys=False)
+    (ausgabe / RESTLISTE_DATEI).write_text(daten, encoding="utf-8")
 
 
 def hinweise_loeschen(ordner):

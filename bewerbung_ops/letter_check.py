@@ -4,14 +4,16 @@ Die Liste ``letter_questions.yaml`` stellt höchstens vier Fragen aus dem
 Blickwinkel Logik und gesunder Menschenverstand zu Anschreiben und gebauter
 Fassung des Lebenslaufs zusammen. Eine Rolle beantwortet sie mit ``yes``
 oder ``no``; ``evaluate_letter_check`` macht aus den Alarmen Befunde. Ein
-Alarm führt höchstens einmal zur Korrektur, danach stehen die Alarme nur
-als Hinweise in ``letter_notes``.
+Alarm führt höchstens einmal zur Korrektur, danach stehen die Alarme in
+``letter_alarms`` (und als Texte in ``letter_notes``); die Freigabe zeigt sie
+als offene Funde.
 """
 
 from pathlib import Path
 
 import yaml
 
+from .findings import LETTER_CHECKER, archive, sent
 from .quotes import fassung_texts, normalized
 from .reader_limits import QUESTION_LIMIT_SCHEMA
 from .routing import route
@@ -81,12 +83,16 @@ def letter_check_reset():
     Vorwissen für eine neue Auswahl oder einen neuen Hinweis: wieder eine
     Korrektur und eine Neufrage des Lesers möglich, keine alten Hinweise,
     keine alten Eindrücke und Meldungen. Ebenso beginnen die Runden und
-    Einwände des HR-Lesers neu."""
+    Einwände des HR-Lesers, die Liste der an eine Korrektur gegebenen
+    Befunde (``sent_to_correction``) und die früheren Funde
+    (``earlier_findings``) neu."""
     return {
-        "letter_check_rounds": 0, "letter_notes": [], "blind_notes": [],
-        "blind_findings": [], "blind_rejections": 0,
+        "letter_check_rounds": 0, "letter_notes": [], "letter_alarms": [],
+        "blind_notes": [], "blind_findings": [], "blind_rejections": 0,
         "reader_rounds_used": 0, "reader_findings": [],
-        "blind_objections": [], "kept_objections": [],
+        "blind_objections": [], "decided_objections": [],
+        "kept_objections": [], "sent_to_correction": [],
+        "earlier_findings": [],
     }
 
 
@@ -121,26 +127,58 @@ def evaluate_letter_check(context):
     Beim ersten Alarm (``letter_check_rounds`` 0) werden die Befunde zum
     Brief über ``route`` geleitet und ``letter_check_rounds`` wird 1.
     Danach (und ohne Alarm) ist das Ereignis ``ok``; die Alarme stehen
-    dann in ``letter_notes``, ``brief_befunde`` bleibt leer.
+    dann in ``letter_notes`` (Texte) und ``letter_alarms`` (Text und
+    wörtliches Zitat), ``brief_befunde`` bleibt leer. Die an die Korrektur
+    gegebenen Befunde kommen an ``sent_to_correction``. Die Alarme der
+    vorigen Runde, die diese ersetzt, legt ``earlier_findings`` ab.
     """
     data = context.inputs
-    findings = alarm_findings(
+    alarms = alarm_notes(
         read_letter_questions(), data["letter_answers"], data["plaetze"],
         data["fassung"],
     )
+    findings = [alarm["text"] for alarm in alarms]
     rounds = data["letter_check_rounds"]
+    earlier = archive(
+        data["earlier_findings"], data["letter_alarms"], [], []
+    )
     if findings and rounds == 0:
         routing = route(
             [{"ziel": "brief", "befund": f} for f in findings],
             data["bogen"], data["runde"], data["korrekturrunden"],
         )
-        return {**routing, "letter_check_rounds": 1, "letter_notes": []}
+        sent_findings = sent(
+            data["sent_to_correction"], LETTER_CHECKER,
+            routing["brief_befunde"],
+        )
+        return {
+            **routing, "letter_check_rounds": 1, "letter_notes": [],
+            "letter_alarms": [], "sent_to_correction": sent_findings,
+            "earlier_findings": earlier,
+        }
     routing = route([], data["bogen"], data["runde"], data["korrekturrunden"])
-    return {**routing, "letter_check_rounds": rounds, "letter_notes": findings}
+    return {
+        **routing, "letter_check_rounds": rounds, "letter_notes": findings,
+        "letter_alarms": alarms,
+        "sent_to_correction": data["sent_to_correction"],
+        "earlier_findings": earlier,
+    }
 
 
 def alarm_findings(questions, answers, plaetze, fassung):
     """Je Alarm ein Befund: ``finding`` der Frage, bei ``yes`` mit Zitat."""
+    return [
+        alarm["text"]
+        for alarm in alarm_notes(questions, answers, plaetze, fassung)
+    ]
+
+
+def alarm_notes(questions, answers, plaetze, fassung):
+    """Je Alarm ``text`` (der Befund) und ``quote`` (das Zitat der Antwort).
+
+    Das Zitat steht wörtlich da, wie die Rolle es genannt hat; ohne Zitat
+    ist es leer.
+    """
     place_texts = [normalized(text) for text in plaetze.values()]
     resume_texts = fassung_texts(fassung)
     given = {}
@@ -152,8 +190,16 @@ def alarm_findings(questions, answers, plaetze, fassung):
         source = _quote_source(answer, place_texts, resume_texts)
         effective = _effective_answer(question, source)
         if effective == question["alarm_on"]:
-            findings.append(_finding(question, answer, source))
+            findings.append({
+                "text": _finding(question, answer, source),
+                "quote": _alarm_quote(question, answer),
+            })
     return findings
+
+
+def _alarm_quote(question, answer):
+    """Das wörtliche Zitat eines ``yes``-Alarms, sonst leer."""
+    return answer["quote"] if question["alarm_on"] == "yes" else ""
 
 
 def _quote_source(answer, place_texts, resume_texts):

@@ -18,6 +18,9 @@ ZITAT = "Ich mag Python."
 KURZ = "Ich nutze Git."
 LANG = "Ich arbeite seit Jahren sehr gern mit Python."
 GEWICHT = _einwand("Der Satz könnte fehlen.", ZITAT, kind="weight")
+GEWICHT_DATEN = {
+    "text": "Der Satz könnte fehlen.", "quote": ZITAT, "kind": "weight",
+}
 BEFUND = (
     "Einwand 1 (Gewicht) eines HR-Lesers: Der Satz könnte fehlen. "
     f"Zitat: „{ZITAT}“"
@@ -47,7 +50,7 @@ def _anwenden(findings, kept=(), ersetzungen=()):
         "ersetzungen": [{"alt": a, "neu": n} for a, n in ersetzungen],
         "kept": list(kept), "runde": 1, "korrekturrunden": 1,
         "brief_befunde": findings, "reader_findings": findings,
-        "kept_objections": [],
+        "kept_objections": [], "blind_objections": [GEWICHT_DATEN],
     }))
 
 
@@ -113,7 +116,7 @@ def test_kept_with_reason_is_valid_for_weight():
 
     assert ergebnis["event"] == "done"
     assert ergebnis["kept_objections"] == [
-        {"finding": BEFUND, "reason": "Der Satz trägt den Bezug."},
+        {**GEWICHT_DATEN, "reason": "Der Satz trägt den Bezug."},
     ]
 
 
@@ -174,5 +177,5 @@ def test_unknown_kind_is_asked_again_and_never_reaches_the_op(fall):
 
     assert status["state"] == "freigabe"
     ergebnisse = [w for w in _wege(fall) if w[0] == "blind_result"]
-    assert ergebnisse == [("blind_result", "done", "freigabe")]
+    assert ergebnisse == [("blind_result", "done", "open_findings")]
     assert not _korrekturen(fall)

@@ -171,7 +171,7 @@ def test_lauf_haelt_zur_freigabe_mit_ausgabe(zwei_bewerbungen):
     )
     arbeit = anwender.daten / "bewerbungen" / "0001"
     assert {p.name for p in (arbeit / "ausgabe").iterdir()} == {
-        "vorschlag.yaml", "anschreiben.md", "lebenslauf.yaml",
+        "vorschlag.yaml", "anschreiben.md", "lebenslauf.yaml", "restliste.yaml",
     }
     assert (arbeit / "stelle.md").read_bytes() == (
         anwender.stelle.read_bytes()

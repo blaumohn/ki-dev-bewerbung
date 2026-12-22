@@ -51,9 +51,11 @@ def test_lauf_geht_ueber_auswahl_brief_und_pruefung_zur_freigabe(fall):
         "brief", "brief_ablage",
         "pruefung", "auswertung", "letter_gate", "letter_check",
         "letter_check_result", "blind_read", "blind_result",
+        "open_findings",
     ]
     assert sorted(p.name for p in fall.ausgabe.iterdir()) == [
-        "anschreiben.md", "lebenslauf.yaml", "vorschlag.yaml",
+        "anschreiben.md", "lebenslauf.yaml", "restliste.yaml",
+        "vorschlag.yaml",
     ]
     assert _abgelegt(fall) == (antwort["vorschlag"], _text(antwort))
     assert len(fall.uebergaben()) == len(fall.uebergaben(SCHREIBER_TEXT)) == 1

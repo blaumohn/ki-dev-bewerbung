@@ -11,15 +11,14 @@ from .blind_blocks import (
     blind_letter,
     blind_notes,
     blind_notice,
-    blind_objections,
     blind_questions,
     decided_points,
-    kept_objections,
 )
 from .block_teile import befundliste as _befundliste
 from .claim_blocks import confirmation_findings, unsupported_claims
 from .email import AUSGESCHLOSSEN
-from .letter_check_blocks import letter_notes, letter_questions
+from .findings_blocks import open_findings
+from .letter_check_blocks import letter_questions
 from .pre_question_blocks import (
     answers_to_tune,
     earlier_answers,
@@ -351,15 +350,13 @@ BLOCKS = {
     "question_findings": question_findings,
     "hint_findings": _hint_findings,
     "letter_questions": letter_questions,
-    "letter_notes": letter_notes,
     "blind_letter": blind_letter,
     "blind_questions": blind_questions,
     "blind_findings": blind_findings,
     "blind_notes": blind_notes,
     "blind_notice": blind_notice,
-    "blind_objections": blind_objections,
     "decided_points": decided_points,
-    "kept_objections": kept_objections,
+    "open_findings": open_findings,
     "freigabe_anschreiben": _freigabe_anschreiben,
     "freigabe_markdown": _freigabe_markdown,
     "job_title": job_title,

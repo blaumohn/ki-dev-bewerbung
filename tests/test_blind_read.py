@@ -57,11 +57,12 @@ def test_leser_wird_einmal_nach_der_fragenliste_gerufen_und_haelt_in_freigabe(
         "awaiting_input", "freigabe",
     )
     assert len(fall.uebergaben(BLIND_TEXT)) == 1
-    assert _wege(fall)[-4:] == [
+    assert _wege(fall)[-5:] == [
         ("letter_check", "done", "letter_check_result"),
         ("letter_check_result", "ok", "blind_read"),
         ("blind_read", "done", "blind_result"),
-        ("blind_result", "done", "freigabe"),
+        ("blind_result", "done", "open_findings"),
+        ("open_findings", "done", "freigabe"),
     ]
     meldung = freigabe_meldung(fall)
     assert UEBERSCHRIFT in meldung
@@ -83,7 +84,7 @@ def test_eindruck_steht_nach_den_uebrigen_alarmen_vor_dem_lebenslauf(fall):
 
     assert status["state"] == "freigabe"
     assert (
-        meldung.index("## Übrige Alarme")
+        meldung.index("## Offene Funde")
         < meldung.index(UEBERSCHRIFT)
         < meldung.index("Den Lebenslauf als Markdown zeigt")
     )
@@ -138,7 +139,8 @@ def test_uebergabe_zeigt_nichts_von_belegen_bestaetigtem_hinweisen_und_alarmen(
     verboten = [
         BELEG, "lebenslauf:kenntnisse.0.wert", "## Belege",
         "## Vom Menschen bestätigte Angaben", "## Hinweis des Menschen",
-        HINWEIS, "## Fragen zu Brief und Lebenslauf", "## Übrige Alarme", "Fundstelle",
+        HINWEIS, "## Fragen zu Brief und Lebenslauf", "## Offene Funde",
+        "Fundstelle",
         "## Befunde", "## Fragen an den Menschen",
         *(f["question"] for f in read_letter_questions()),
         *(f["finding"] for f in read_letter_questions()),
@@ -274,7 +276,7 @@ def test_zitat_ohne_fundstelle_erscheint_als_nicht_gefunden_und_haelt_nicht_an(
     fall,
 ):
     antwort = _blind_read(
-        zitate={"stumbles": [NICHT_GEFUNDEN, ZITAT]},
+        zitate={"invite": [NICHT_GEFUNDEN, ZITAT]},
     )
 
     status = fall.starte(
@@ -305,7 +307,7 @@ def test_zweite_abgewiesene_antwort_geht_ohne_eindruecke_mit_meldung_zur_freigab
     assert len(fall.uebergaben(BLIND_TEXT)) == 2
     wege = _wege(fall)
     assert ("blind_result", "rejected", "blind_read") in wege
-    assert ("blind_result", "gave_up", "freigabe") in wege
+    assert ("blind_result", "gave_up", "open_findings") in wege
     zustaende = {z for kante in wege for z in (kante[0], kante[2])}
     assert not zustaende & {"ueberarbeitung", "nachbesserung"}
     meldung = freigabe_meldung(fall)

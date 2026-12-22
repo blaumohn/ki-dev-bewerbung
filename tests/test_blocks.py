@@ -62,7 +62,7 @@ from types import SimpleNamespace
 
 ergebnis = bewerbung_ops.auswerten(SimpleNamespace(inputs={{
     "befunde": [], "unsupported": [], "bogen": "anschreiben", "runde": 0,
-    "korrekturrunden": 1,
+    "korrekturrunden": 1, "sent_to_correction": [],
 }}))
 assert ergebnis["event"] == "ok", ergebnis
 turn = SimpleNamespace(data={{"stelle": "Text"}}, state="x")

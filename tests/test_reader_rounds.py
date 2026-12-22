@@ -20,8 +20,9 @@ EINWAND = _einwand("Zur KI steht nichts da.", ZITAT)
 BEFUND = (
     f"Einwand 1 eines HR-Lesers: Zur KI steht nichts da. Zitat: „{ZITAT}“"
 )
-OFFEN = "## Offene Einwände des HR-Lesers"
-STEHEN = "## Einwände, die die Korrektur stehen lässt"
+OFFEN = "## Offene Funde"
+EINWAND_DATEN = {"text": "Zur KI steht nichts da.", "quote": ZITAT,
+                 "kind": "doubt"}
 BEHALTEN = [{"number": 1, "reason": "Dazu gibt es keine Tatsache."}]
 
 
@@ -43,7 +44,10 @@ def test_open_objection_is_corrected_once_then_shown_verbatim(fall):
     )
     wege = _wege(fall)
     assert wege.count(("blind_result", "ueberarbeiten", "ueberarbeitung")) == 1
-    assert wege[-1] == ("blind_result", "done", "freigabe")
+    assert wege[-2:] == [
+        ("blind_result", "done", "open_findings"),
+        ("open_findings", "done", "freigabe"),
+    ]
     korrektur = [
         t for t in _uebergaben(fall) if BEFUND in t
         and t.startswith("Rolle: Korrektur")
@@ -66,7 +70,7 @@ def test_zero_reader_rounds_keeps_the_flow_and_shows_the_objection(fall):
     status = _lauf(fall, (_blind_read(einwaende=[EINWAND]),), pruefer=1)
 
     assert status["state"] == "freigabe"
-    assert _wege(fall)[-1] == ("blind_result", "done", "freigabe")
+    assert ("blind_result", "done", "open_findings") in _wege(fall)
     assert OFFEN in freigabe_meldung(fall)
 
 
@@ -86,12 +90,14 @@ def test_objection_to_a_decided_point_stays_out_of_the_correction(fall):
     status = _lauf(fall, (leser,), pruefer=1)
 
     assert status["state"] == "freigabe"
-    assert _wege(fall)[-1] == ("blind_result", "done", "freigabe")
+    assert ("blind_result", "done", "open_findings") in _wege(fall)
     (uebergabe,) = fall.uebergaben(BLIND_TEXT)
     assert "- gehalt: Ohne Gehaltsangabe 8151." in uebergabe
     assert "- kontakt_platzhalter: " in uebergabe
     assert "- link_platzhalter: " in uebergabe
-    assert OFFEN not in freigabe_meldung(fall)
+    meldung = freigabe_meldung(fall)
+    assert "    Kein Gehalt. (schon entschieden: gehalt)" in meldung
+    assert "    Platzhalter. (schon entschieden: kontakt_platzhalter)" in meldung
 
 
 def test_kept_for_all_objections_is_valid_without_replacement(fall):
@@ -104,9 +110,12 @@ def test_kept_for_all_objections_is_valid_without_replacement(fall):
     assert status["state"] == "freigabe"
     assert ("anwenden", "done", "brief_ablage") in _wege(fall)
     meldung = freigabe_meldung(fall)
-    assert STEHEN in meldung
-    assert f"    {BEFUND}" in meldung
-    assert "    Grund: Dazu gibt es keine Tatsache." in meldung
+    assert OFFEN in meldung
+    assert (
+        "    Zur KI steht nichts da. Grund: Dazu gibt es keine Tatsache."
+        in meldung
+    )
+    assert f"    Zitat: {ZITAT}" in meldung
 
 
 def _anwenden(findings, reader, kept, ersetzungen=()):
@@ -115,6 +124,7 @@ def _anwenden(findings, reader, kept, ersetzungen=()):
         "ersetzungen": list(ersetzungen), "kept": kept, "runde": 1,
         "korrekturrunden": 1, "brief_befunde": findings,
         "reader_findings": reader, "kept_objections": [],
+        "blind_objections": [EINWAND_DATEN],
     }))
 
 

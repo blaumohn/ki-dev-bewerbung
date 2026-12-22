@@ -16,6 +16,7 @@ from pathlib import Path
 
 import yaml
 
+from .findings import BLIND_READER, archive, sent
 from .quotes import fassung_texts, normalized
 from .reader_limits import QUESTION_LIMIT_SCHEMA
 from .routing import route
@@ -128,11 +129,15 @@ def evaluate_blind_read(context):
 
     Auch eine unbekannte ``id`` in ``decided`` eines Einwands, ein
     ``weight``-Einwand ohne Zitat und mehr als ``MAX_WEIGHT_OBJECTIONS``
-    davon weisen die Antwort ab. Offene Einwände stehen in ``blind_objections``. Ist
+    davon weisen die Antwort ab. Offene Einwände stehen in ``blind_objections``,
+    Einwände mit ``decided`` in ``decided_objections``. Ist
     ``reader_rounds_used`` kleiner als ``reader_rounds``, gehen sie als
     ``brief_befunde`` (auch ``reader_findings``) in die Korrektur: Das
     Ereignis ist ``ueberarbeiten`` oder ``nachbessern``, und beide Zähler
-    wachsen.
+    wachsen; die Befunde kommen an ``sent_to_correction``. Eindrücke und
+    Einwände mit ``decided`` der vorigen Runde, die diese ersetzt, und die
+    offenen Einwände, die an keine Korrektur gehen, legt
+    ``earlier_findings`` ab.
     """
     data = context.inputs
     questions = read_blind_questions()
@@ -147,10 +152,12 @@ def evaluate_blind_read(context):
         normalized(read_letter_text(context.workdir)),
         *fassung_texts(data["fassung"]), normalized(data["stelle"]),
     ]
+    routed = _route_objections(data)
     return {
-        **_route_objections(data), "blind_findings": [],
+        **routed, "blind_findings": [],
         "blind_rejections": data["blind_rejections"],
         "blind_notes": _notes(questions, data["blind_answers"], texts),
+        "earlier_findings": _archived(data, _unsent(routed)),
     }
 
 
@@ -161,9 +168,29 @@ def _rejected(problems, data):
     return {
         "event": event, "blind_findings": problems, "blind_notes": [],
         "blind_rejections": rejections + 1, "blind_objections": [],
-        "brief_befunde": [], "reader_findings": [], "runde": data["runde"],
+        "decided_objections": [], "brief_befunde": [],
+        "reader_findings": [], "runde": data["runde"],
         "reader_rounds_used": data["reader_rounds_used"],
+        "sent_to_correction": data["sent_to_correction"],
+        "earlier_findings": _archived(data),
     }
+
+
+def _unsent(routed):
+    """Offene Einwände, die diese Runde an keine Korrektur gab."""
+    return [] if routed["reader_findings"] else routed["blind_objections"]
+
+
+def _archived(data, unsent=()):
+    """Die Funde der vorigen Runde, die diese Antwort überschreibt.
+
+    Dazu die offenen Einwände dieser Runde, die an keine Korrektur gehen:
+    Eine spätere Antwort überschreibt ``blind_objections``.
+    """
+    return archive(
+        data["earlier_findings"], [], data["blind_notes"],
+        data["decided_objections"], unsent,
+    )
 
 
 def _decided_problems(objections, decided_points):
@@ -189,14 +216,19 @@ def _weight_problems(objections):
 def _route_objections(data):
     """Ereignis, Befunde und Zähler zu den offenen Einwänden."""
     offen = [
-        {"text": o["text"], "quote": o["quote"], "kind": o["kind"]}
-        for o in data["objections"] if o["decided"] is None
+        _objection(o) for o in data["objections"] if o["decided"] is None
+    ]
+    entschieden = [
+        {**_objection(o), "decided": o["decided"]}
+        for o in data["objections"] if o["decided"] is not None
     ]
     used = data["reader_rounds_used"]
     result = {
-        "event": "done", "blind_objections": offen, "brief_befunde": [],
+        "event": "done", "blind_objections": offen,
+        "decided_objections": entschieden, "brief_befunde": [],
         "reader_findings": [], "runde": data["runde"],
         "reader_rounds_used": used,
+        "sent_to_correction": data["sent_to_correction"],
     }
     if not offen or used >= data["reader_rounds"]:
         return result
@@ -209,6 +241,16 @@ def _route_objections(data):
         **result, "event": routing["event"], "brief_befunde": findings,
         "reader_findings": findings, "runde": routing["runde"],
         "reader_rounds_used": used + 1,
+        "sent_to_correction": sent(
+            data["sent_to_correction"], BLIND_READER, findings
+        ),
+    }
+
+
+def _objection(objection):
+    return {
+        "text": objection["text"], "quote": objection["quote"],
+        "kind": objection["kind"],
     }
 
 

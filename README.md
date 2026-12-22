@@ -548,7 +548,7 @@ Ein Alarm führt je Auswahl und je Hinweis (`aendern`, `brief_aendern`)
 `korrekturrunden` Runden der Korrektor, bekommt den Befund mit Zitat und
 ersetzt gezielt Sätze. Der Brief geht danach durch Ablage und Prüfer und
 noch einmal zur Fragenliste. Bleibt ein Alarm, korrigiert niemand weiter:
-Die Freigabe nennt ihn unter „Übrige Alarme“ mit Zitat, und du
+Die Freigabe nennt ihn unter „Offene Funde“ mit Zitat, und du
 entscheidest.
 
 ### Leser ohne Vorwissen und Einwände
@@ -601,15 +601,57 @@ Satz mit einer belegten Tatsache; besteht die Runde nur aus solchen
 Einwänden und wird der Brief durch die Ersetzungen länger, weist das Programm
 die Antwort mit Meldung ab. Stehen
 alle Einwände in `kept`, gilt die Antwort ohne Ersetzung; für Befunde
-anderer Kontrollen gilt `kept` nicht. Die Freigabe zeigt die noch offenen
-Einwände wörtlich und die stehen gelassenen mit Grund.
+anderer Kontrollen gilt `kept` nicht.
 
 Die Freigabe zeigt die Eindrücke im Abschnitt „Eindruck eines Lesers ohne
-Vorwissen“ nach den übrigen Alarmen, mit dem Satz, dass sie keine Befunde
-sind. Die Eindrücke lösen keine Korrektur aus und zählen keine Runde; was du davon
+Vorwissen“ nach den offenen Funden, mit dem Satz, dass sie keine Befunde
+sind; die Antwort auf die Frage `stumbles` steht dort nicht, sondern bei den
+offenen Funden. Die Eindrücke lösen keine Korrektur aus und zählen keine Runde; was du davon
 ändern willst, gibst du mit `brief_aendern` an den Schreiber. Danach (und
 nach `aendern`) liest eine frische Sitzung die neue Fassung; die Eindrücke
 der früheren sind weg.
+
+### Offene Funde und Restliste
+
+Kein Fund einer prüfenden Rolle geht verloren. Jeder endet als Eintrag in
+einer Restliste: an eine Korrektur gegeben oder offen. Ein Arbeitszustand
+vor der Freigabe (`open_findings`) bildet die offenen ohne KI und legt sie
+als Laufdaten `open_findings` ab; er steht auf jedem Weg zur Freigabe, auch
+ohne Anschreiben und nach einer zweimal abgewiesenen Antwort des Lesers. Die
+Freigabe zeigt sie unter „Offene Funde“ als „Fund 1“, „Fund 2“ und so weiter,
+Text von Rollen eingerückt. Es sind, in dieser Reihenfolge:
+
+1. die übrigen Alarme der Fragenliste mit Zitat,
+2. die offenen Einwände des HR-Lesers (`doubt`, dann `weight`),
+3. die Einwände, die die Korrektur mit Grund stehen lässt (`kept`),
+4. die Antwort auf die Frage `stumbles` mit allen Zitaten,
+5. Einwände mit `decided`, mit dem Zusatz „schon entschieden: ID“; sie lösen
+   keine Korrektur aus.
+
+Funde früherer Lesungen (übrige Alarme, offene Einwände, die an keine
+Korrektur gingen, `stumbles`, Einwände mit `decided`) sammelt der Lauf, bis
+eine neue Auswahl oder ein neuer Hinweis die Liste neu beginnt. Steht
+mindestens ein Zitat eines solchen Funds noch wörtlich (Leerraum
+vereinheitlicht) im Brief, in der gebauten Fassung oder in der Stelle, oder hat
+er keines, folgt er hinter den Funden der letzten Runde, in deren Reihenfolge,
+mit dem Zusatz „(aus einer früheren Lesung)“. Sonst steht er nur in der
+Restliste mit `state: text_changed`. Ein Fund, der in der letzten Runde
+dieselben Text und Zitate hat, steht nur einmal.
+
+Sonst wird nichts zusammengefasst, gekürzt oder entdoppelt, und kein Fund steht
+zugleich in einem anderen Block der Freigabe. Jeder Fund hat die Felder
+`kind` (`finding`), `text`, `refs` (je Eintrag `origin`, die Rolle, und
+`value`, das Zitat wörtlich; ohne Zitat leer), `suggestions` (leer) und
+`free_text` (`true`).
+
+`ausgabe/restliste.yaml` nennt jeden offenen Fund mit `state: open` und
+jeden früheren Fund mit geändertem Zitat mit `state: text_changed`,
+jeden Befund von Prüfer (auch die Streichungen bei `freigeben`),
+Fragenliste und HR-Leser, der an eine Korrektur ging, mit
+`state: sent_to_correction`, je mit `origin`. Es heißt bewusst nicht
+„behoben“: Niemand hat das geprüft. Eine neue Auswahl und ein neuer Hinweis
+beginnen die Liste neu; Befunde, die an die Auswahl gingen, stehen darum nicht
+darin.
 
 **E-Mail.** Der Schreiber gibt in `email` die Felder `kanal`
 (`email` oder `ausgeschlossen`), `fundstelle`, `an`, `kennzahl`,

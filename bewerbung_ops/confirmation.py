@@ -12,6 +12,7 @@ Bestätigte Texte liegen in der Datei, die ``eingabe/ablauf.json`` als
 from pathlib import Path
 
 from .entry_files import read_entries, read_entry_dir, write_entries
+from .findings import REVIEWER, sent
 from .routing import route
 
 CONFIRMED_SCHEMA = {
@@ -32,7 +33,10 @@ def release(context):
 
     Die Streichungen leitet ``route`` wie Befunde des Prüfers; bleibt keine
     Aussage offen, ist das Ereignis ``ok``. Fehlt ``confirmed`` bei offenen
-    Aussagen oder stimmt eine Nummer nicht, ist es ``unclear``.
+    Aussagen oder stimmt eine Nummer nicht, ist es ``unclear``. Die
+    Streichbefunde zum Brief kommen mit der Rolle ``pruefer`` an
+    ``sent_to_correction``; die zur Auswahl beginnen mit der nächsten
+    Auswahl neu.
     """
     data = context.inputs
     state, problem = _confirm(data, required=True)
@@ -40,6 +44,7 @@ def release(context):
         return {
             "event": "unclear", "auswahl_befunde": [], "brief_befunde": [],
             "runde": data["runde"], **state,
+            "sent_to_correction": data["sent_to_correction"],
         }
     struck = [
         {"ziel": claim["target"], "befund": _strike_finding(claim["quote"])}
@@ -48,7 +53,15 @@ def release(context):
     routing = route(
         struck, data["bogen"], data["runde"], data["korrekturrunden"],
     )
-    return {**routing, **state, "unsupported": []}
+    gesendet = [] if routing["event"] == "zur_auswahl" else routing[
+        "brief_befunde"
+    ]
+    return {
+        **routing, **state, "unsupported": [],
+        "sent_to_correction": sent(
+            data["sent_to_correction"], REVIEWER, gesendet
+        ),
+    }
 
 
 def confirm_named(context):

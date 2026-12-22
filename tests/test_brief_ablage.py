@@ -58,7 +58,7 @@ def test_ohne_bogen_kein_anschreiben_und_freigabe(fall):
         "awaiting_input", "freigabe",
     )
     assert sorted(p.name for p in fall.ausgabe.iterdir()) == [
-        "lebenslauf.yaml", "vorschlag.yaml",
+        "lebenslauf.yaml", "restliste.yaml", "vorschlag.yaml",
     ]
     (meldung,) = fall.uebergaben(FREIGABE_TEXT)
     assert "kein Anschreiben" in meldung.removeprefix(FREIGABE_TEXT)

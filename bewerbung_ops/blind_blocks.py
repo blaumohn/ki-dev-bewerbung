@@ -2,7 +2,7 @@
 
 ``blind_letter``, ``blind_questions``, ``decided_points`` und
 ``blind_findings`` gehören zur Übergabe an die Rolle ``blind_reader``,
-``blind_notes``, ``blind_objections`` und ``kept_objections`` zur Freigabe.
+``blind_notes`` und ``blind_notice`` zur Freigabe.
 Wie ``blocks`` importiert dieses Modul kein ki_dev.
 """
 
@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .blind_read import read_blind_questions, read_letter_text
 from .block_teile import befundliste
+from .findings import STUMBLES
 
 NOTES_HEADING = "## Eindruck eines Lesers ohne Vorwissen"
 NOTES_REMARK = (
@@ -25,8 +26,6 @@ NOTICE_REMARK = (
     "Antwort:"
 )
 QUOTE_NOT_FOUND = "Zitat nicht gefunden"
-OBJECTIONS_HEADING = "## Offene Einwände des HR-Lesers"
-KEPT_HEADING = "## Einwände, die die Korrektur stehen lässt"
 
 
 def blind_letter(_turn):
@@ -57,35 +56,6 @@ def decided_points(turn):
     return zeilen
 
 
-def blind_objections(turn):
-    """Die offenen Einwände wörtlich, jede Zeile eingerückt."""
-    objections = turn.data.get("blind_objections")
-    if not objections:
-        return []
-    zeilen = ["", OBJECTIONS_HEADING]
-    for objection in objections:
-        zeilen += ["", *(f"    {z}" for z in objection["text"].splitlines())]
-        if objection["quote"].strip():
-            quote = objection["quote"].splitlines()
-            zeilen += [f"    Zitat: {quote[0]}"]
-            zeilen += [f"    {z}" for z in quote[1:]]
-    return zeilen
-
-
-def kept_objections(turn):
-    """Einwände, die die Korrektur stehen lässt, je mit Grund."""
-    kept = turn.data.get("kept_objections")
-    if not kept:
-        return []
-    zeilen = ["", KEPT_HEADING]
-    for entry in kept:
-        zeilen += ["", *(f"    {z}" for z in entry["finding"].splitlines())]
-        reason = entry["reason"].splitlines()
-        zeilen += [f"    Grund: {reason[0]}"]
-        zeilen += [f"    {z}" for z in reason[1:]]
-    return zeilen
-
-
 def blind_findings(turn):
     """Meldung zur abgewiesenen letzten Antwort."""
     return befundliste(
@@ -96,9 +66,13 @@ def blind_findings(turn):
 def blind_notes(turn):
     """Die Eindrücke je Frage mit Zitaten; ohne Eindrücke nichts.
 
-    Jede Zeile des Lesers ist eingerückt: Keine wird Überschrift.
+    Die Antwort auf ``stumbles`` steht bei den offenen Funden. Jede Zeile
+    des Lesers ist eingerückt: Keine wird Überschrift.
     """
-    notes = turn.data.get("blind_notes")
+    notes = [
+        note for note in turn.data.get("blind_notes") or []
+        if note["id"] != STUMBLES
+    ]
     if not notes:
         return []
     zeilen = ["", NOTES_HEADING, "", NOTES_REMARK]

@@ -257,6 +257,17 @@ Fehlschläge, etwa einen Ersetzungsfehler und einen Befund der Ablage.
 Der Schreiber ist teuer und wird selten gerufen; wer mehr Korrekturrunden
 zulässt, braucht eine höhere Grenze.
 
+Ein echter Lauf mit dem erfundenen Fall (22.12.2026, siehe
+[Beispiel-Lauf](beispiel-lauf.md)) brauchte mehr als diese Rechnung: 12
+Aufrufe bis zur ersten Freigabe (eine Korrektur des Prüfers, eine nach
+Einwand des Lesers). Die Streichung der unbelegten Aussagen an der Freigabe
+(`freigeben` mit `confirmed: []`) führte zu einem neuen Durchgang ab der
+Auswahl: 12 weitere Aufrufe, davon 8 bis zur Grenze 20. Die 19 aus
+`beispiele/profil.toml` reichten nicht; der Lauf endete nach 24 Aufrufen
+und 3,77 USD, nachdem die Grenze auf 28 stieg. `beispiele/profil.toml`
+bleibt bei 19; wer unbelegte Aussagen streichen lässt, setzt die Grenze
+höher.
+
 ## Urteilsprobe
 
 ```bash

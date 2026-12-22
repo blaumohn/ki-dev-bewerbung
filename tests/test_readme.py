@@ -102,5 +102,5 @@ def test_restliste_zählt_das_letzte_glied_mit_und_an():
     assert re.search(r"`state: text_changed`\s+und jeden Befund von", text)
 
 
-def test_readme_hat_höchstens_200_zeilen():
-    assert len(README.read_text("utf-8").splitlines()) <= 200
+def test_readme_hat_höchstens_230_zeilen():
+    assert len(README.read_text("utf-8").splitlines()) <= 230

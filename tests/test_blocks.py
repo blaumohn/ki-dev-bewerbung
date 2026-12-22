@@ -115,13 +115,18 @@ def test_unsupported_claims_nummeriert_mit_ort_und_eingerueckt():
     text = "\n".join(block(_turn(unsupported=[
         {"target": "brief", "quote": "Erste\n## Zeile"},
         {"target": "auswahl", "quote": "Zweite."},
+    ], claim_sources=[
+        {"quote": "Erste\n## Zeile", "orte": [{"ort": "Anschreiben"}]},
+        {"quote": "Zweite.", "orte": []},
     ])))
 
     assert text.startswith("\n## Unbelegte Aussagen\n\n")
     assert "ACHTUNG" in text
     assert text.endswith(
         "\n\n1. Anschreiben oder E-Mail:\n\n    Erste\n    ## Zeile\n\n"
-        "2. Belege oder Lebenslauf:\n\n    Zweite.\n"
+        "    Quelle: Anschreiben.\n\n"
+        "2. Belege oder Lebenslauf:\n\n    Zweite.\n\n"
+        "    Quelle: Zitat nicht gefunden.\n"
     )
     assert block(_turn(unsupported=[])) == []
     assert block(_turn()) == []

@@ -15,7 +15,11 @@ from .blind_blocks import (
     decided_points,
 )
 from .block_teile import befundliste as _befundliste
-from .claim_blocks import confirmation_findings, unsupported_claims
+from .claim_blocks import (
+    confirmation_findings,
+    struck_claims,
+    unsupported_claims,
+)
 from .email import AUSGESCHLOSSEN
 from .findings_blocks import open_findings
 from .letter_check_blocks import letter_questions
@@ -342,6 +346,7 @@ BLOCKS = {
     "ergebnis": _ergebnis,
     "hinweis": _hinweis,
     "unsupported_claims": unsupported_claims,
+    "struck_claims": struck_claims,
     "confirmation_findings": confirmation_findings,
     "confirmed_claims": _confirmed_claims,
     "questions": questions,

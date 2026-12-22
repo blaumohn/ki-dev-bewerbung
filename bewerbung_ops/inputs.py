@@ -112,7 +112,7 @@ def lesen(context):
         "reader_rounds": ablauf["reader_rounds"],
         "confirmed_file": ablauf["confirmed_file"],
         "confirmed_claims": confirmed,
-        "confirmed": None,
+        "confirmed": None, "rejected": None, "struck_claims": [],
         "questions_asked": 0, "answered_questions": [],
         "answers_file": ablauf["answers_file"], "earlier_answers": earlier,
         "pre_answers": [], "suggestion_findings": [],

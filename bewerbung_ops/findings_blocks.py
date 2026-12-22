@@ -7,8 +7,8 @@ HEADING = "## Offene Funde"
 REMARK = (
     "Das sind alle Funde der prüfenden Rollen, die der Brief nicht aufnimmt "
     "oder die keine Korrektur ausgelöst haben. Niemand hat sie geprüft. Die "
-    "Nummern gelten nur für diese Liste; confirmed meint weiter nur die "
-    "unbelegten Aussagen."
+    "Nummern gelten nur für diese Liste; confirmed und rejected meinen "
+    "weiter nur die unbelegten Aussagen."
 )
 
 

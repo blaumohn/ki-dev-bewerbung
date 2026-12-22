@@ -39,7 +39,7 @@ def _lauf_mit_streichung(fall):
     )
     return fall.rufe(
         "resume", "lauf", "--answer",
-        json.dumps({"event": "freigeben", "confirmed": []}),
+        json.dumps({"event": "freigeben", "confirmed": [], "rejected": [1]}),
     )
 
 

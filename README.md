@@ -36,7 +36,8 @@ dir freigegeben.**
   ein. Siehe [Kontaktdaten einsetzen](docs/kontaktdaten.md#kontaktdaten-einsetzen).
 - **Prüfen statt glauben:** Jede Tatsache über dich braucht einen Beleg
   in der Fassung oder den Belegen; eine unbelegte Aussage nennt die
-  Freigabe, und du bestätigst oder streichst sie.
+  Freigabe mit Ort, Fundstelle und belegtem Wert, und du beantwortest jede
+  ausdrücklich: `confirmed` für bestätigt, `rejected` für gestrichen.
   Siehe [Rollen und Kosten](docs/rollen.md#rollen-und-kosten).
 
 ## Installation und Voraussetzungen
@@ -148,7 +149,7 @@ Auswähler, Schreiber, Prüfer, Brief-Leser, HR-Leser;
 - 12 Aufrufe bis zur ersten Freigabe (eine Korrektur des Prüfers, eine nach
   Einwand des Lesers);
 - die Streichung der unbelegten Aussagen an der Freigabe (`freigeben` mit
-  `confirmed: []`) löste einen neuen Durchgang ab der Auswahl aus, 12
+  `confirmed: []`; heute nennt `rejected` die gestrichenen ausdrücklich) löste einen neuen Durchgang ab der Auswahl aus, 12
   weitere Aufrufe, davon 8 bis zur Grenze 20; heute korrigiert der
   Korrektor stattdessen den geprüften Brief, ohne neuen Fund 4 Aufrufe;
 - die 19 aus `beispiele/profil.toml` reichten nicht; der Lauf stand an der

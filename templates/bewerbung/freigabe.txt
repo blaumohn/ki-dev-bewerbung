@@ -32,8 +32,8 @@ bleiben bis zu einer neuen Auswahl oder einem neuen Hinweis erhalten: Steht
 ihr Zitat noch im Brief, im Lebenslauf oder in der Stelle, oder haben sie
 keines, folgen sie am Ende mit dem Zusatz „(aus einer früheren Lesung)“;
 sonst nennt sie nur ausgabe/restliste.yaml mit „text_changed“. Jeder Fund steht nur einmal. Die
-Nummern der Funde sind nicht die der unbelegten Aussagen: confirmed meint
-weiter nur diese. Ob ein Fund stimmt, hat niemand geprüft; ausgabe/restliste.yaml
+Nummern der Funde sind nicht die der unbelegten Aussagen: confirmed und
+rejected meinen weiter nur diese. Ob ein Fund stimmt, hat niemand geprüft; ausgabe/restliste.yaml
 nennt die offenen Funde und die Befunde, die an eine Korrektur gingen
 („sent_to_correction“); das heißt nicht, dass sie behoben sind. Was du
 davon ändern willst, gibst du mit brief_aendern an den Schreiber; der Leser
@@ -41,17 +41,23 @@ liest dann die neue Fassung frisch.
 
 Antworte mit genau einem JSON-Objekt:
 - {"event": "freigeben"}
-- {"event": "freigeben", "confirmed": [1, 3]}
+- {"event": "freigeben", "confirmed": [1, 3], "rejected": [2]}
 - {"event": "ablehnen"}
 - {"event": "aendern", "hinweis": "…"}
 - {"event": "brief_aendern", "hinweis": "…"}
 
 freigeben und ablehnen beenden den Lauf; die Dateien bleiben liegen.
-Stehen oben unbelegte Aussagen, braucht freigeben confirmed mit den Nummern
-der Aussagen, die stimmen. Fehlt eine Nummer, endet der Lauf noch nicht:
-Die Aussage wird gestrichen, und der Lauf hält nach den Kontrollen wieder
-hier. aendern und brief_aendern können confirmed ebenfalls nennen; sie
-streichen nichts.
+Stehen oben unbelegte Aussagen, beantwortet freigeben jede: confirmed nennt
+die Nummern der Aussagen, die stimmen, rejected die der Aussagen, die nicht
+stimmen; jede Nummer steht in genau einer der beiden Listen. Zu jeder
+Aussage steht oben ihre Quelle: Ort (Belege, Anschreiben, E-Mail,
+Lebenslauf), bei Belegen Fundstelle und belegter Wert. Fehlt eine Nummer
+oder steht sie doppelt, ist die Antwort unklar: Nichts wird abgelegt oder
+gestrichen, und der Lauf hält mit einer Meldung wieder hier. Nennt
+rejected eine Aussage, endet der Lauf noch nicht: Sie wird gestrichen, wer
+sie streicht, sieht dieselbe Quelle, und der Lauf hält nach den Kontrollen
+wieder hier. aendern und brief_aendern können confirmed ebenfalls nennen;
+sie streichen nichts, rejected gilt dort als unklar.
 Mit aendern überarbeiten Auswahl und Schreiber das Ergebnis nach deinem Hinweis,
 etwa:
 {"event": "aendern", "hinweis": "Anschreiben kürzer, drei Absätze."}

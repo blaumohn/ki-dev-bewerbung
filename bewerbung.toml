@@ -94,6 +94,7 @@ context = [
   "job_title", "leitlinien", "earlier_answers", "suggestion_findings",
   "proposed_questions", "pre_answer_findings", "pre_answers",
   "answers_to_tune", "wording_findings", "wording_proposals",
+  "struck_claims",
 ]
 
 [roles.auswaehler]
@@ -161,9 +162,15 @@ output.reader_rounds = ["reader_rounds"]
 output.decided_points = ["decided_points"]
 # Aus eingabe/ablauf.json: die Datei, in die bestätigte Angaben dieser
 # Bewerbung kommen. confirmed_claims beginnt leer; release und confirm_named
-# schreiben es fort. confirmed sind die Nummern der letzten Antwort an der
-# Freigabe: null, bis eine sie nennt, und nach dem Auswerten wieder null.
+# schreiben es fort. confirmed und rejected sind die Nummern der letzten
+# Antwort an der Freigabe (bestätigt und nicht bestätigt): null, bis eine
+# sie nennt, und nach dem Auswerten wieder null.
 output.confirmed = ["confirmed"]
+output.rejected = ["rejected"]
+# Die zuletzt an der Freigabe gestrichenen Aussagen mit ihren Orten aus
+# claim_sources; beginnt leer, release schreibt es neu. Der Prüfer sieht
+# sie mit derselben Quellangabe wie die Freigabe.
+output.struck_claims = ["struck_claims"]
 output.confirmed_file = ["confirmed_file"]
 output.confirmed_claims = ["confirmed_claims"]
 # Die Fragen des Schreibers: questions_asked beginnt bei 0, check_questions
@@ -407,24 +414,32 @@ output.runde = ["runde"]
 output.sent_to_correction = ["sent_to_correction"]
 events = ["ok", "zur_auswahl", "ueberarbeiten", "nachbessern"]
 
-# freigeben: Die in confirmed genannten Aussagen kommen in confirmed_file
-# und confirmed_claims und gelten als belegt. Steht das Zitat einer nicht
-# genannten in genau einer Aussage des Vorschlags und nicht in der Fassung,
+# freigeben: Solange Aussagen offen sind, steht jede Nummer in genau einer
+# der Listen confirmed (bestätigt) und rejected (nicht bestätigt). Fehlt
+# eine Liste oder Nummer, steht eine doppelt, in beiden oder stimmt sie
+# nicht, ist das unclear: zurück zur Freigabe, nichts geschrieben, nichts
+# gestrichen. Die in confirmed genannten Aussagen kommen in confirmed_file
+# und confirmed_claims und gelten als belegt. Gestrichen werden nur die in
+# rejected; jeder Streichbefund nennt die Quelle aus claim_sources wie die
+# Freigabe. Steht das Zitat einer nicht bestätigten in genau einer Aussage
+# des Vorschlags und nicht in der Fassung,
 # wird deren text zu ihrem wert (auch in ausgabe/vorschlag.yaml), ohne neue
 # Auswahl. Steht das Zitat auch im Brief, passt der Korrektor ihn an
 # (nachbessern, zählt eine Runde); sonst, auch ohne Bogen, prüft der Prüfer
-# gleich neu (recheck, keine Runde). Sonst wird jede nicht genannte ein
+# gleich neu (recheck, keine Runde). Sonst wird jede nicht bestätigte ein
 # Befund zum Streichen an die Rolle ihres target und geht wie bei auswerten
-# in die Korrektur. ok, wenn keine offen bleibt. Solange Aussagen offen sind,
-# ist confirmed Pflicht; fehlt es oder stimmt eine Nummer nicht, ist das
-# unclear: zurück zur Freigabe, nichts geschrieben.
+# in die Korrektur. ok, wenn keine gestrichen wird. Ohne offene Aussagen
+# dürfen confirmed und rejected fehlen.
 [op.release]
 do = "release"
 input = [
   "bogen", "runde", "korrekturrunden", "unsupported", "confirmed",
-  "confirmed_file", "confirmed_claims", "sent_to_correction", "vorschlag",
-  "fassung",
+  "rejected", "confirmed_file", "confirmed_claims", "sent_to_correction",
+  "vorschlag", "fassung", "claim_sources", "struck_claims",
 ]
+# Die gestrichenen Aussagen mit Quelle für den nächsten Prüfer, auch wenn
+# der Korrektor nicht gerufen wird; bei unclear unverändert.
+output.struck_claims = ["struck_claims"]
 output.vorschlag = ["vorschlag"]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.brief_befunde = ["brief_befunde"]
@@ -434,6 +449,7 @@ output.sent_to_correction = ["sent_to_correction"]
 output.confirmed_claims = ["confirmed_claims"]
 output.unsupported = ["unsupported"]
 output.confirmed = ["confirmed"]
+output.rejected = ["rejected"]
 output.confirmation_findings = ["confirmation_findings"]
 output.hint_findings = ["hint_findings"]
 events = [
@@ -442,13 +458,18 @@ events = [
 
 # aendern und brief_aendern: Genannte Nummern gelten als bestätigt und
 # fallen aus unsupported; die übrigen bleiben offen, ohne Streichung.
-# unclear wie bei release, confirmed darf hier fehlen.
+# confirmed darf hier fehlen; eine ungültige Nummer oder ein rejected ist
+# unclear: zurück zur Freigabe, nichts geschrieben.
 [op.confirm_named]
 do = "confirm_named"
-input = ["unsupported", "confirmed", "confirmed_file", "confirmed_claims"]
+input = [
+  "unsupported", "confirmed", "rejected", "confirmed_file",
+  "confirmed_claims",
+]
 output.confirmed_claims = ["confirmed_claims"]
 output.unsupported = ["unsupported"]
 output.confirmed = ["confirmed"]
+output.rejected = ["rejected"]
 output.confirmation_findings = ["confirmation_findings"]
 output.hint_findings = ["hint_findings"]
 events = ["done", "unclear"]
@@ -554,14 +575,19 @@ events = ["done", "rejected", "gave_up", "ueberarbeiten", "nachbessern"]
 # gegebenen Befunde mit sent_to_correction. Die Op läuft auf jedem Weg zur
 # Freigabe, auch ohne Anschreiben und nach einer zweimal abgewiesenen
 # Antwort des Lesers; die Liste ist dann gültig, notfalls leer.
+# claim_sources nennt zu jeder offenen unbelegten Aussage ihr Zitat und die
+# Orte, an denen es steht: Belege (mit Fundstelle und belegtem Wert),
+# Anschreiben und E-Mail aus ausgabe/ (nur mit Bogen), Lebenslauf. Die
+# Freigabe und die Streichbefunde von release zeigen dieselben Angaben.
 [op.collect_findings]
 do = "collect_findings"
 input = [
   "letter_alarms", "blind_objections", "kept_objections", "blind_notes",
   "decided_objections", "sent_to_correction", "earlier_findings",
-  "fassung", "stelle",
+  "fassung", "stelle", "unsupported", "vorschlag", "bogen",
 ]
 output.open_findings = ["open_findings"]
+output.claim_sources = ["claim_sources"]
 events = ["done"]
 
 # Wendet die Ersetzungen der Korrekturrunde auf die Plätze an und gibt
@@ -1141,12 +1167,16 @@ session = "fresh"
 template = "pruefer"
 context = [
   { use = "stelle" }, { use = "fassung" }, { use = "confirmed_claims" },
-  { use = "resume_changes" }, { use = "ergebnis" },
+  { use = "struck_claims" }, { use = "resume_changes" }, { use = "ergebnis" },
 ]
 [state.operation.input]
 stelle = "einlesen"
 vorlage = "einlesen"
 confirmed_claims = "einlesen"
+# Nach einer Streichung an der Freigabe: die nicht bestätigten Aussagen mit
+# derselben Quellangabe; der Prüfer prüft, dass nichts mehr sagt als der
+# belegte Wert.
+struck_claims = "einlesen"
 fassung = "auswahl_ablage"
 resume_changes = "auswahl_ablage"
 vorschlag = ["auswahl", "previous", "release"]
@@ -1543,6 +1573,9 @@ hint_findings = { from = "letter_hint", optional = true }
 # bestätigten heraus.
 unsupported = { from = ["pruefung", "release", "confirm_change", "confirm_letter"], optional = true }
 confirmation_findings = { from = ["release", "confirm_change", "confirm_letter"], optional = true }
+# Ort, Fundstelle und belegter Wert je offener Aussage, gebildet vor der
+# Freigabe; release nennt sie in den Streichbefunden gleich.
+claim_sources = "open_findings"
 resume_changes = { from = "auswahl_ablage", optional = true }
 # Die offenen Funde aller prüfenden Rollen, nummeriert; jeder Weg zur
 # Freigabe führt über open_findings, nach unclear bleibt die Liste gleich.
@@ -1552,10 +1585,13 @@ open_findings = "open_findings"
 blind_notes = { from = "blind_result", optional = true }
 blind_findings = { from = "blind_result", optional = true }
 
-# confirmed nennt die Nummern der bestätigten Aussagen. Form und Pflicht
-# prüfen release und confirm_named, damit jede falsche Angabe mit Meldung
-# zur Freigabe zurückführt.
+# confirmed nennt die Nummern der bestätigten, rejected die der nicht
+# bestätigten Aussagen. Form und Pflicht prüfen release und confirm_named,
+# damit jede falsche Angabe mit Meldung zur Freigabe zurückführt.
 [state.answer_schema.properties.confirmed]
+type = "array"
+
+[state.answer_schema.properties.rejected]
 type = "array"
 
 # aendern und brief_aendern verlangen einen Hinweis; ki-dev weist die

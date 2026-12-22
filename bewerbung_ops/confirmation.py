@@ -1,12 +1,15 @@
 """Unbelegte Aussagen: Bestätigung an der Freigabe und Ablage; ohne KI.
 
-Der Prüfer meldet unbelegte Aussagen, der Mensch nennt an der Freigabe die
-Nummern, die er bestätigt. Bei ``freigeben`` gilt jede nicht genannte
-Aussage als gestrichen. Steht ihr Zitat in genau einer Aussage des
-Vorschlags, wird deren Text zum belegten Wert; steht es auch im Brief,
-passt der Korrektor ihn an, sonst prüft der Prüfer gleich neu
-(``strike_to_evidence``). Sonst geht sie als Befund an die Rolle, die sie
-geschrieben hat. Bei ``aendern`` und ``brief_aendern`` bleibt sie offen.
+Der Prüfer meldet unbelegte Aussagen. Bei ``freigeben`` beantwortet der
+Mensch jede: ``confirmed`` nennt die bestätigten, ``rejected`` die nicht
+bestätigten Nummern. Gestrichen wird nur, was in ``rejected`` steht. Steht
+ihr Zitat in genau einer Aussage des Vorschlags, wird deren Text zum
+belegten Wert; steht es auch im Brief, passt der Korrektor ihn an, sonst
+prüft der Prüfer gleich neu (``strike_to_evidence``). Sonst geht sie als
+Befund an die Rolle, die sie geschrieben hat. Jeder Streichbefund nennt
+die Quelle, wie die Freigabe sie zeigt (``claim_sources.source_text``).
+Bei ``aendern`` und ``brief_aendern`` bleibt eine nicht bestätigte
+Aussage offen.
 Bestätigte Texte liegen in der Datei, die ``eingabe/ablauf.json`` als
 ``confirmed_file`` nennt; die Dateien früherer Bewerbungen liest
 ``read_confirmed_dir``.
@@ -14,6 +17,7 @@ Bestätigte Texte liegen in der Datei, die ``eingabe/ablauf.json`` als
 
 from pathlib import Path
 
+from .claim_sources import source_of, source_text
 from .entry_files import read_entries, read_entry_dir, write_entries
 from .findings import REVIEWER, sent
 from .quotes import normalized
@@ -34,49 +38,64 @@ CONFIRMED_SCHEMA = {
 
 
 def release(context):
-    """``freigeben``: Genannte Aussagen bestätigen, die übrigen streichen.
+    """``freigeben``: Bestätigte ablegen, nur die nicht bestätigten streichen.
 
-    Fehlt ``confirmed`` bei offenen Aussagen oder stimmt eine Nummer nicht,
-    ist das Ereignis ``unclear``. Hat ``strike_to_evidence`` einen neuen
+    Bei offenen Aussagen steht jede Nummer in genau einer der Listen
+    ``confirmed`` und ``rejected``; fehlt eine Liste oder Nummer, steht eine
+    doppelt oder stimmt eine nicht, ist das Ereignis ``unclear``, und
+    nichts wird geschrieben oder gestrichen. Hat ``strike_to_evidence`` einen neuen
     Vorschlag, liegt er unter ``ausgabe/vorschlag.yaml``. Gibt es dazu
     Befunde zum Brief, gehen sie an den Korrektor (``nachbessern``, zählt
     eine Runde); sonst prüft der Prüfer gleich neu (``recheck``, keine
-    Runde). Ohne neuen Vorschlag leitet ``route`` die Streichungen wie
+    Runde). ``struck_claims`` nennt die gestrichenen Aussagen mit ihren
+    Orten für den nächsten Prüfer, auch ohne Korrektor; bei ``unclear``
+    bleibt es unverändert. Ohne neuen Vorschlag leitet ``route`` die Streichungen wie
     Befunde des Prüfers; die zur Auswahl beginnen mit der nächsten Auswahl
     neu. Bleibt keine Aussage offen, ist das Ereignis ``ok``. Die Befunde
     zum Brief kommen mit der Rolle ``pruefer`` an ``sent_to_correction``.
     """
     data = context.inputs
-    state, problem = _confirm(data, required=True)
+    state, rejected, problem = _confirm(data, _release_problem)
     if problem:
         return {
             "event": "unclear", "auswahl_befunde": [], "brief_befunde": [],
             "runde": data["runde"], "vorschlag": data["vorschlag"], **state,
             "sent_to_correction": data["sent_to_correction"],
+            "struck_claims": data["struck_claims"],
         }
-    vorschlag, routing = _strike(data, state["unsupported"], context.workdir)
+    vorschlag, routing = _strike(data, rejected, context.workdir)
     if vorschlag is not data["vorschlag"]:
         vorschlag_schreiben(context.workdir, vorschlag)
     gesendet = [] if routing["event"] == "zur_auswahl" else routing[
         "brief_befunde"
     ]
     return {
-        **routing, **state, "unsupported": [], "vorschlag": vorschlag,
+        **routing, **state, "vorschlag": vorschlag,
+        "struck_claims": _struck_with_sources(rejected, data["claim_sources"]),
         "sent_to_correction": sent(
             data["sent_to_correction"], REVIEWER, gesendet
         ),
     }
 
 
+def _struck_with_sources(claims, sources):
+    """Die gestrichenen Aussagen mit den Orten, die die Freigabe zeigte."""
+    return [
+        {"quote": claim["quote"], "orte": source_of(sources, claim["quote"])}
+        for claim in claims
+    ]
+
+
 def _strike(data, claims, workdir):
     """(Vorschlag, Ereignis mit Befunden und Runde) zu den Streichungen."""
     brief = [] if data["bogen"] is None or not claims else brief_texte(workdir)
+    sources = data["claim_sources"]
     korrektur = strike_to_evidence(
-        claims, data["vorschlag"], data["fassung"], brief,
+        claims, data["vorschlag"], data["fassung"], brief, sources,
     )
     if korrektur is None:
         struck = [
-            {"ziel": claim["target"], "befund": _strike_finding(claim["quote"])}
+            {"ziel": claim["target"], "befund": _strike_finding(claim, sources)}
             for claim in claims
         ]
         return data["vorschlag"], route(
@@ -94,7 +113,7 @@ def _strike(data, claims, workdir):
     }
 
 
-def strike_to_evidence(claims, vorschlag, fassung, brief):
+def strike_to_evidence(claims, vorschlag, fassung, brief, sources):
     """(Neuer Vorschlag, Befunde zum Brief) oder ``None`` für den Rückfall.
 
     Steht das Zitat einer gestrichenen Aussage in genau einer Aussage des
@@ -105,7 +124,8 @@ def strike_to_evidence(claims, vorschlag, fassung, brief):
     nichts zu ändern. Eine übrige Aussage zum Brief behält ihren
     Streichbefund. ``None`` heißt: Keine Aussage trifft zu, oder eine
     übrige Aussage gehört zur Auswahl oder hat keinen Brief; dann gilt für
-    alle der Weg über ``route``.
+    alle der Weg über ``route``. ``sources`` sind die Orte aus
+    ``claim_sources``; jeder Befund nennt sie.
     """
     aussagen = vorschlag["aussagen"]
     neu = [dict(aussage) for aussage in aussagen]
@@ -115,13 +135,13 @@ def strike_to_evidence(claims, vorschlag, fassung, brief):
         if index is None:
             if claim["target"] != "brief" or not brief:
                 return None
-            befunde.append(_strike_finding(claim["quote"]))
+            befunde.append(_strike_finding(claim, sources))
             continue
         getroffen = True
         neu[index]["text"] = evidence_text(aussagen[index]["wert"])
         if _in_letter(claim["quote"], brief):
             befunde.append(
-                _keep_evidence_finding(claim["quote"], neu[index]["text"])
+                _keep_evidence_finding(claim, neu[index]["text"], sources)
             )
     if not getroffen:
         return None
@@ -175,36 +195,42 @@ def _contains(daten, quote):
 def confirm_named(context):
     """``aendern``/``brief_aendern``: Nur die genannten Aussagen bestätigen.
 
-    Die übrigen bleiben offen. Eine ungültige Nummer ist ``unclear``.
+    Die übrigen bleiben offen. Eine ungültige Nummer oder ein
+    ``rejected`` ist ``unclear``: Diese Antworten streichen nichts.
     """
-    state, problem = _confirm(context.inputs, required=False)
+    state, _rejected, problem = _confirm(context.inputs, _change_problem)
     return {"event": "unclear" if problem else "done", **state}
 
 
+SUBJECT = "unbelegte Aussage(n)"
+
 _MISSING = (
-    "freigeben braucht confirmed, solange unbelegte Aussagen offen sind: die "
-    "Nummern der bestätigten Aussagen, [] bestätigt keine."
+    "freigeben braucht confirmed und rejected, solange unbelegte Aussagen "
+    "offen sind: Jede Nummer steht in genau einer der beiden Listen, "
+    "confirmed für bestätigt, rejected für nicht bestätigt; [] nennt keine."
+)
+_REJECTED_ON_CHANGE = (
+    "rejected gilt nur bei freigeben: aendern und brief_aendern streichen "
+    "nichts, nicht bestätigte Aussagen bleiben dort offen."
 )
 
 
-def _confirm(data, *, required):
-    """Genannte Aussagen ablegen; (Laufdaten danach, Meldung oder ``None``).
+def _confirm(data, problem_of):
+    """Bestätigte ablegen; (Laufdaten danach, nicht bestätigte, Meldung).
 
-    Mit Meldung wird nichts geschrieben, und jede Aussage bleibt offen.
-    ``confirmed`` ist danach ``None``: Es gilt nur für eine Antwort. Ist die
-    vorhandene Datei ungültig, bricht es mit ``ValueError`` ab, ohne sie zu
-    ändern.
+    ``problem_of`` prüft die Antwort (``_release_problem`` oder
+    ``_change_problem``). Mit Meldung wird nichts geschrieben, keine
+    Aussage gilt als nicht bestätigt, und jede bleibt offen.
+    ``confirmed`` und ``rejected`` sind danach ``None``: Sie gelten nur
+    für eine Antwort. Ist die vorhandene Datei ungültig, bricht es mit
+    ``ValueError`` ab, ohne sie zu ändern.
     """
-    claims, numbers = data["unsupported"], data["confirmed"]
-    problem = None
-    if numbers is None:
-        problem = _MISSING if required and claims else None
-        numbers = []
-    problem = problem or check_numbers(
-        numbers, len(claims), "unbelegte Aussage(n)",
-    )
+    claims = data["unsupported"]
+    numbers, rejected = data["confirmed"], data["rejected"]
+    problem = problem_of(numbers, rejected, len(claims))
     if problem:
-        numbers = []
+        numbers, rejected = [], []
+    numbers, rejected = numbers or [], rejected or []
     quotes = [claims[n - 1]["quote"] for n in sorted(numbers)]
     if quotes:
         append_confirmed(Path(data["confirmed_file"]), quotes)
@@ -212,13 +238,45 @@ def _confirm(data, *, required):
         "confirmed_claims": extend_claims(data["confirmed_claims"], quotes),
         "unsupported": [
             claim for number, claim in enumerate(claims, 1)
-            if number not in numbers
+            if number not in numbers and number not in rejected
         ],
         "confirmed": None,
+        "rejected": None,
         "confirmation_findings": [problem] if problem else [],
         "hint_findings": [],
     }
-    return state, problem
+    struck = [
+        claim for number, claim in enumerate(claims, 1) if number in rejected
+    ]
+    return state, struck, problem
+
+
+def _release_problem(confirmed, rejected, count):
+    """Meldung, wenn ``freigeben`` nicht jede offene Aussage beantwortet.
+
+    Ohne offene Aussage dürfen beide Listen fehlen; jede genannte Nummer
+    ist dann unbekannt.
+    """
+    if count and (confirmed is None or rejected is None):
+        return _MISSING
+    confirmed, rejected = confirmed or [], rejected or []
+    problem = check_numbers(confirmed, count, SUBJECT) or check_numbers(
+        rejected, count, SUBJECT,
+    )
+    if problem:
+        return problem
+    both = sorted(set(confirmed) & set(rejected))
+    if both:
+        return _both_message(both)
+    missing = sorted(set(range(1, count + 1)) - set(confirmed) - set(rejected))
+    return _missing_message(missing) if missing else None
+
+
+def _change_problem(confirmed, rejected, count):
+    """Meldung zu ``aendern``/``brief_aendern``: ``rejected`` ist unklar."""
+    if rejected is not None:
+        return _REJECTED_ON_CHANGE
+    return check_numbers(confirmed or [], count, SUBJECT)
 
 
 _NOT_INTEGER = "Die Nummern müssen ganze Zahlen ohne Dezimalstelle sein."
@@ -270,16 +328,40 @@ def _repeated_message(repeated):
     )
 
 
-def _strike_finding(quote):
-    return f"Streiche die Aussage „{quote}“; der Mensch hat sie nicht bestätigt."
+def _both_message(both):
+    word = "Nummer" if len(both) == 1 else "Nummern"
+    return (
+        f"Die {word} {', '.join(map(str, both))} steht in confirmed und in "
+        "rejected: Jede Nummer steht in genau einer der beiden Listen."
+    )
 
 
-def _keep_evidence_finding(quote, wert):
+def _missing_message(missing):
+    word = "Die Nummer" if len(missing) == 1 else "Die Nummern"
+    verb = "fehlt" if len(missing) == 1 else "fehlen"
+    return (
+        f"{word} {', '.join(map(str, missing))} {verb}: Bei freigeben steht "
+        "jede unbelegte Aussage in confirmed oder in rejected. Nicht "
+        "genannt heißt nicht nein; gestrichen wird nur, was in rejected steht."
+    )
+
+
+def _strike_finding(claim, sources):
+    quote = claim["quote"]
+    return (
+        f"Streiche die Aussage „{quote}“; der Mensch hat sie nicht bestätigt. "
+        f"{source_text(source_of(sources, quote))}"
+    )
+
+
+def _keep_evidence_finding(claim, wert, sources):
+    quote = claim["quote"]
     return (
         f"Der Mensch hat die Aussage „{quote}“ nicht bestätigt; in den "
         f"Belegen steht dafür jetzt nur der belegte Wert „{wert}“. Ändere "
         "die Sätze des Briefs, die mehr sagen: Behalte, was dieser Wert "
-        "belegt, streiche nur das Unbelegte und lass die Sätze stimmig."
+        "belegt, streiche nur das Unbelegte und lass die Sätze stimmig. "
+        f"{source_text(source_of(sources, quote))}"
     )
 
 

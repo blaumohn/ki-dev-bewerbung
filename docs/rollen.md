@@ -35,7 +35,10 @@ Das Profil nennt sechs Rollen. Jede sieht nur, was sie braucht;
   Kennzahl, eine Adresse oder einen Ausschluss der Stelle, ist das ein
   Befund zum Brief. Eine unbelegte Tatsache meldet er nicht als Befund,
   sondern in `unsupported` mit wörtlichem Zitat; sie steht in der
-  Freigabe. Bestätigte Angaben gelten ihm als belegt.
+  Freigabe. Bestätigte Angaben gelten ihm als belegt. Nach einer
+  Streichung an der Freigabe sieht er die nicht bestätigten Aussagen mit
+  derselben Quelle wie der Mensch und meldet einen Befund, wenn Brief oder
+  Belege mehr sagen als der belegte Wert.
 - `korrektor`: dasselbe wie der Schreiber in einer Korrekturrunde. Er
   übernimmt nach `korrekturrunden` Runden des Schreibers und darf ein
   günstiges Modell sein.

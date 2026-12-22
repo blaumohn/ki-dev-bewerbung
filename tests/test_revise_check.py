@@ -300,7 +300,7 @@ def test_nicht_bestaetigte_aussage_im_brief_geht_an_den_schreiber(frueher):
     ergebnis = frueher.rufe("revise", "0001", "--nur-pruefen")
     assert _status(ergebnis)["state"] == "freigabe", ergebnis.stderr
 
-    status = _antworten(frueher, {"event": "freigeben", "confirmed": []})
+    status = _antworten(frueher, {"event": "freigeben", "confirmed": [], "rejected": [1, 2]})
 
     assert status["state"] == "freigabe"
     auswaehler = _uebergabe(frueher, "Auswähler")

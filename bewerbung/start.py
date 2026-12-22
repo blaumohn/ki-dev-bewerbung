@@ -48,8 +48,11 @@ BRIEF_AENDERN = json.dumps(
 VORABFRAGEN = json.dumps(
     {"event": "answered", "answers": [{"number": 1, "suggestion": 1}]}
 )
-# Bestätigt nichts: Die Nummern der Aussagen trägt der Mensch selbst ein.
-FREIGEBEN_CONFIRMED = json.dumps({"event": "freigeben", "confirmed": []})
+# Nennt keine Nummer: Die Nummern der bestätigten (confirmed) und der nicht
+# bestätigten Aussagen (rejected) trägt der Mensch selbst ein.
+FREIGEBEN_CONFIRMED = json.dumps(
+    {"event": "freigeben", "confirmed": [], "rejected": []}
+)
 
 
 @dataclass(frozen=True)

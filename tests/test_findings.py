@@ -257,13 +257,16 @@ def test_op_collects_without_a_reader_answer(tmp_path):
         "letter_alarms": [], "blind_objections": [], "kept_objections": [],
         "blind_notes": [], "decided_objections": [], "earlier_findings": [],
         "fassung": {}, "sent_to_correction": [{"origin": "pruefer", "text": "B."}],
+        "unsupported": [], "vorschlag": {"aussagen": []}, "bogen": None,
     }
 
     ergebnis = collect_findings(
         SimpleNamespace(workdir=tmp_path, inputs=eingaben)
     )
 
-    assert ergebnis == {"event": "done", "open_findings": []}
+    assert ergebnis == {
+        "event": "done", "open_findings": [], "claim_sources": [],
+    }
     datei = tmp_path / "ausgabe" / "restliste.yaml"
     assert yaml.safe_load(datei.read_text("utf-8")) == [
         {"state": "sent_to_correction", "origin": "pruefer", "text": "B."},

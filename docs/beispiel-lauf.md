@@ -15,6 +15,15 @@ steht dort jetzt nach `{{frei.erfahrung}}` statt zwischen den Plätzen
 `{{frei.bezug}}` und `{{frei.erfahrung}}`. Die Aufzeichnung unten zeigt den
 Bogen, wie er im Lauf war.
 
+Auch die Antwortform an der Freigabe hat sich nach dem Lauf geändert
+(bewerbung-wml.109): Heute beantwortet `freigeben` jede unbelegte Aussage
+ausdrücklich, mit `confirmed` für bestätigt und `rejected` für nicht
+bestätigt; `{"event": "freigeben", "confirmed": []}` allein ist bei offenen
+Aussagen unklar und streicht nichts. Die Freigabe nennt zu jeder Aussage
+ihre Quelle. Die Aufzeichnung unten zeigt die Antwort und die Freigabe, wie
+sie im Lauf waren; heute hieße die Streichung
+`{"event": "freigeben", "confirmed": [], "rejected": [1, 2, 3]}`.
+
 ## Modelle und Kosten
 
 Die Rollen liefen mit diesem Profil (nach `beispiele/profil.toml`, mit

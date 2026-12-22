@@ -20,7 +20,7 @@ gebaute Fassung, Belege und gewählten Bogen und füllt die Plätze. Der
 Prüfer liest das Ergebnis gegen gebaute Fassung und Belege. Befunde zum
 Brief gehen in Korrekturrunden, die nur die beanstandeten Sätze
 ersetzen. Eine unbelegte Aussage ersetzt niemand still: Die Freigabe nennt
-sie, und du bestätigst, was stimmt. Ohne Befund hält der Lauf zur Freigabe.
+sie mit ihrer Quelle, und du sagst zu jeder ausdrücklich, ob sie stimmt. Ohne Befund hält der Lauf zur Freigabe.
 Die Arbeit steht in
 den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
 
@@ -217,23 +217,34 @@ Antwort; `--max-zeichen` muss dafür Platz lassen.
 die Lebenslauf-Daten noch die Belege tragen, ersetzt der Schreiber sie nicht
 still. Der Lauf hält deswegen nicht an: Brief-Leser und HR-Leser lesen wie
 sonst, und die Freigabe zeigt zuerst jede Aussage der letzten Prüfung mit
-Nummer, Ort (Anschreiben oder E-Mail, Belege oder Lebenslauf) und wörtlichem
-Zitat. Meldet der Prüfer zugleich Befunde, gehen diese sofort in die
-Korrektur; der nächste Prüfer meldet noch Unbelegtes neu. Solange Aussagen
-offen sind, braucht `freigeben` die Nummern derer, die stimmen. Den Befehl
-zeigt `start` hinter `Mit unbelegten Aussagen:`; das Beispiel bestätigt
-nichts, die Nummern trägst du selbst ein:
+Nummer, wörtlichem Zitat und Quelle: dem Ort, an dem das Zitat steht
+(Belege, Anschreiben, E-Mail, Lebenslauf), bei Belegen mit Fundstelle und
+belegtem Wert, etwa `Quelle: Belege, Fundstelle lebenslauf:titel, belegter
+Wert „Softwareentwicklung“; Anschreiben.` Findet das Programm das Zitat
+nirgends, steht dort `Quelle: Zitat nicht gefunden.` Meldet der Prüfer
+zugleich Befunde, gehen diese sofort in die Korrektur; der nächste Prüfer
+meldet noch Unbelegtes neu. Solange Aussagen offen sind, beantwortet
+`freigeben` jede: `confirmed` nennt die Nummern derer, die stimmen,
+`rejected` die Nummern derer, die nicht stimmen; jede Nummer steht in genau
+einer der beiden Listen. Den Befehl zeigt `start` hinter `Mit unbelegten
+Aussagen:`; das Beispiel nennt keine Nummer, die Nummern trägst du selbst
+ein. Unverändert abgeschickt ist es bei offenen Aussagen unklar: Der Lauf
+hält mit einer Meldung wieder in `freigabe` und streicht nichts.
 
 ```sh
 ki-dev -f bewerbung.toml resume 0001 \
-  --answer '{"event": "freigeben", "confirmed": []}' \
+  --answer '{"event": "freigeben", "confirmed": [], "rejected": []}' \
   --runs-dir DATENORDNER/laeufe
 ```
 
-Nennst du alle Nummern, ist der Lauf ohne weiteren Aufruf der KI beendet.
-Sonst endet er noch nicht: Die nicht genannten Aussagen gelten als
-gestrichen, die Kontrollen laufen neu, und der Lauf hält wieder in
-`freigabe`. Steht das Zitat einer gestrichenen Aussage in genau einer
+Stehen alle Nummern in `confirmed`, ist der Lauf ohne weiteren Aufruf der
+KI beendet. Nennt `rejected` Aussagen, endet er noch nicht: Nur diese
+werden gestrichen, die Kontrollen laufen neu, und der Lauf hält wieder in
+`freigabe`. Jeder Streichbefund an Schreiber, Korrektor oder Auswahl nennt
+Zitat und Quelle genau wie die Freigabe. Auch der nächste Prüfer sieht die
+gestrichenen Aussagen mit dieser Quelle, selbst wenn der Korrektor nicht
+gerufen wird, und prüft, dass Brief und Belege nicht mehr sagen als der
+belegte Wert; steht noch mehr da, meldet er einen Befund. Steht das Zitat einer gestrichenen Aussage in genau einer
 Aussage der Belege und nicht im Lebenslauf (der gebauten Fassung), setzt das
 Programm deren Text auf den belegten Wert (auch in
 `ausgabe/vorschlag.yaml`), ohne neue Auswahl; ein Wert, der eine Zahl ist,
@@ -252,10 +263,12 @@ ist. Geht dabei auch nur eine Streichung an die Auswahl, erhält die neue
 Auswahl alle Streichungen.
 Bei `aendern` und `brief_aendern` ist
 `confirmed` freiwillig: Genannte Nummern sind bestätigt, die übrigen bleiben
-offen, ohne Streichung. `ablehnen` braucht nichts. Fehlt `confirmed` bei
-`freigeben` mit offenen Aussagen, oder ist eine Nummer unbekannt, doppelt
-oder keine ganze Zahl (auch `1.0`), hält der Lauf mit einer Meldung wieder in
-`freigabe` und schreibt nichts.
+offen, ohne Streichung; `rejected` gilt dort als unklar. `ablehnen` braucht
+nichts. Fehlt bei `freigeben` mit offenen Aussagen `confirmed` oder
+`rejected`, fehlt eine Nummer, steht eine in beiden Listen, oder ist eine
+Nummer unbekannt, doppelt oder keine ganze Zahl (auch `1.0`), hält der Lauf
+mit einer Meldung wieder in `freigabe`, schreibt nichts und streicht
+nichts: Nicht genannt heißt nicht nein.
 
 Bestätigte Angaben gelten im Rest des Laufs als belegt: Prüfer, Auswahl,
 Schreiber und Korrektor sehen sie in einem eigenen Abschnitt. Das Paket

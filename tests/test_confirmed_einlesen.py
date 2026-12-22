@@ -71,7 +71,7 @@ def test_eingelesene_und_neue_angaben_zusammen(fall):
                    _ersetzung(("Ich mag Python.", "Ich mag Dienste."))),
     )
 
-    assert _answer(fall, [1])["state"] == "freigabe"
+    assert _answer(fall, [1], rejected=[2])["state"] == "freigabe"
 
     # Nach Dateinamen sortiert, jeder Text einmal, dann die neue Angabe.
     angaben = f"{BLOCK}\n\n    Alt.\n\n    Zweit.\n\n    {UNBELEGT}"

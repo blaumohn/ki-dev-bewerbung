@@ -1,9 +1,10 @@
 """Arbeitszustand vor der Freigabe: die offenen Funde und die Restliste."""
 
 from .blind_read import read_letter_text
+from .claim_sources import ANSCHREIBEN, EMAIL, claim_sources
 from .findings import earlier_split, open_entries, open_findings, restliste
 from .quotes import fassung_texts, normalized
-from .store import restliste_schreiben
+from .store import brief_texte, restliste_schreiben
 
 
 def collect_findings(context):
@@ -18,7 +19,9 @@ def collect_findings(context):
     gegebenen Befund mit ``sent_to_correction``, je mit ``origin``. Die Op
     läuft auf jedem Weg zur Freigabe, auch ohne Anschreiben und nach einer
     zweimal abgewiesenen Antwort des Lesers; die Liste ist dann gültig,
-    notfalls leer.
+    notfalls leer. ``claim_sources`` nennt zu jeder offenen unbelegten
+    Aussage ihre Orte (``claim_sources.claim_sources``); Freigabe und
+    Streichbefunde zeigen sie gleich.
     """
     daten = context.inputs
     letzte = open_entries(
@@ -33,7 +36,10 @@ def collect_findings(context):
         context.workdir,
         restliste(eintraege, daten["sent_to_correction"], geaendert),
     )
-    return {"event": "done", "open_findings": funde}
+    return {
+        "event": "done", "open_findings": funde,
+        "claim_sources": _claim_sources(context),
+    }
 
 
 def _earlier(context, letzte):
@@ -49,3 +55,15 @@ def _earlier(context, letzte):
         *fassung_texts(daten["fassung"]), normalized(daten["stelle"]),
     ]
     return earlier_split(daten["earlier_findings"], letzte, texts)
+
+
+def _claim_sources(context):
+    """Die Orte der offenen Aussagen; den Brief liest nur, wer einen hat."""
+    daten = context.inputs
+    if not daten["unsupported"]:
+        return []
+    texte = [] if daten["bogen"] is None else brief_texte(context.workdir)
+    return claim_sources(
+        daten["unsupported"], daten["vorschlag"], daten["fassung"],
+        dict(zip((ANSCHREIBEN, EMAIL), texte)),
+    )

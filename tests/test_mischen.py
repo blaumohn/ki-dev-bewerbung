@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from doku_hilfen import doku_text
 
 from bewerbung_ops.auswahl import auswahl_befunde, bauen
 
@@ -202,13 +203,13 @@ def test_einzelwerte_vergleichen_typgenau_ohne_freie_plaetze():
 
 
 def test_readme_erklaert_ordner_grundlage_mischregel_und_grenze():
-    readme = (MEHRERE.parent.parent / "README.md").read_text("utf-8")
+    readme = (MEHRERE.parent.parent / "docs" / "daten.md").read_text("utf-8")
 
     for text in ("`lebenslauf/`", "**Grundlage.**", "`basis`",
                  "**Mischregel.**", "**Längengrenze.**",
                  "--handoff-max-chars", "`web:berufserfahrung.1`"):
         assert text in readme
-    assert "versteht der Ablauf noch nicht" not in readme
+    assert "versteht der Ablauf noch nicht" not in doku_text()
 
 
 OHNE_EINZELWERTE = {

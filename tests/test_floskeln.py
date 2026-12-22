@@ -319,7 +319,7 @@ def test_floskeln_ausserhalb_eines_sprachordners_halten_den_lauf_vor_der_ki(
 
 
 def test_readme_beschreibt_ort_format_vergleich_und_weg():
-    readme = (WURZEL / "README.md").read_text("utf-8")
+    readme = (WURZEL / "docs" / "daten.md").read_text("utf-8")
     abschnitt = readme.partition("## Floskelliste")[2].partition("\n## ")[0]
 
     for teil in ("anschreiben/<sprache>/floskeln.txt", "UTF-8",

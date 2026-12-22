@@ -47,7 +47,7 @@ def test_nicht_darstellbarer_wert_haelt_mit_dateinamen(fall):
 
 def test_mehrdeutiger_verweis_haelt_beim_einlesen(fall):
     daten = fall.ordner / "lebenslauf.yaml"
-    # Das Beispiel aus dem README.
+    # Das Beispiel aus docs/daten.md.
     daten.write_text("{a: {b: [x]}, a.b: [y]}", "utf-8")
 
     status = fall.starte(_antwort())

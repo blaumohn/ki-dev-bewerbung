@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 from tests.ablauf_hilfen import ROLLENTEXT, WURZEL
+from tests.doku_hilfen import doku_text
 
 
 def _text():
@@ -66,7 +67,7 @@ def test_datumswerte_in_belegen_sind_iso_text():
 
 
 def test_readme_nennt_gezieltes_lesen_unter_rollen_und_kosten():
-    readme = " ".join((WURZEL / "README.md").read_text("utf-8").split())
+    readme = " ".join((WURZEL / "docs" / "rollen.md").read_text("utf-8").split())
     rollen = readme.partition("## Rollen und Kosten")[2].partition(" ## ")[0]
     auswaehler = rollen.partition("- `schreiber`")[0]
 
@@ -76,7 +77,8 @@ def test_readme_nennt_gezieltes_lesen_unter_rollen_und_kosten():
 
 
 def test_doku_sagt_nicht_dass_die_auswahl_alle_inhalte_sieht():
-    for name in ("README.md", "beispiele/profil.toml"):
-        text = " ".join((WURZEL / name).read_text("utf-8").split())
+    profil = (WURZEL / "beispiele/profil.toml").read_text("utf-8")
+    for name, roh in (("Doku", doku_text()), ("beispiele/profil.toml", profil)):
+        text = " ".join(roh.split())
         for satz in ("alle Bögen", "alle Fassungen"):
             assert satz not in text, (name, satz)

@@ -1,0 +1,458 @@
+# Bedienung
+
+Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, den Markdown-Befehl und die Abgrenzung.
+Zurück zum [README](../README.md).
+
+Ablauf-Paket für [ki-dev](https://github.com/blaumohn/ki-dev): Aus einer Stelle, den eigenen
+Lebenslauf-Daten und Anschreiben-Bögen entstehen ein Vorschlag,
+ein Anschreiben und eine angepasste Lebenslauf-Fassung.
+Eine Rolle `auswaehler` wählt aus allen Fassungen Lebenslauf, Bogen und
+höchstens fünf Belege; eine eigene Rolle `schreiber` schreibt mit kleinem
+Kontext den Brief. Ein dritter Agent prüft das Ergebnis nur lesend.
+Befunde zum Brief beheben Korrekturrunden mit gezielten Ersetzungen,
+später durch die günstigere Rolle `korrektor`; dann gibt der Mensch
+frei.
+
+**Stand: Entwurf.** Der Ablauf trennt Auswahl und Brief: Die Auswahl
+sieht Stelle und die Liste der Fassungen und Bögen und liest gezielt;
+das Programm prüft Belege und Auswahl und baut die Fassung. Der Schreiber sieht nur Stelle,
+gebaute Fassung, Belege und gewählten Bogen und füllt die Plätze. Der
+Prüfer liest das Ergebnis gegen gebaute Fassung und Belege. Befunde zum
+Brief gehen in Korrekturrunden, die nur die beanstandeten Sätze
+ersetzen. Eine unbelegte Aussage ersetzt niemand still: Die Freigabe nennt
+sie, und du bestätigst, was stimmt. Ohne Befund hält der Lauf zur Freigabe.
+Die Arbeit steht in
+den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
+
+## Gedanke
+
+- **Allgemein:** Das Paket enthält keine Daten einer bestimmten Person.
+  Beispiele und Tests nutzen erfundene Stellen und erfundene Daten.
+- **Kontaktdaten bleiben draußen:** Der Agent sieht nur Platzhalter
+  wie `{{kontakt.telefon}}`. Ein Skript ohne KI setzt die echten Werte
+  lokal ein, außerhalb der Agenten-Container.
+- **Prüfen statt glauben:** Tatsachen über die Person müssen belegt
+  sein, in der gebauten Fassung oder den Belegen; die Passung zur Stelle
+  darf als Folgerung im Brief stehen. Erfundenes wird zurückgewiesen.
+- **Klein anfangen:** Erste Scheibe sind Auswahl, Schreiber, Prüfer und Halt zur
+  Freigabe. Stellenseiten lesen und der Update-Ablauf kommen danach.
+
+## Start
+
+Der Befehl braucht Python ab 3.11 mit PyYAML, Plumbum und jsonschema
+(`python3 -m pip install plumbum jsonschema`; `pyproject.toml`
+deklariert beide) sowie
+ki-dev, `bd` und `git` im PATH. Er startet sie über Plumbum. `git`,
+`bd` und `ki-dev workdir init` haben eine Zeitgrenze von 300 Sekunden;
+den Ablauf selbst begrenzt nichts, weil er beliebig lange beim Menschen
+hält. Ein Programm, das nicht startet, die Zeit überschreitet oder mit
+Exitcode ungleich 0 endet, bricht den Befehl mit einer Meldung ab, die
+das nennt und höchstens die letzten Zeilen von stderr zeigt. Scheitert
+`git rev-parse --local-env-vars`, bricht der Befehl ebenfalls ab. Starte
+ihn im Ordner dieses Repos:
+
+```sh
+python -m bewerbung start STELLE --titel "Titel der Bewerbung"
+```
+
+`STELLE` ist die Datei mit der Ausschreibung. Der Befehl legt die
+Bewerbung an, startet den Ablauf und zeigt alle Pfade und die Befehle
+zum Fortsetzen, zum Ändern und zum Bestätigen. `--max-zeichen` begrenzt die Übergabe an
+eine Rolle; ohne Angabe gelten 60000 Zeichen. Ohne `--titel` heißt die Bewerbung
+`Bewerbung NNNN` mit ihrer Nummer. Ein `--titel` mit `{{` oder `}}`
+bricht den Befehl ab, bevor er etwas anlegt; der Titel steht im
+Anschreiben für `{{bewerbung.titel}}`, siehe
+[Felder der Bewerbung](daten.md#felder-der-bewerbung).
+`--sprache XX` legt die Sprache der Bewerbung fest, zwei Kleinbuchstaben
+wie ein Sprachordner (`de`, `en`); ohne die Angabe hat die Bewerbung
+keine Sprache. Das Paket liefert die Datumsformen für `de` und `en`
+mit, siehe [Felder der Bewerbung](daten.md#felder-der-bewerbung). Möglich sind
+nur Sprachen der Karriere-Vorlage (`CONTENT_LANGS`): Du wählst nur
+Stellen, die du lesen kannst. Das Paket prüft `CONTENT_LANGS` nicht; die
+Regel gilt für dich. Hat die Sprache keine Datumsform oder besteht sie
+nicht aus zwei Kleinbuchstaben, bricht der Befehl ab, bevor er etwas
+anlegt; die Meldung nennt `[sprachen.XX]`.
+`python -m bewerbung pfad` zeigt die Pfade und jede Bewerbung.
+
+### Mehrere Bewerbungen am Tag
+
+```bash
+python -m bewerbung start stellen/a.md stellen/b.md stellen/c.md
+python -m bewerbung stand
+```
+
+`start` mit mehreren Stellen legt je Stelle eine Bewerbung an und fährt
+sie nacheinander, jede bis zu ihrem ersten Halt. Scheitert eine, laufen
+die übrigen weiter; am Ende stehen die Fehler und die Übersicht.
+`--titel` gilt nur für eine einzelne Stelle.
+
+`stand` zeigt die Übersicht jederzeit: zuerst die Bewerbungen, die auf
+dich warten, mit Ordner, möglichen Antworten und Befehl, danach
+abgebrochene mit Grund und die Kosten aller Läufe. Es ändert nichts.
+
+Nennt eine Stelle keinen Stellentitel, gib ihn mit `--titel` an. Ohne
+ihn fragt der Schreiber danach.
+
+Deine Einstellungen liegen unter `$XDG_CONFIG_HOME/ki-dev-bewerbung/`,
+sonst unter `~/.config/ki-dev-bewerbung/`:
+
+- `config.toml`, freiwillig: `daten = "/absoluter/pfad"` nennt deinen
+  Datenordner und ist Pflicht, sobald es die Datei gibt; fehlt `daten`,
+  bricht der Befehl mit `daten: fehlt` ab. Ohne die ganze Datei gilt
+  `beispiele/fall` mit dem Schema
+  `beispiele/schemas/lebenslauf.schema.json`, und der Befehl sagt es.
+  Ebenso freiwillig nennt `schema = "/absoluter/pfad.json"` ein
+  JSON-Schema für die Lebenslauf-Daten, siehe [Schema](daten.md#schema).
+  Tabellen `[sprachen.XX]` legen die Sprachen der Sprachordner und ihr
+  Datum fest, siehe [Felder der Bewerbung](daten.md#felder-der-bewerbung); für
+  `de` und `en` liefert das Paket sie in `bewerbung/sprachen.toml` mit.
+  `max_zeichen = 220000` ist die Vorgabe für `--max-zeichen`, ohne
+  Angabe 60000; viele Lebenslauf-Fassungen brauchen mehr.
+  `korrekturrunden = 1` legt fest, wie viele Korrekturrunden der
+  Schreiber übernimmt, bevor der Korrektor folgt; eine ganze Zahl ab 0,
+  ohne Angabe 1, siehe [Rollen und Kosten](rollen.md#rollen-und-kosten). Ein
+  anderer Wert bricht den Befehl ab, bevor er etwas anlegt.
+  `reader_rounds = 1` legt fest, wie oft der HR-Leser mit offenen
+  Einwänden eine Korrekturrunde auslösen darf; Regel wie bei
+  `korrekturrunden`, ohne Angabe 1, siehe
+  [Leser ohne Vorwissen](rollen.md#leser-ohne-vorwissen-und-einwände).
+  Der Befehl prüft `config.toml` mit einem JSON Schema (jsonschema); die
+  Felder sind `daten`, `schema`, `sprachen`, `korrekturrunden`,
+  `reader_rounds` und `max_zeichen`. Ein
+  unbekanntes Feld, ein falscher Typ, ein leerer Text oder ein relativer
+  Pfad bricht ihn ab, und die Meldung nennt `config.toml` und den
+  Feldpfad, etwa `config.toml: korrekturrunden: ganze Zahl ab 0
+  erwartet`, nie den Wert. Fehlt `config.toml` ganz, gilt die
+  Beispielkonfiguration `beispiele/config.toml`; das ist der einzige
+  Ersatz, ein ungültiger Inhalt wird nie durch sie ersetzt.
+  Inhalt wie Kopf, Gruß oder Vermerk des Anschreibens steht nicht hier,
+  sondern in Bausteinen, siehe [Bausteine](daten.md#bausteine).
+- `profil.toml`, Pflicht: ein ki-dev-Profil nur mit Rollen,
+  `[container]` und `[limits]`. Nimm `beispiele/profil.toml` als Muster.
+
+Mit `[container]` ohne `references` bindet ki-dev nur den Arbeitsordner
+und das Git-Repo dazu ein, nicht deine anderen Bewerbungen.
+
+Im Datenordner liegen von dir entweder `lebenslauf.yaml` oder ein Ordner
+`lebenslauf/` mit YAML-Dateien und entweder `anschreiben.md` oder ein
+Ordner `anschreiben/` mit Markdown-Bögen, siehe
+[Anschreiben-Bögen](daten.md#anschreiben-bögen). Der Befehl kopiert sie in den
+Arbeitsordner und legt an:
+
+- `bewerbungen/0001/`: Arbeitsordner mit `ausgabe/`
+- `basis/0001/`: das Git-Repo dazu
+- `profile/0001.toml`: Profil dieser Bewerbung
+- `laeufe/`: Daten der Läufe
+- `antworten/0001.yaml`: erst, wenn du eine Vorabfrage beantwortest,
+- `confirmed/0001.yaml`: erst, wenn du etwas bestätigst,
+  siehe **Unbelegte Aussagen** unten; was dort von früheren Bewerbungen liegt,
+  gilt in neuen Läufen als belegt
+
+Ist eine Eingabe, `config.toml`, `profil.toml` oder der Datenordner ein
+symbolischer Link, bricht der Befehl ab; trage dann den echten Pfad ein.
+Das Profil prüft ki-dev beim Start des Ablaufs. Lehnt es das Profil ab,
+nennt ki-dev den Grund, und der Befehl löscht die neue Bewerbung wieder.
+
+Am Halt liegen `ausgabe/vorschlag.yaml`, `ausgabe/anschreiben.md`,
+`ausgabe/lebenslauf.yaml` und `ausgabe/email.md` im Arbeitsordner; hat
+die KI keinen Bogen gewählt, fehlt `anschreiben.md`, und die Freigabe
+sagt „kein Anschreiben“. `email.md` ist der Vorschlag für eine
+Bewerbung per E-Mail mit den Zeilen `An:` und `Betreff:` und dem
+Begleittext, siehe [Rollen und Kosten](rollen.md#rollen-und-kosten). Sie fehlt,
+wenn die Stelle E-Mail ausschließt oder es kein Anschreiben gibt; die
+Freigabe sagt dann, warum. Lies alle Dateien und führe
+dann den Befehl hinter `Fortsetzen:` aus, den `start` gezeigt hat. Er
+geht aus jedem Ordner. Statt `freigeben` geht auch `ablehnen`. Beides
+beendet den Lauf, die Dateien bleiben liegen.
+
+Willst du etwas anders, antworte mit `aendern` und einem Hinweis. Den
+Befehl dazu zeigt `start` hinter `Ändern:`; ersetze darin den
+Beispieltext hinter `hinweis`, etwa:
+
+```sh
+ki-dev -f bewerbung.toml resume 0001 \
+  --answer '{"event": "aendern",
+    "hinweis": "Anschreiben kürzer, drei Absätze."}' \
+  --runs-dir DATENORDNER/laeufe
+```
+
+Das Programm hängt den Hinweis an `ausgabe/hinweise.yaml` an. Die KI
+überarbeitet dann ihre letzte Antwort: erst die Auswahl, dann der
+Schreiber seinen letzten Brief. Programm und Prüfer prüfen neu,
+und der Lauf hält wieder zur Freigabe. Frühere Hinweise gelten weiter,
+der neueste geht vor. Derselbe Hinweis zweimal direkt nacheinander zählt
+einmal. Ein neuer Lauf löscht die Hinweise des früheren Laufs. Ohne
+Hinweis, mit leerem Hinweis oder mit mehr als 2000 Zeichen weist ki-dev
+die Antwort ab, und der Lauf bleibt am Halt.
+Betrifft der Hinweis nur das Anschreiben (samt E-Mail), antworte mit
+`brief_aendern` statt `aendern`; den Befehl zeigt `start` hinter
+`Brief ändern:`, der Beispieltext hinter `hinweis` ist ebenso zu
+ersetzen, etwa:
+
+```sh
+ki-dev -f bewerbung.toml resume 0001 \
+  --answer '{"event": "brief_aendern",
+    "hinweis": "Anschreiben kürzer, drei Absätze."}' \
+  --runs-dir DATENORDNER/laeufe
+```
+
+Der Unterschied: `aendern` wiederholt die Auswahl, und der
+schon geprüfte Lebenslauf kann sich dabei ändern. `brief_aendern` legt
+den Hinweis ebenso in `ausgabe/hinweise.yaml` ab (ein späteres `aendern`
+zeigt ihn auch der Auswahl), geht aber ohne neue Auswahl direkt an den
+Schreiber: Der Lebenslauf bleibt unverändert, und es kostet einen Aufruf
+der KI weniger. Danach prüfen Programm und Prüfer wie sonst, und der Lauf
+hält wieder zur Freigabe. Der Zähler der Korrekturrunden beginnt wieder
+bei 0. Dieselben Grenzen gelten für den Hinweis. Gibt es kein
+Anschreiben, legt `brief_aendern` nichts ab, ruft keine KI und hält mit
+einer Meldung erneut zur Freigabe; dann hilft nur `aendern`.
+Ein Hinweis ersetzt keinen Beleg: Was du darin über dich schreibst, muss
+in den Lebenslauf-Daten stehen, sonst gilt es als unbelegt und steht in der
+Freigabe statt als Befund beim Schreiber, siehe
+**Unbelegte Aussagen**. Der Prüfer sieht den Hinweis nicht. Schreib keine Kontaktdaten hinein; sie setzt
+nur das Skript ein. Nach einem Hinweis sieht jede Rolle auch ihre letzte
+Antwort; `--max-zeichen` muss dafür Platz lassen.
+
+**Unbelegte Aussagen.** Meldet der Prüfer eine Aussage über dich, die weder
+die Lebenslauf-Daten noch die Belege tragen, ersetzt der Schreiber sie nicht
+still. Der Lauf hält deswegen nicht an: Brief-Leser und HR-Leser lesen wie
+sonst, und die Freigabe zeigt zuerst jede Aussage der letzten Prüfung mit
+Nummer, Ort (Anschreiben oder E-Mail, Belege oder Lebenslauf) und wörtlichem
+Zitat. Meldet der Prüfer zugleich Befunde, gehen diese sofort in die
+Korrektur; der nächste Prüfer meldet noch Unbelegtes neu. Solange Aussagen
+offen sind, braucht `freigeben` die Nummern derer, die stimmen. Den Befehl
+zeigt `start` hinter `Mit unbelegten Aussagen:`; das Beispiel bestätigt
+nichts, die Nummern trägst du selbst ein:
+
+```sh
+ki-dev -f bewerbung.toml resume 0001 \
+  --answer '{"event": "freigeben", "confirmed": []}' \
+  --runs-dir DATENORDNER/laeufe
+```
+
+Nennst du alle Nummern, ist der Lauf ohne weiteren Aufruf der KI beendet.
+Sonst endet er noch nicht: Die nicht genannten Aussagen gelten als
+gestrichen, Auswahl oder Schreiber entfernen sie, die Kontrollen laufen neu,
+und der Lauf hält wieder in `freigabe`. Bei `aendern` und `brief_aendern` ist
+`confirmed` freiwillig: Genannte Nummern sind bestätigt, die übrigen bleiben
+offen, ohne Streichung. `ablehnen` braucht nichts. Fehlt `confirmed` bei
+`freigeben` mit offenen Aussagen, oder ist eine Nummer unbekannt, doppelt
+oder keine ganze Zahl (auch `1.0`), hält der Lauf mit einer Meldung wieder in
+`freigabe` und schreibt nichts.
+
+Bestätigte Angaben gelten im Rest des Laufs als belegt: Prüfer, Auswahl,
+Schreiber und Korrektor sehen sie in einem eigenen Abschnitt. Das Paket
+legt sie je Bewerbung in `DATENORDNER/confirmed/NNNN.yaml` ab, einer Liste
+von Einträgen mit `text`. Den Pfad nennt `eingabe/ablauf.json` als
+`confirmed_file`. Ist eine vorhandene Datei dort ungültig, bricht der Lauf
+mit Datei und Feldpfad ab und lässt die Datei unverändert.
+
+Neue Läufe nutzen das Bestätigte früherer Bewerbungen: `start` kopiert
+jede Datei `DATENORDNER/confirmed/*.yaml` nach `eingabe/confirmed/` des
+Arbeitsordners. Der erste Schritt des Laufs liest sie nach Dateinamen
+sortiert; jeder Text gilt von Anfang an als belegt, für Auswahl,
+Schreiber, Prüfer und Korrektor, und kommt in der Liste nur einmal vor.
+Bestätigst du im neuen Lauf weitere Aussagen, sehen spätere Übergaben beide
+zusammen. Ohne den Ordner `confirmed/` läuft alles wie bisher. Ist eine
+Datei ungültig (kein YAML, keine Liste, Eintrag ohne `text`, leerer Text,
+unbekanntes Feld), hält der Lauf vor dem ersten Aufruf der KI und nennt
+Datei und Feldpfad, nie den Wert. Ein symbolischer Link in `confirmed/`
+bricht `start` ab, bevor es etwas anlegt.
+
+**Vorabfragen.** Vor dem ersten Brief eines Laufs hält der Lauf einmal in
+`pre_question`. Eine frische Sitzung des Auswählers schlägt höchstens drei
+Fragen vor, die dein Urteil brauchen: genau eine zur Motivation, freiwillig
+eine zum tragenden Beleg und eine zum stärksten Einwand eines HR-Lesers. Zu
+jeder Frage stehen zwei bis drei Vorschläge mit Fundstelle und dem Wert dort.
+Die Fundstelle (`source`) ist ein Verweis in deine Lebenslauf-Daten, eine
+bestätigte Angabe oder eine frühere Antwort oder deren bestätigte Fassung im
+Wortlaut; das Programm prüft sie. Ist eine ungültig, schlägt die Rolle einmal
+erneut vor, danach entfällt nur der ungültige Vorschlag. Du antwortest je Frage
+mit der Nummer eines Vorschlags oder mit eigenem Text:
+
+```bash
+ki-dev -f bewerbung.toml resume 0001 --answer '{"event": "answered", "answers": [{"number": 1, "suggestion": 2}, {"number": 2, "text": "…"}]}' --runs-dir DATENORDNER/laeufe
+```
+
+Eine nicht genannte Frage ist weggelassen; ohne Antwort zur Motivation nennt
+der Brief keinen Grund. Eine unbekannte oder doppelte Nummer schreibt nichts,
+der Lauf fragt erneut.
+
+Hast du eine Frage mit eigenem Text beantwortet, stimmt der Lauf die Antwort
+mit dir ab, bevor geschrieben wird. Eine frische Sitzung des Auswählers
+urteilt, ob sie im Brief trägt, nennt Grund und Fehlendes und legt eine
+Fassung in ein bis zwei Sätzen vor. Passen ihre Nummern nicht zu deinen
+Antworten, antwortet sie einmal erneut; danach hält der Lauf mit Fehler. Am
+zweiten Halt (`pre_wording`) entscheidest du zu jeder gezeigten Nummer:
+
+```bash
+ki-dev -f bewerbung.toml resume 0001 --answer '{"event": "answered", "answers": [{"number": 1, "confirm": true}, {"number": 2, "text": "…"}, {"number": 3, "omit": true}]}' --runs-dir DATENORDNER/laeufe
+```
+
+`confirm` übernimmt die Fassung, `text` ersetzt sie ohne weiteres Urteil,
+`omit` lässt die Frage weg. Fehlt eine Nummer oder gibt es sie nicht, fragt
+der Lauf erneut. Gewählte Vorschläge und weggelassene Fragen brauchen keine
+Abstimmung; ohne eigenen Text gibt es keinen zweiten Halt.
+
+Abgelegt wird erst nach dem letzten Halt. Die Antworten gehen an Schreiber und
+Korrektor, zu eigenem Text als bestätigte Fassung, gelten so im Lauf als
+bestätigte Angaben und liegen unter `DATENORDNER/antworten/NNNN.yaml` mit
+`kind`, `question`, `answer`, `title` und zu eigenem Text `wording`. Der Startbefehl kopiert `antworten/*.yaml` nach `eingabe/antworten/`;
+die nächste Bewerbung schlägt eine passende Antwort als erste vor. Nach einer
+Korrektur der Auswahl oder einem Hinweis fragt der Lauf nicht erneut. Ohne
+Anschreiben und bei `revise --nur-pruefen` oder `--brief` gibt es keine
+Vorabfragen.
+
+**Frage des Schreibers.** Fehlt dem Schreiber eine Tatsache über dich, nimmt
+er sie nicht an, sondern fragt: Er antwortet mit dem Ereignis `question`
+und einer Liste `questions`. Der Lauf hält im Zustand `question` und
+zeigt jede Frage mit Nummer und wörtlichem Text. Du beantwortest die
+Fragen, die du beantworten willst, mit Nummer und Text; eine nicht
+genannte Frage bleibt unbeantwortet, eine leere Liste ist erlaubt:
+
+```sh
+ki-dev -f bewerbung.toml resume 0001 \
+  --answer '{"event": "answered", "answers": [{"number": 1, "text": "…"}]}' \
+  --runs-dir DATENORDNER/laeufe
+```
+
+Jede Antwort gilt als bestätigte Angabe: Das Paket legt sie wie eine
+bestätigte Aussage in `DATENORDNER/confirmed/NNNN.yaml` ab, und
+Auswahl, Schreiber, Prüfer und Korrektor sehen sie im Abschnitt der
+bestätigten Angaben. Danach schreibt der Schreiber erneut und sieht jede
+Frage mit ihrer Antwort oder dem Vermerk, dass sie unbeantwortet blieb
+und er nichts annehmen soll. Eine Antwort ohne `answers`, mit einer
+Nummer unter 1, einer Nicht-Ganzzahl oder einem leeren Text weist
+ki-dev ab, und der Lauf bleibt in `question`. Eine Nummer über der Zahl
+der Fragen oder eine doppelte Nummer schreibt nichts; der Lauf fragt mit
+einer Meldung erneut. Ist die vorhandene `confirmed_file` ungültig, bricht
+der Lauf mit Datei und Feldpfad ab, ohne den Wert zu nennen.
+
+Je Lauf gelten höchstens so viele Fragen, wie `MAX_QUESTIONS` in
+`bewerbung_ops/questions.py` festlegt, über alle Runden zusammen. Würde eine Frage die Höchstzahl
+überschreiten, hält der Lauf nicht: Der Schreiber bekommt einen Befund mit
+der Zahl der noch freien Fragen und schreibt ohne die Frage weiter.
+
+**Runden.** Jede Runde kostet Aufrufe der KI. Ihre Zahl im ganzen Lauf
+begrenzt `max_agent_calls` unter `[limits]` im Profil, damit auch die
+Zahl der Runden; `beispiele/profil.toml` setzt 19, ohne Angabe gilt die
+Vorgabe von ki-dev (6). Was eine Runde kostet, steht unter
+[Rollen und Kosten](rollen.md#rollen-und-kosten). Ist die Grenze erreicht, hält
+der Lauf. Erhöhe
+sie dann in `profile/0001.toml` und setze mit
+`--profile DATENORDNER/profile/0001.toml` fort. Für neue Bewerbungen
+erhöhst du sie in deinem `profil.toml`.
+
+## Frühere Bewerbung überarbeiten
+
+```sh
+python -m bewerbung revise NUMMER --hinweis "Anschreiben kürzer, drei Absätze."
+```
+
+`revise` legt wie `start` eine neue Nummer an und startet den Ablauf bei
+der früheren Bewerbung `NUMMER`, ohne die Auswahl zu wiederholen. Mit
+`--lebenslauf` passt die KI zuerst auch den Lebenslauf neu an die Stelle
+an, siehe [Anpassung an die Stelle](daten.md#anpassung-an-die-stelle).
+`--hinweis` ist nicht leer (bis 2000 Zeichen) und Pflicht, außer mit
+`--nur-pruefen` oder `--brief` (siehe
+[Nur prüfen](#nur-prüfen-ohne-neuen-entwurf)); `--max-zeichen`
+und `--sprache` gelten wie bei `start`. Die Ausgabe ist die von `start`, dazu die Zeile
+`Überarbeitet: NUMMER`. Die frühere Bewerbung, ihr Arbeitsordner und ihr
+Lauf bleiben unverändert; das gilt auch, wenn sich dieses Paket
+(`bewerbung.toml`) seither geändert hat, denn der Befehl liest nur Dateien
+und ruft ki-dev für den alten Lauf nicht auf.
+
+- Aus der früheren Bewerbung kommen `stelle.md` und der Titel aus ihrem
+  Arbeitsordner sowie Vorschlag, Bogen, Lebenslauf-Auswahl, Plätze und
+  E-Mail aus `laeufe/NUMMER/record.json`. Zusammen mit dem Hinweis steht
+  das in `eingabe/previous.json` der neuen Bewerbung; der Hinweis kommt
+  wie bei `aendern` nach `ausgabe/hinweise.yaml`.
+- Die Sprache steht ebenfalls in `eingabe/previous.json`: `--sprache`
+  geht vor, sonst gilt `sprache` aus `eingabe/bewerbung.json` der
+  früheren Bewerbung, sonst `sprache` aus ihrem Datensatz. Hat keine
+  der drei eine Sprache (die Bewerbung entstand vor `--sprache`), bricht
+  `revise` ab und nennt `--sprache`.
+- Neu gelesen werden Lebenslauf-Daten, Anschreiben-Bögen,
+  `confirmed/`, Schema, Sprachen, `korrekturrunden` und Profil, wie bei
+  `start` aus Datenordner und `config.toml`. Geänderte Lebenslauf-Daten
+  und neue Dateien in `confirmed/` gelten also im neuen Lauf; die
+  Ablage prüft die übernommene Auswahl gegen die jetzigen Daten.
+- Der Befehl prüft alles, bevor er etwas anlegt, und bricht mit einer
+  Meldung ab bei unbekannter Nummer, fehlender oder unvollständiger
+  `record.json`, fehlendem `stelle.md`, einer Bewerbung ohne Anschreiben
+  und leerem `--hinweis`.
+- Kosten: Ohne Befund 4 Aufrufe der KI (Schreiber, Prüfer, Brief-Leser,
+  Leser ohne Vorwissen); die Auswahl entfällt, mit `--lebenslauf`
+  kommt sie dazu. Befunde und Alarme kosten wie sonst, siehe
+  [Rollen und Kosten](rollen.md#rollen-und-kosten).
+
+### Nur prüfen, ohne neuen Entwurf
+
+```sh
+python -m bewerbung revise NUMMER --nur-pruefen
+python -m bewerbung revise NUMMER --brief DATEI
+```
+
+`--nur-pruefen` schickt die Bewerbung, wie sie ist, durch die Kontrollen
+des jetzigen Ablaufs. `--brief` übernimmt dazu den von Hand geänderten
+Brief aus `DATEI`. Beide schließen `--hinweis`, `--lebenslauf` und
+einander aus; die neue Nummer und die Zeile `Überarbeitet: NUMMER` gibt
+es wie oben, die alte Bewerbung bleibt an ihrem Halt.
+
+- Ohne Befund laufen 3 Aufrufe der KI: Prüfer, Brief-Leser und Leser ohne
+  Vorwissen. Floskeln vergleicht die Ablage ohne KI. Auswähler und
+  Schreiber laufen nur, wenn eine Kontrolle anschlägt.
+- Passt die alte Auswahl nicht mehr, wählt der Auswähler neu; er sieht
+  dabei seine alte Auswahl und den bisherigen Bogen. Bleibt er beim
+  Bogen, geht der vorhandene Brief (mit `--brief` der aus `DATEI`) ohne
+  Schreiber in die Kontrollen, außer es ist zugleich ein Befund zum Brief
+  offen: Dann schreibt der Schreiber ihn mit diesem Befund neu. Wählt der
+  Auswähler einen anderen Bogen, schreibt der Schreiber und nimmt den
+  vorhandenen Brief als Vorlage für den Inhalt; offene Befunde zum Brief
+  bekommt er auch dann. Wählt der Auswähler keinen Bogen, hält der Lauf
+  an, statt den Brief fallen zu lassen. Die Meldung nennt `NUMMER` und
+  den Befehl `revise NUMMER --hinweis "…"`, mit `--brief` auch `DATEI`.
+  Das gilt bis zu deinem ersten Hinweis an der Freigabe; mit `aendern`
+  oder `brief_aendern` schreibt der Schreiber wie sonst.
+- `DATEI` ist Markdown in der Form von `ausgabe/anschreiben.md`: am
+  einfachsten eine Kopie davon bearbeiten. Ändern lässt sich nur der Text
+  der Plätze. Der feste Text des Bogens, Bausteine und Titel müssen so
+  stehen, wie sie der Bogen im Datenordner jetzt ergibt. Das Datum der
+  Datei gilt nicht, die Ablage setzt das von heute.
+- Passt `DATEI` nicht zum Bogen oder bleibt ein Platz leer, bricht
+  `revise` ab, bevor es etwas anlegt.
+
+## Lebenslauf als Markdown
+
+Zum Lesen in einer Markdown-Vorschau schreibt ein schlanker Befehl
+eine Lebenslauf-YAML als Markdown nach stdout, ohne KI und ohne
+Karriere-Vorlage. Er braucht nur Python ab 3.11 mit PyYAML; im Ordner
+dieses Repos:
+
+```sh
+python -m bewerbung markdown DATEI --sprache de
+```
+
+`DATEI` ist eine Lebenslauf-YAML, etwa `ausgabe/lebenslauf.yaml` im
+Arbeitsordner einer Bewerbung. Der Befehl kennt kein Schema: Schlüssel
+der obersten Ebene werden Überschriften, tiefere Zuordnungen
+Unterüberschriften oder Zeilen „Schlüssel: Wert“, Listen Punkte;
+Ja/Nein-Felder fallen weg. Eine Zuordnung nur aus `default` und
+Sprachkürzeln wie `de`, `en` oder `de-at` mit Text als Werten gilt als
+mehrsprachiger Wert (Sprachkarte, Modul `bewerbung_ops/lang_map.py`): Es gilt der Wert
+der Sprache aus `--sprache`, sonst der Wert unter `default`, sonst der
+einzige Wert. `default` ist sprachneutraler Text und gilt für jede
+Sprache. Ohne `--sprache` gilt `default`. Eine fehlende oder
+ungültige Datei meldet der Befehl mit Exitcode 1.
+
+Die Freigabe-Meldung nennt den Befehl für die Bewerbung mit vollem
+Pfad: `(cd REPO && python -m bewerbung markdown …/ausgabe/lebenslauf.yaml)`.
+Er wechselt in den Ordner dieses Repos und läuft so von überall, ohne
+Installation.
+
+## Abgrenzung
+
+- Inhalte der eigenen Bewerbung liegen in einem eigenen Repo
+  (Karriere-Seite, echte Bewerbungen), nicht hier.
+- Den Renderer für die Karriere-Seite liefert ein Vorlage-Repo; dieses
+  Paket bringt nur den schlanken Markdown-Befehl mit.

@@ -13,10 +13,10 @@ from ablauf_hilfen import (
     PRUEFER_TEXT,
     SCHREIBER_TEXT,
     VORLAGEN,
-    WURZEL,
     _antwort,
     _brief,
 )
+from doku_hilfen import doku_text
 from jsonschema import Draft202012Validator
 from test_confirmation import BLOCK, _entries, _message
 
@@ -362,7 +362,7 @@ def test_templates_and_readme_describe_questions():
     frage = " ".join((VORLAGEN / "question.txt").read_text("utf-8").split())
     assert '{"event": "answered", "answers": [{"number": 1, "text": "…"}]}' in frage
     assert '{"event": "answered", "answers": []}' in frage
-    readme = " ".join((WURZEL / "README.md").read_text("utf-8").split())
+    readme = " ".join(doku_text().split())
     assert "**Frage des Schreibers.**" in readme
     assert "`MAX_QUESTIONS` in `bewerbung_ops/questions.py`" in readme
     assert "jede Frage des Schreibers: 1 zusätzlicher Aufruf" in readme

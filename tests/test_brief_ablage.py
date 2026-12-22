@@ -119,7 +119,7 @@ def test_freigabe_nennt_den_markdown_befehl_dieser_bewerbung(gross):
 
 
 def test_readme_beschreibt_den_markdown_befehl():
-    readme = (WURZEL / "README.md").read_text("utf-8")
+    readme = (WURZEL / "docs" / "bedienung.md").read_text("utf-8")
     assert "python -m bewerbung markdown" in readme
     assert "--sprache" in readme
 

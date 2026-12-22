@@ -222,7 +222,7 @@ def test_paket_enthaelt_keinen_monatsnamen():
 
 
 def test_readme_beschreibt_felder_und_sprachen():
-    readme = " ".join((WURZEL / "README.md").read_text("utf-8").split())
+    readme = " ".join((WURZEL / "docs" / "daten.md").read_text("utf-8").split())
     for teil in ("{{bewerbung.titel}}", "{{bewerbung.datum}}",
                  "[sprachen.XX]", "monate", "{tag}", "{monat}", "{jahr}",
                  "eingabe/sprachen.json", "eingabe/bewerbung.json"):

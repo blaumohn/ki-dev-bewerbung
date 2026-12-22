@@ -29,6 +29,7 @@ from ablauf_hilfen import (
     _bogen,
     _text,
 )
+from doku_hilfen import doku_text
 from eingabe_hilfen import _ablauf_schreiben, _sprachen_schreiben
 
 from bewerbung_ops.anschreiben import zusammensetzen
@@ -174,7 +175,7 @@ def test_bausteine_nur_bei_einlesen_und_ablage():
 
 
 def test_readme_beschreibt_bausteine_und_vermerk():
-    readme = (WURZEL / "README.md").read_text("utf-8")
+    readme = (WURZEL / "docs" / "daten.md").read_text("utf-8")
     abschnitt = readme.split("## Bausteine\n")[1].split("\n## ")[0]
     abschnitt = " ".join(abschnitt.split())
     for teil in ("{{baustein.NAME}}", "anschreiben/<sprache>/bausteine/",
@@ -186,7 +187,7 @@ def test_readme_beschreibt_bausteine_und_vermerk():
     for teil in ("Sprachordner", "`de/`", "`de/web`", "{{baustein.NAME}}"):
         assert teil in boegen, teil
     assert "ohne die [Bausteine](#bausteine)" in " ".join(readme.split())
-    assert "vermerk =" not in readme
+    assert "vermerk =" not in doku_text()
     for zeile in readme.splitlines():
         assert not ("config.toml" in zeile and "vermerk" in zeile), zeile
 

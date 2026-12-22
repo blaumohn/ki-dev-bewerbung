@@ -126,7 +126,7 @@ def test_lebenslauf_der_antwort_hat_feste_form(fall, lebenslauf):
 
 
 def test_texte_nennen_die_dritte_datei():
-    readme = (WURZEL / "README.md").read_text("utf-8")
+    readme = (WURZEL / "docs" / "daten.md").read_text("utf-8")
     freigabe = (VORLAGEN / "freigabe.txt").read_text("utf-8")
 
     assert "ausgabe/lebenslauf.yaml" in readme

@@ -483,7 +483,7 @@ def test_ueberschreiben_folgt_keinem_link_im_ziel(fall):
 
 
 def test_readme_beschreibt_das_einsetzen():
-    readme = (WURZEL / "README.md").read_text("utf-8")
+    readme = (WURZEL / "docs" / "kontaktdaten.md").read_text("utf-8")
     abschnitt = readme.split("## Kontaktdaten einsetzen\n")[1].split("\n## ")[0]
     for teil in (
         "cp kontakt/einsetzen.py",
@@ -709,7 +709,7 @@ def test_kaputter_link_platzhalter_bricht_weiter_ab(fall):
 
 
 def test_readme_beschreibt_link_platzhalter():
-    readme = (WURZEL / "README.md").read_text("utf-8")
+    readme = (WURZEL / "docs" / "kontaktdaten.md").read_text("utf-8")
     abschnitt = readme.split("## Kontaktdaten einsetzen\n")[1].split("\n## ")[0]
     for teil in ("{{link.NAME}}", "--link NAME=URL", "--ueberschreiben"):
         assert teil in abschnitt, teil

@@ -84,16 +84,16 @@ def test_freigabe_und_readme_nennen_aendern_mit_beispiel(ereignis):
     beispiel = re.compile(
         rf'\{{"event": "{ereignis}",\s+"hinweis": "[^"]+"\}}'
     )
-    for datei in (VORLAGEN / "freigabe.txt", WURZEL / "README.md"):
+    for datei in (VORLAGEN / "freigabe.txt", WURZEL / "docs" / "bedienung.md"):
         treffer = beispiel.findall(datei.read_text("utf-8"))
         texte = [json.loads(t)["hinweis"] for t in treffer]
         assert ERSTER in texte, datei
-    readme = (WURZEL / "README.md").read_text("utf-8")
+    readme = (WURZEL / "docs" / "bedienung.md").read_text("utf-8")
     assert "max_agent_calls" in readme
 
 
 def test_freigabe_und_readme_beschreiben_den_unterschied():
-    for datei in (VORLAGEN / "freigabe.txt", WURZEL / "README.md"):
+    for datei in (VORLAGEN / "freigabe.txt", WURZEL / "docs" / "bedienung.md"):
         text = " ".join(datei.read_text("utf-8").split())
         assert "brief_aendern" in text, datei
         assert "ohne neue Auswahl" in text, datei

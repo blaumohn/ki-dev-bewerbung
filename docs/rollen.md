@@ -1,0 +1,304 @@
+# Rollen
+
+Diese Datei beschreibt die Rollen des Ablaufs, ihre Kosten in Aufrufen, die Leser, die Restliste und die Urteilsprobe.
+Zurück zum [README](../README.md).
+
+## Rollen und Kosten
+
+Das Profil nennt sechs Rollen. Jede sieht nur, was sie braucht;
+`auswaehler`, `schreiber` und `korrektor` dazu ihre
+[Leitlinien](daten.md#leitlinien):
+
+- `auswaehler`: Stelle, die Liste der Lebenslauf-Fassungen und der
+  Anschreiben-Bögen mit Pfad und Zeichenzahl, der Pfad des Schemas,
+  dazu Befunde zur letzten Auswahl und nach einem Hinweis die letzte
+  Auswahl. Er liest gezielt: die gewählte Grundlage ganz, andere
+  Fassungen und Bögen nach eigenem Urteil, ohne nach Sprache
+  vorzufiltern. Er liest nur; die Shell (etwa Python und `jq` für
+  Listenpositionen) hat er nur im Container, sonst das Lesewerkzeug.
+  Die Grenze von `--max-zeichen` gilt für seine Übergabe, die von
+  den Dateien nur die Liste enthält, dazu die Leitlinien.
+- `schreiber`: Stelle, gewählten Bogen, Belege und gebaute Fassung,
+  nach einem Befund der Ablage oder einem Hinweis (und in einem
+  [nur prüfenden](bedienung.md#nur-prüfen-ohne-neuen-entwurf) Lauf) auch den letzten Brief.
+  Er schreibt die erste Näherung und ist als teure Rolle gedacht. Zum
+  Brief gibt er die E-Mail an, siehe unten. In
+  seinen Korrekturrunden sieht er nur Stelle, Belege, gebaute Fassung,
+  die Plätze des Briefs, die E-Mail, die Befunde und deine Hinweise und
+  antwortet nur
+  mit Ersetzungen `{"alt": Satz, "neu": Satz}` und, wenn ein Befund die
+  E-Mail betrifft, der ganzen neuen E-Mail in `email_neu`.
+- `pruefer`: Stelle, gebaute Fassung, Belege, freie Texte, die E-Mail
+  und das Anschreiben, jedes Mal in frischer Sitzung; keine Hinweise.
+  Ohne Anschreiben sieht er keine E-Mail. Tatsachen über die Person im
+  Begleittext prüft er wie im Anschreiben; übergeht die E-Mail eine
+  Kennzahl, eine Adresse oder einen Ausschluss der Stelle, ist das ein
+  Befund zum Brief. Eine unbelegte Tatsache meldet er nicht als Befund,
+  sondern in `unsupported` mit wörtlichem Zitat; sie steht in der
+  Freigabe. Bestätigte Angaben gelten ihm als belegt.
+- `korrektor`: dasselbe wie der Schreiber in einer Korrekturrunde. Er
+  übernimmt nach `korrekturrunden` Runden des Schreibers und darf ein
+  günstiges Modell sein.
+- `letter_checker`: Stelle, gebaute Fassung, bestätigte Angaben, die
+  Plätze des Briefs und die Fragenliste, jedes Mal in frischer Sitzung.
+  Er liest Brief und Lebenslauf (gebaute Fassung) zusammen aus dem
+  Blickwinkel Logik und gesunder Menschenverstand, beantwortet jede Frage
+  einzeln mit `yes` oder `no` und zitiert bei `yes` die Stelle wörtlich aus
+  einem Platz des Briefs oder aus der gebauten Fassung; er ändert und
+  schlägt nichts vor. Er sieht nur `id` und Frage, nicht welche Antwort
+  ein Alarm ist.
+- `blind_reader`: Stelle, das zusammengesetzte Anschreiben wie an der
+  Freigabe und die gebaute Fassung, dazu die offenen Fragen aus
+  `bewerbung_ops/blind_questions.yaml`, jedes Mal in frischer Sitzung. Er
+  liest wie jemand aus der Personalabteilung ohne Vorwissen (Blickwinkel
+  HR-Lesart). Er sieht keine
+  Belege, bestätigten Angaben, Hinweise, Befunde oder Antworten der
+  Fragenliste. Er soll ein starkes Modell sein, möglichst ein anderes als der
+  Schreiber.
+
+**Fragenliste zum Brief.** Nach der Prüfung liest der `letter_checker` Brief und gebaute Fassung
+des Lebenslaufs mit den Einzelfragen aus
+`bewerbung_ops/letter_questions.yaml`. Jeder Leser hat **höchstens vier
+Fragen**; eine neue Frage ersetzt eine alte, und das Programm weist beim
+Lesen eine längere Liste ab. Es gibt zwei Blickwinkel: die HR-Lesart (der
+Leser ohne Vorwissen, unten) und die Logik samt gesundem Menschenverstand
+(diese Liste). Die Logik-Fragen gelten Brief und Lebenslauf zusammen:
+`key_requirements` (Nachweis zu einer der drei wichtigsten Anforderungen),
+`same_facts` (weicht der Brief vom Lebenslauf ab, auch kleiner oder
+enger), `career_question` (lässt der Werdegang eine Frage offen, die der
+Brief nicht beantwortet) und `plausible` (passt eine Aussage
+logisch nicht zusammen oder bleibt sie unklar, etwa bei Zeiten, Zahlen,
+Umfang oder Rollen; der Ton gehört zur HR-Lesart). Wiederkehrende Einzelfehler gehören ins Programm
+(Floskelliste), nicht in eine neue Frage. Jede Frage hat eine `id`, den
+Fragetext, die Antwort `alarm_on`, die einen Alarm auslöst, und den
+Auftrag `finding` an den Schreiber. Das Programm wertet die Antworten aus:
+Ein `yes` zählt nur mit einem Zitat, das wörtlich in einem Platz des
+Briefs oder in der gebauten Fassung des Lebenslaufs steht; ein erfundenes
+Zitat zählt als `no` und löst keine Korrektur aus. Ein `yes`, das einen
+Alarm aufhebt (`key_requirements`), braucht ein Zitat aus einem Platz des
+Briefs. Der Befund nennt die Fundstelle „im Brief“ oder „im Lebenslauf“;
+bei einer Fundstelle im Lebenslauf ändert der Schreiber den Brief, nicht
+den Lebenslauf. Ohne Anschreiben entfällt die Fragenliste, und der Lauf
+geht wie bisher zur Freigabe.
+
+Ein Alarm führt je Auswahl und je Hinweis (`aendern`, `brief_aendern`)
+**höchstens einmal** zu einer Korrektur: Der Schreiber, nach
+`korrekturrunden` Runden der Korrektor, bekommt den Befund mit Zitat und
+ersetzt gezielt Sätze. Der Brief geht danach durch Ablage und Prüfer und
+noch einmal zur Fragenliste. Bleibt ein Alarm, korrigiert niemand weiter:
+Die Freigabe nennt ihn unter „Offene Funde“ mit Zitat, und du
+entscheidest.
+
+### Leser ohne Vorwissen und Einwände
+
+Nach der Fragenliste (und nur mit Anschreiben)
+liest der `blind_reader` Stelle, Anschreiben und Lebenslauf und beantwortet
+höchstens vier offene Fragen (HR-Lesart; eine neue Frage ersetzt eine
+alte, das Programm prüft die Obergrenze beim Lesen): Was weiß er nach dem ersten Absatz über die Person und
+ihren Grund (`first_paragraph`), wo stockt er (`stumbles`), würde er
+einladen (`invite`) und welche wichtige Anforderung der Stelle fehlt im
+Lebenslauf (`resume_gap`). Je Frage antwortet er mit `id`, `text` und
+`quotes` (Liste, darf leer sein). Das Programm weist die Antwort mit einer
+Meldung ab, wenn eine Frage fehlt, doppelt steht oder eine `id` unbekannt
+ist; der Leser antwortet dann genau einmal erneut. Ist auch die zweite
+Antwort abgewiesen, geht der Lauf ohne Eindrücke zur Freigabe, die die
+Meldung zeigt; nach `brief_aendern` zählt es neu. Ein leeres Zitat und ein
+Zitat, das nicht wörtlich (Leerraum vereinheitlicht) in Anschreiben,
+Lebenslauf oder Stelle steht, ist nie gefunden. Die Freigabe zeigt ein
+solches Zitat als „Zitat nicht gefunden“; es hält den Lauf nicht an.
+
+**Einwände.** Neben `blind_answers` gibt der Leser `objections`: je
+Einwand `text`, `quote` (leer, wenn etwas fehlt), `kind` und `decided` (`id`
+eines entschiedenen Punkts oder null). `kind` ist `doubt` (lässt beim
+Einladen zögern) oder `weight`: ein entbehrlicher Satz, der nur Merkmale
+aufzählt, ohne zu sagen, was sie für die Stelle bedeuten, oder nur die
+Anzeige nachspricht oder Passung behauptet, ohne etwas über die Person zu
+sagen. `weight` verlangt `quote` (bei einem zusammengesetzten Satz genügt
+der schwache Teilsatz) und kommt je Antwort höchstens dreimal vor, die
+schwächsten zuerst; sonst ist die Antwort abgewiesen. Entschieden ist, was das Paket in
+`bewerbung_ops/decided.yaml` nennt (die Platzhalter `{{kontakt.…}}` und
+`{{link.…}}`) und was du freiwillig in `anschreiben/entschieden.yaml` des
+Datenordners ergänzt:
+
+```yaml
+- id: gehalt
+  text: Eine Gehaltsangabe steht nicht im Anschreiben.
+```
+
+Jeder Punkt hat `id` und `text`, jede `id` kommt nur einmal vor; ein Fehler
+hält den Lauf beim Einlesen mit Datei und Feldpfad an. Nennt der Leser eine
+unbekannte `id`, ist die Antwort abgewiesen.
+
+Ein offener Einwand (`decided` null) geht mit Zitat als Befund zum Brief in
+die Korrekturrunde, höchstens `reader_rounds` mal je Auswahl und je
+Hinweis; danach laufen die Kontrollen erneut. Die Korrektur beantwortet
+ihn mit einer Tatsache aus Fassung oder bestätigten Angaben, streicht oder
+ersetzt einen Satz ohne Gewicht, oder nennt ihn in `kept` mit Grund. Einen
+`weight`-Einwand beantwortet sie durch Streichen oder durch einen kürzeren
+Satz mit einer belegten Tatsache; besteht die Runde nur aus solchen
+Einwänden und wird der Brief durch die Ersetzungen länger, weist das Programm
+die Antwort mit Meldung ab. Stehen
+alle Einwände in `kept`, gilt die Antwort ohne Ersetzung; für Befunde
+anderer Kontrollen gilt `kept` nicht.
+
+Die Freigabe zeigt die Eindrücke im Abschnitt „Eindruck eines Lesers ohne
+Vorwissen“ nach den offenen Funden, mit dem Satz, dass sie keine Befunde
+sind; die Antwort auf die Frage `stumbles` steht dort nicht, sondern bei den
+offenen Funden. Die Eindrücke lösen keine Korrektur aus und zählen keine Runde; was du davon
+ändern willst, gibst du mit `brief_aendern` an den Schreiber. Danach (und
+nach `aendern`) liest eine frische Sitzung die neue Fassung; die Eindrücke
+der früheren sind weg.
+
+### Offene Funde und Restliste
+
+Kein Fund einer prüfenden Rolle geht verloren. Jeder endet als Eintrag in
+einer Restliste: an eine Korrektur gegeben oder offen. Ein Arbeitszustand
+vor der Freigabe (`open_findings`) bildet die offenen ohne KI und legt sie
+als Laufdaten `open_findings` ab; er steht auf jedem Weg zur Freigabe, auch
+ohne Anschreiben und nach einer zweimal abgewiesenen Antwort des Lesers. Die
+Freigabe zeigt sie unter „Offene Funde“ als „Fund 1“, „Fund 2“ und so weiter,
+Text von Rollen eingerückt. Es sind, in dieser Reihenfolge:
+
+1. die übrigen Alarme der Fragenliste mit Zitat,
+2. die offenen Einwände des HR-Lesers (`doubt`, dann `weight`),
+3. die Einwände, die die Korrektur mit Grund stehen lässt (`kept`),
+4. die Antwort auf die Frage `stumbles` mit allen Zitaten,
+5. Einwände mit `decided`, mit dem Zusatz „schon entschieden: ID“; sie lösen
+   keine Korrektur aus.
+
+Funde früherer Lesungen (übrige Alarme, offene Einwände, die an keine
+Korrektur gingen, `stumbles`, Einwände mit `decided`) sammelt der Lauf, bis
+eine neue Auswahl oder ein neuer Hinweis die Liste neu beginnt. Steht
+mindestens ein Zitat eines solchen Funds noch wörtlich (Leerraum
+vereinheitlicht) im Brief, in der gebauten Fassung oder in der Stelle, oder hat
+er keines, folgt er hinter den Funden der letzten Runde, in deren Reihenfolge,
+mit dem Zusatz „(aus einer früheren Lesung)“. Sonst steht er nur in der
+Restliste mit `state: text_changed`. Ein Fund, der in der letzten Runde
+dieselben Text und Zitate hat, steht nur einmal.
+
+Sonst wird nichts zusammengefasst, gekürzt oder entdoppelt, und kein Fund steht
+zugleich in einem anderen Block der Freigabe. Jeder Fund hat die Felder
+`kind` (`finding`), `text`, `refs` (je Eintrag `origin`, die Rolle, und
+`value`, das Zitat wörtlich; ohne Zitat leer), `suggestions` (leer) und
+`free_text` (`true`).
+
+`ausgabe/restliste.yaml` nennt jeden offenen Fund mit `state: open` und
+jeden früheren Fund mit geändertem Zitat mit `state: text_changed`,
+jeden Befund von Prüfer (auch die Streichungen bei `freigeben`),
+Fragenliste und HR-Leser, der an eine Korrektur ging, mit
+`state: sent_to_correction`, je mit `origin`. Es heißt bewusst nicht
+„behoben“: Niemand hat das geprüft. Eine neue Auswahl und ein neuer Hinweis
+beginnen die Liste neu; Befunde, die an die Auswahl gingen, stehen darum nicht
+darin.
+
+**E-Mail.** Der Schreiber gibt in `email` die Felder `kanal`
+(`email` oder `ausgeschlossen`), `fundstelle`, `an`, `kennzahl`,
+`stellentitel`, `betreff` und `text` an. Der Text ist ein Begleittext
+mit drei bis vier Sätzen; Brief und Lebenslauf liegen als Anlage bei.
+Der Betreff enthält den Stellentitel wie in der Anzeige und die
+Kennzahl, wenn die Stelle eine nennt. Ohne Adresse in der Stelle ist
+`an` null, und du ergänzt sie. Schließt die Stelle E-Mail aus, ist
+`kanal` `ausgeschlossen`, `fundstelle` der Satz aus der Stelle, und
+alle anderen Felder sind null; dann entsteht keine `email.md`. Vor der
+Ablage prüft das Programm: Stellentitel, Kennzahl, Adresse und
+Fundstelle stehen wörtlich in der Stelle, Folgen von Leerraum zählen
+als ein Leerzeichen; der Betreff enthält Stellentitel und Kennzahl;
+`an` ist eine Adresse mit genau einem `@`; Betreff und An sind
+einzeilig und ohne doppelte geschweifte Klammern; im Text stehen eigene
+Kontaktdaten nur als `{{kontakt.FELD}}`. Jeder Verstoß ist ein Befund
+der Ablage, und es wird nichts geschrieben.
+
+Mit Befund zum Brief zählt der Lauf eine Korrekturrunde. Solange ihre
+Zahl höchstens `korrekturrunden` aus `config.toml` ist, ersetzt der
+Schreiber die beanstandeten Sätze, danach der Korrektor; jede neue
+Auswahl beginnt wieder bei 0. Das Programm ersetzt nur die Sätze aus
+`alt`; alles andere bleibt wortgleich. Jedes `alt` muss genau einmal
+wörtlich in genau einem Platz stehen, und kein `neu` enthält doppelte
+geschweifte Klammern. Sonst bleiben die Plätze unverändert, und die
+Rolle der Runde bekommt den Befund. Ein Ersetzungsfehler zählt keine
+Runde; wiederholt sich der Fehler, endet die Schleife erst an
+`max_agent_calls`.
+
+Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
+
+- eine Runde ohne Befund: 5 (Auswahl, Schreiber, Prüfer, Brief-Leser,
+  Leser ohne Vorwissen); ohne Anschreiben 2 (Auswahl, Prüfer);
+- die Vorabfragen: 1 je Lauf mit Anschreiben (Auswähler), bei ungültiger
+  Fundstelle 2;
+- jede Korrekturrunde des Prüfers: 2 (Schreiber oder Korrektor, Prüfer);
+  die beiden Leser ruft erst die Prüfung ohne Befund;
+- ein Alarm der Fragenliste: eine Korrektur, also 3 mehr (Schreiber oder
+  Korrektor, Prüfer, zweiter Aufruf des Brief-Lesers); der Leser ohne
+  Vorwissen liest erst danach, einmal; danach keine weitere Korrektur, je
+  Auswahl und je Hinweis höchstens diese eine;
+- offene Einwände des Lesers ohne Vorwissen: je Korrektur 4 mehr
+  (Schreiber oder Korrektor, Prüfer, Brief-Leser, Leser), je Auswahl und je
+  Hinweis höchstens `reader_rounds` Korrekturen;
+- jeder Befund zur Auswahl: 3 (Auswahl, Schreiber, Prüfer);
+- jeder Hinweis mit `aendern`: wieder 5, dazu seine Korrekturrunden;
+- jeder Hinweis mit `brief_aendern`: 4 (Schreiber, Prüfer, Brief-Leser,
+  Leser ohne Vorwissen), dazu seine Korrekturrunden;
+- die Neufrage nach einer abgewiesenen Antwort des Lesers ohne Vorwissen: 1,
+  je Durchgang höchstens einmal;
+- unbelegte Aussagen: 0, erst Streichungen bei `freigeben` kosten die
+  Aufrufe der Rolle, an die sie gehen, und die der Kontrollen danach;
+- jede Frage des Schreibers: 1 zusätzlicher Aufruf des Schreibers, denn
+  der Aufruf mit den Fragen liefert keinen Brief und er schreibt danach
+  erneut; mehrere Fragen in einer Antwort kosten zusammen nur 1, die
+  Zählung und die Ablage der Antwort 0; ein Befund zur Höchstzahl kostet
+  ebenfalls 1;
+- jeder Befund der Ablage und jeder Ersetzungsfehler: 1 für die Rolle,
+  die nachbessert.
+
+Ein Lauf mit einer Korrekturrunde und einem Hinweis braucht also
+5 + 2 + 5 = 12 Aufrufe. `beispiele/profil.toml` setzt 14 und lässt so
+Reserve für zwei Fehlschläge, etwa einen Ersetzungsfehler und einen
+Befund der Ablage. Der
+Schreiber ist teuer und wird selten gerufen; wer mehr Korrekturrunden
+zulässt, braucht eine höhere Grenze.
+
+## Urteilsprobe
+
+```bash
+python -m bewerbung probe            # alle Fälle
+python -m bewerbung probe NAME …     # einzelne Fälle
+```
+
+Die Probe prüft, ob die Kontrollen an Briefen anschlagen, die du
+bemängelt hast. Jeder Fall ist eine Datei `faelle/NAME.toml` im
+Datenordner, nie im Paket, denn er enthält echte Daten:
+
+```toml
+nummer = "0007"                 # Nummer der bemängelten Bewerbung
+mangel = "Zur KI steht nichts." # deine Worte
+treffer = ["KI", "Ich bin ein Teamplayer."]
+brief = "0007.md"               # freiwillig, Datei neben dem Fall
+```
+
+- `treffer` nennt je Eintrag ein Zitat aus dem Brief oder ein Stichwort
+  für Fehlendes. Ein Eintrag genügt.
+- Mit `brief` läuft der Fall wie `revise NUMMER --brief`, ohne wie
+  `revise NUMMER --nur-pruefen`. Wurde der Lauf nach deinem Urteil
+  überarbeitet, enthält er den bemängelten Text nicht mehr; lege ihn
+  dann als `brief` ab.
+- **getroffen** ist ein Fall nur, wenn ein Befund mit Korrektur oder
+  eine Frage an dich einen Eintrag nennt, auch wenn die Korrektur den
+  Befund danach erledigt hat. Eine unbelegte Aussage, nach der dich die
+  Freigabe fragt, ist eine Frage an dich. Groß- und Kleinschreibung und Leerraum
+  sind gleichgültig; ein Eintrag trifft nur als ganzes Wort.
+- **gesehen ohne Folge** heißt: Den Eintrag nennt nur ein Text ohne
+  Wirkung, etwa ein Eindruck des Lesers ohne Vorwissen oder ein Alarm
+  in den Hinweisen der Freigabe.
+- **unvollständig geprüft** heißt: Der Lauf hält an einer Rückfrage,
+  bevor alle Kontrollen den Brief gesehen haben, und nichts trifft. Die
+  Zeile nennt den Haltezustand. Die Probe beantwortet Rückfragen nie
+  selbst; der Fall ist nicht bestanden.
+- Sonst ist der Fall **verfehlt**.
+- Alle Fälle sind geprüft, bevor der erste Lauf startet. Ein
+  gescheiterter Lauf steht als Fehler im Bericht, die übrigen laufen
+  weiter. Exitcode 0 gibt es nur, wenn alle Fälle getroffen sind.
+
+**Kosten:** Die Probe ruft echte KI auf und läuft darum nur von Hand.
+Je Fall entsteht eine neue Bewerbung mit eigener Nummer; ihre Kosten
+begrenzt das Profil je Lauf wie bei `revise`. `stand` zeigt sie und die
+Kosten.

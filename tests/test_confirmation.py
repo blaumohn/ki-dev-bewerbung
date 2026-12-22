@@ -382,7 +382,7 @@ def test_reviewer_template_and_readme_describe_confirmation():
     pruefer = " ".join((VORLAGEN / "pruefer.txt").read_text("utf-8").split())
     assert "unsupported" in pruefer
     assert '"unsupported": [{"target": "brief", "quote": "…"}]' in pruefer
-    readme = (WURZEL / "README.md").read_text("utf-8")
+    readme = (WURZEL / "docs" / "bedienung.md").read_text("utf-8")
     assert '--answer \'{"event": "freigeben", "confirmed": []}\'' in readme
     assert "DATENORDNER/confirmed/NNNN.yaml" in readme
     freigabe = (VORLAGEN / "freigabe.txt").read_text("utf-8")

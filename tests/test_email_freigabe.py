@@ -1,4 +1,4 @@
-"""E-Mail sichtbar: Prüfer, Freigabe, Rollentexte und README."""
+"""E-Mail sichtbar: Prüfer, Freigabe, Rollentexte und Doku."""
 
 import tomllib
 
@@ -23,12 +23,12 @@ from ablauf_hilfen import (
     OHNE_BEFUND,
     PRUEFER_TEXT,
     SCHREIBER_TEXT,
-    WURZEL,
     _abgelegt,
     _antwort,
     _brief,
     _ohne_bogen,
 )
+from doku_hilfen import doku_text
 
 PRUEFER_EMAIL = "\n## E-Mail\n"
 
@@ -184,7 +184,7 @@ def test_texte_nennen_den_begleittext_und_die_pruefung_der_email():
 
 
 def test_readme_beschreibt_email_md_pruefungen_und_einsetzen():
-    readme = _eben((WURZEL / "README.md").read_text("utf-8"))
+    readme = _eben(doku_text())
 
     assert "`ausgabe/email.md`" in readme
     assert ("Sie fehlt, wenn die Stelle E-Mail ausschließt oder es kein "

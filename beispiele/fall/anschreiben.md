@@ -9,9 +9,9 @@ Guten Tag,
 
 {{frei.bezug}}
 
-Meinen Lebenslauf finden Sie in der Anlage.
-
 {{frei.erfahrung}}
+
+Meinen Lebenslauf finden Sie in der Anlage.
 
 Über eine Einladung zu einem Gespräch freue ich mich.
 

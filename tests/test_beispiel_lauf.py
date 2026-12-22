@@ -72,3 +72,46 @@ def test_absoluter_pfad_unter_docs_nennt_datei_und_zeile(tmp_path):
     meldungen = absolute_pfade(doku_dateien(tmp_path), tmp_path)
 
     assert meldungen == ["docs/a.md:4", "docs/a.md:5"]
+
+
+ANLAGE_SATZ = "Meinen Lebenslauf finden Sie in der Anlage."
+EINLADUNG_SATZ = "Über eine Einladung zu einem Gespräch freue ich mich."
+BOGEN_ABSAETZE = [
+    "{{kontakt.name}}\n{{kontakt.ort}}\n{{kontakt.email}}\n{{kontakt.telefon}}",
+    "# Bewerbung: {{frei.stelle}}",
+    "Guten Tag,",
+    "{{frei.bezug}}",
+    "{{frei.erfahrung}}",
+    ANLAGE_SATZ,
+    EINLADUNG_SATZ,
+    "Mit freundlichen Grüßen\n{{kontakt.name}}",
+]
+REIHENFOLGE = "Anlage-Satz muss auf {{frei.erfahrung}} folgen und unmittelbar vor dem Einladungssatz stehen"
+
+
+def anlage_satz_fehler(text):
+    """Meldungen „Zeile n: …“, wenn der Anlage-Satz nicht zwischen {{frei.erfahrung}} und dem Einladungssatz steht."""
+    zeilen = text.splitlines()
+    nummer = {satz: [i for i, z in enumerate(zeilen, 1) if z.strip() == satz]
+              for satz in ("{{frei.erfahrung}}", ANLAGE_SATZ, EINLADUNG_SATZ)}
+    if any(len(stellen) != 1 for stellen in nummer.values()):
+        return [f"Zeile ?: {satz!r} steht nicht genau einmal im Bogen"
+                for satz, stellen in nummer.items() if len(stellen) != 1]
+    erfahrung, anlage, einladung = (nummer[s][0] for s in nummer)
+    if erfahrung < anlage < einladung and anlage == erfahrung + 2 and einladung == anlage + 2:
+        return []
+    return [f"Zeile {anlage}: {REIHENFOLGE}"]
+
+
+def test_bogen_stellt_den_anlage_satz_ans_ende_nach_der_erfahrung():
+    text = (WURZEL / "beispiele" / "fall" / "anschreiben.md").read_text("utf-8")
+
+    assert anlage_satz_fehler(text) == []
+    assert text.rstrip("\n").split("\n\n") == BOGEN_ABSAETZE
+
+
+def test_anlage_satz_zwischen_zwei_plaetzen_nennt_die_zeile():
+    text = ("{{frei.bezug}}\n\n" + ANLAGE_SATZ + "\n\n{{frei.erfahrung}}\n\n"
+            + EINLADUNG_SATZ + "\n")
+
+    assert anlage_satz_fehler(text) == [f"Zeile 3: {REIHENFOLGE}"]

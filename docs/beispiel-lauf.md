@@ -9,6 +9,12 @@ Der Verwalter fuhr den Lauf am 22.12.2026 mit dem erfundenen Fall
 wörtlich aus der Aufzeichnung; `…` steht für Gekürztes, Pfade vor
 dem Repo-Ordner sind durch `…/` ersetzt.
 
+Der Bogen `beispiele/fall/anschreiben.md` wurde nach dem Lauf geändert
+(bewerbung-wml.106): Der Satz „Meinen Lebenslauf finden Sie in der Anlage.“
+steht dort jetzt nach `{{frei.erfahrung}}` statt zwischen den Plätzen
+`{{frei.bezug}}` und `{{frei.erfahrung}}`. Die Aufzeichnung unten zeigt den
+Bogen, wie er im Lauf war.
+
 ## Modelle und Kosten
 
 Die Rollen liefen mit diesem Profil (nach `beispiele/profil.toml`, mit

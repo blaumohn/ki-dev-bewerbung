@@ -72,8 +72,11 @@ def test_nur_pruefen_laeuft_ohne_auswaehler_und_schreiber(frueher):
 
 
 def test_brief_uebernimmt_den_text_der_datei(frueher):
+    # Der Platz vor dem festen Anlage-Satz: nur dort ist ein Absatz mehr
+    # eindeutig dem Platz zuzuordnen, zwischen zwei Plätzen wäre er es nicht.
     text = _anschreiben(frueher, "0001").replace(
-        "Guten Tag,\n\nText.", "Guten Tag,\n\nVon Hand.\n\nZweiter Absatz."
+        "Text.\n\nMeinen Lebenslauf",
+        "Von Hand.\n\nZweiter Absatz.\n\nMeinen Lebenslauf",
     )
     assert "Von Hand." in text
 
@@ -86,7 +89,7 @@ def test_brief_uebernimmt_den_text_der_datei(frueher):
     plaetze = _record(frueher, "0002")["data"]["plaetze"]
     assert plaetze == {
         **_record(frueher, "0001")["data"]["plaetze"],
-        "bezug": "Von Hand.\n\nZweiter Absatz.",
+        "erfahrung": "Von Hand.\n\nZweiter Absatz.",
     }
 
 

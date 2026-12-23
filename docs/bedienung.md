@@ -1,6 +1,6 @@
 # Bedienung
 
-Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, den Markdown-Befehl und die Abgrenzung.
+Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, den Markdown-Befehl, die Hilfsbefehle ohne Konto und die Abgrenzung.
 Zurück zum [README](../README.md).
 
 Ablauf-Paket für [ki-dev](https://github.com/blaumohn/ki-dev): Aus einer Stelle, den eigenen
@@ -482,6 +482,68 @@ Die Freigabe-Meldung nennt den Befehl für die Bewerbung mit vollem
 Pfad: `(cd REPO && python -m bewerbung markdown …/ausgabe/lebenslauf.yaml)`.
 Er wechselt in den Ordner dieses Repos und läuft so von überall, ohne
 Installation.
+
+## Ohne Konto ausprobieren
+
+Diese drei Befehle brauchen weder Konto noch Modell und laufen in
+Sekunden; alle im Ordner dieses Repos. Der mitgelieferte Fall
+`beispiele/fall` (erfundene Person) gilt, solange es keine `config.toml`
+gibt.
+
+**`pfad`** zeigt, welchen Datenordner und welchen Ordner für Läufe der
+nächste Start benutzt, bevor du etwas anlegst. Belegt von
+`tests/test_start.py::test_ohne_config_gilt_der_beispielordner`.
+
+```sh
+python -m bewerbung pfad
+```
+
+Ausgabe, gekürzt:
+
+```text
+Ohne config.toml gilt der Beispielordner.
+Datenordner: …/beispiele/fall
+Läufe: …/beispiele/fall/laeufe
+```
+
+**`markdown`** zeigt eine Lebenslauf-Datei als lesbares Markdown, etwa
+um die Daten des Falls in einer Vorschau zu prüfen. Belegt von
+`tests/test_markdown.py::test_beispiel_lebenslauf_als_markdown`;
+Einzelheiten unter [Lebenslauf als Markdown](#lebenslauf-als-markdown).
+
+```sh
+python -m bewerbung markdown beispiele/fall/lebenslauf.yaml
+```
+
+Ausgabe, Anfang (die Überschriften sind die Schlüssel der Datei):
+
+```text
+# titel
+
+Softwareentwicklung
+```
+
+**`einsetzen`** (das Skript `kontakt/einsetzen.py`) setzt die
+Kontaktdaten lokal in Lebenslauf und Anschreiben ein; ohne
+`kontakt.yaml` nimmt es Demo-Daten und warnt laut, damit du den Weg
+ohne echte Daten sehen kannst. Belegt von
+`tests/test_einsetzen.py::test_ohne_kontaktdatei_gelten_demo_daten`;
+Einzelheiten unter [Kontaktdaten einsetzen](kontaktdaten.md#kontaktdaten-einsetzen).
+
+```sh
+demo=$(mktemp -d)/fall && mkdir "$demo"
+cp beispiele/fall/lebenslauf.yaml "$demo"
+XDG_CONFIG_HOME=$(mktemp -d) python kontakt/einsetzen.py \
+  "$demo" --ziel "$(mktemp -d)"
+```
+
+Ausgabe auf stderr und stdout, gekürzt:
+
+```text
+ACHTUNG: …/kontakt.yaml fehlt. Es werden DEMO-DATEN eingesetzt, keine echten Kontaktdaten.
+Geschrieben: …/lebenslauf.yaml
+Geschrieben: …/kontaktdaten.yaml
+```
 
 ## Abgrenzung
 

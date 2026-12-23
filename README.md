@@ -43,7 +43,7 @@ dir freigegeben.**
 ## Installation und Voraussetzungen
 
 - Python ab 3.12, [ki-dev](https://github.com/blaumohn/ki-dev), `bd` und `git` im PATH
-- für Schritt 4: ki-dev-Profil mit Modellzugang (Muster `beispiele/profil.toml`)
+- für den Lauf im Beispiel: ki-dev-Profil mit Modellzugang (Muster `beispiele/profil.toml`)
 
 Richte ki-dev nach seinem README ein (braucht Netz, Git, Make, Go und
 einen C-Compiler für `bd`); danach liegen `ki-dev` und `bd` im PATH:
@@ -66,58 +66,26 @@ python -m pip install plumbum jsonschema pyyaml
 
 Der mitgelieferte Fall `beispiele/fall` (erfundene Person, erfundene
 Stelle) gilt, solange es keine `config.toml` gibt. Alle Befehle laufen
-im Ordner dieses Repos.
+im Ordner dieses Repos. Der Lauf unten ist echt mit Modell aufgezeichnet,
+Halt für Halt in [docs/beispiel-lauf.md](docs/beispiel-lauf.md). Was sich
+ohne Konto ausprobieren lässt, steht in
+[Ohne Konto ausprobieren](docs/bedienung.md#ohne-konto-ausprobieren).
 
-**1. Pfade zeigen** (ohne Konto, Sekunden;
-belegt von `tests/test_start.py::test_ohne_config_gilt_der_beispielordner`)
-
-```sh
-python -m bewerbung pfad
-```
-
-Ausgabe, gekürzt:
+**Eingabe:** die Stelle `beispiele/fall/stelle.md`, Ausschnitt:
 
 ```text
-Ohne config.toml gilt der Beispielordner.
-Datenordner: …/beispiele/fall
-Läufe: …/beispiele/fall/laeufe
+# Softwareentwicklung (w/m/d) bei der Beispielwerk GmbH
+
+Die Beispielwerk GmbH in Musterstadt (erfunden) plant Touren für
+Lastenräder. Für das Planungsteam suchen wir Verstärkung.
+
+## Aufgaben
+
+- Den Dienst zur Tourenplanung in Python weiterentwickeln
+- Automatische Tests und die Auslieferung pflegen
 ```
 
-**2. Lebenslauf als Markdown lesen** (ohne Konto, Sekunden;
-belegt von `tests/test_markdown.py::test_beispiel_lebenslauf_als_markdown`)
-
-```sh
-python -m bewerbung markdown beispiele/fall/lebenslauf.yaml
-```
-
-Ausgabe, Anfang:
-
-```text
-# titel
-
-Softwareentwicklung
-```
-
-**3. Kontaktdaten einsetzen, Demo-Lauf** (ohne Konto, Sekunden;
-belegt von `tests/test_einsetzen.py::test_ohne_kontaktdatei_gelten_demo_daten`)
-
-```sh
-demo=$(mktemp -d)/fall && mkdir "$demo"
-cp beispiele/fall/lebenslauf.yaml "$demo"
-XDG_CONFIG_HOME=$(mktemp -d) python kontakt/einsetzen.py \
-  "$demo" --ziel "$(mktemp -d)"
-```
-
-Ausgabe auf stderr und stdout, gekürzt:
-
-```text
-ACHTUNG: …/kontakt.yaml fehlt. Es werden DEMO-DATEN eingesetzt, keine echten Kontaktdaten.
-Geschrieben: …/lebenslauf.yaml
-Geschrieben: …/kontaktdaten.yaml
-```
-
-**4. Bewerbung mit echtem Modell** (braucht ein Konto; belegt von einem
-echten Lauf, aufgezeichnet in [docs/beispiel-lauf.md](docs/beispiel-lauf.md))
+**Lauf:**
 
 1. Kopiere `beispiele/profil.toml` nach `~/.config/ki-dev-bewerbung/profil.toml`
    und ersetze `MODELL`. Der Lauf nutzte `claude-fable-5-2` (Auswähler,
@@ -141,7 +109,7 @@ Vorschlag 3:
     Ich arbeite seit Jahren in Musterstadt und möchte an einem Dienst mitbauen, der den Lieferverkehr in meiner eigenen Stadt verändert.
 ```
 
-Mittelteil des Anschreibens, gekürzt:
+**Ergebnis:** Mittelteil des Anschreibens, gekürzt:
 
 ```text
 Bei der Nordlicht Software AG habe ich automatische Tests im Team eingeführt, und zwar an den Webdiensten, die ich dort über mehrere Jahre in Python entwickelt habe. […]

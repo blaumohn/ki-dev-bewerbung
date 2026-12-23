@@ -151,3 +151,27 @@ def test_restliste_zählt_das_letzte_glied_mit_und_an():
 
 def test_readme_hat_höchstens_230_zeilen():
     assert len(README.read_text("utf-8").splitlines()) <= 230
+
+
+HILFSBEFEHLE = (("pfad", "tests/test_start.py::test_ohne_config_gilt_der_beispielordner"),
+                ("markdown", "tests/test_markdown.py::test_beispiel_lebenslauf_als_markdown"),
+                ("einsetzen", "tests/test_einsetzen.py::test_ohne_kontaktdatei_gelten_demo_daten"))
+
+
+def _bedienung():
+    return (WURZEL / "docs" / "bedienung.md").read_text("utf-8")
+
+
+def test_bedienung_beschreibt_die_hilfsbefehle_ohne_konto_mit_zweck_und_beleg():
+    abschnitt = _abschnitt(_bedienung(), "Ohne Konto ausprobieren")
+
+    for befehl, testname in HILFSBEFEHLE:
+        assert f"**`{befehl}`**" in abschnitt, befehl
+        assert f"`{testname}`" in abschnitt, befehl
+        zweck = abschnitt[abschnitt.index(f"**`{befehl}`**"):].split("```", 1)[0]
+        assert "Belegt von" in zweck, befehl
+        assert len(zweck.split("Belegt von")[0].split()) > 5, befehl
+
+
+def test_readme_verlinkt_den_abschnitt_ohne_konto_ausprobieren():
+    assert "(docs/bedienung.md#ohne-konto-ausprobieren)" in README.read_text("utf-8")

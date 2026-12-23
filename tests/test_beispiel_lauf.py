@@ -52,25 +52,41 @@ def _text(datei):
     return re.sub(r"\s+", " ", (WURZEL / datei).read_text("utf-8"))
 
 
-def _schritt_4():
+def _beispiel():
+    """Der Abschnitt Beispiel des README."""
     text = (WURZEL / "README.md").read_text("utf-8")
-    anfang = text.index("**4. Bewerbung mit echtem Modell**")
+    anfang = text.index("## Beispiel: eine Bewerbung")
     return text[anfang:text.index("## Eigene Daten")]
 
 
-def test_readme_schritt_4_zeigt_befehl_und_auszug_des_echten_laufs():
-    schritt = _schritt_4()
+def test_readme_beispiel_zeigt_befehl_und_auszug_des_echten_laufs():
+    beispiel = _beispiel()
 
-    assert "python -m bewerbung start beispiele/fall/stelle.md" in schritt
-    assert "Frage 1 (motivation):" in schritt
-    assert "Lastenräder und Tourenplanung" in schritt
-    assert "Bei der Nordlicht Software AG habe ich automatische Tests im Team eingeführt" in schritt
-    assert "(docs/beispiel-lauf.md)" in schritt
-    assert "ungeprüft" not in schritt
+    assert "python -m bewerbung start beispiele/fall/stelle.md" in beispiel
+    assert "Frage 1 (motivation):" in beispiel
+    assert "Lastenräder und Tourenplanung" in beispiel
+    assert "Bei der Nordlicht Software AG habe ich automatische Tests im Team eingeführt" in beispiel
+    assert "(docs/beispiel-lauf.md)" in beispiel
+    assert "ungeprüft" not in beispiel
+
+
+def test_readme_beispiel_zeigt_eingabe_und_ergebnis_ohne_hilfsbefehle():
+    beispiel = _beispiel()
+    stelle = (WURZEL / "beispiele" / "fall" / "stelle.md").read_text("utf-8")
+
+    assert "**Eingabe:**" in beispiel
+    assert "**Ergebnis:**" in beispiel
+    assert beispiel.index("**Eingabe:**") < beispiel.index("**Ergebnis:**")
+    for zeile in ("# Softwareentwicklung (w/m/d) bei der Beispielwerk GmbH",
+                  "- Den Dienst zur Tourenplanung in Python weiterentwickeln"):
+        assert zeile in beispiel
+        assert zeile in stelle
+    for hilfsbefehl in ("bewerbung pfad", "bewerbung markdown", "einsetzen"):
+        assert hilfsbefehl not in beispiel
 
 
 def test_kostenblock_hat_höchstens_sechs_zeilen_mit_den_zahlen_des_laufs():
-    block = kostenblock(_schritt_4())
+    block = kostenblock(_beispiel())
     text = " ".join(block)
 
     assert len(block) <= 6, block

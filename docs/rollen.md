@@ -266,18 +266,12 @@ Fehlschläge, etwa einen Ersetzungsfehler und einen Befund der Ablage.
 Der Schreiber ist teuer und wird selten gerufen; wer mehr Korrekturrunden
 zulässt, braucht eine höhere Grenze.
 
-Ein echter Lauf mit dem erfundenen Fall (22.12.2026, siehe
-[Beispiel-Lauf](beispiel-lauf.md)) brauchte mehr als diese Rechnung: 12
-Aufrufe bis zur ersten Freigabe (eine Korrektur des Prüfers, eine nach
-Einwand des Lesers). Die Streichung der unbelegten Aussagen an der Freigabe
-(`freigeben` mit `confirmed: []`) führte zu einem neuen Durchgang ab der
-Auswahl: 12 weitere Aufrufe, davon 8 bis zur Grenze 20. Die 19 aus
-`beispiele/profil.toml` reichten nicht; der Lauf endete nach 24 Aufrufen
-und 3,77 USD, nachdem die Grenze auf 28 stieg. Heute stünde das Zitat der
-gestrichenen Aussage zu den Belegen dort in genau einer Aussage: Die
-Streichung kostete ohne neuen Fund 4 Aufrufe statt 12. `beispiele/profil.toml`
-bleibt bei 19; wer unbelegte Aussagen streichen lässt, die nicht in den
-Belegen stehen, setzt die Grenze höher.
+Ein echter Lauf mit dem erfundenen Fall (siehe
+[Beispiel-Lauf](beispiel-lauf.md)) brauchte 13 Aufrufe und 2,63 USD: 5 für
+die Runde ohne Befund, 1 für die Vorabfragen, 3 für die Korrektur nach einem
+Alarm des Brief-Lesers und 4 für die Korrektur nach einem Einwand des Lesers
+ohne Vorwissen. Die Freigabe nannte keine unbelegte Aussage; eine Streichung
+fiel nicht an.
 
 ## Urteilsprobe
 

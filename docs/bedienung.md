@@ -21,8 +21,6 @@ Prüfer liest das Ergebnis gegen gebaute Fassung und Belege. Befunde zum
 Brief gehen in Korrekturrunden, die nur die beanstandeten Sätze
 ersetzen. Eine unbelegte Aussage ersetzt niemand still: Die Freigabe nennt
 sie mit ihrer Quelle, und du sagst zu jeder ausdrücklich, ob sie stimmt. Ohne Befund hält der Lauf zur Freigabe.
-Die Arbeit steht in
-den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
 
 ## Gedanke
 
@@ -39,7 +37,7 @@ den Vorgängen (Präfix `bewerbung`, Epic `bewerbung-wml`).
 
 ## Start
 
-Der Befehl braucht Python ab 3.11 mit PyYAML, Plumbum und jsonschema
+Der Befehl braucht Python ab 3.12 mit PyYAML, Plumbum und jsonschema
 (`python -m pip install plumbum jsonschema pyyaml`; `pyproject.toml`
 deklariert alle drei) sowie
 ki-dev, `bd` und `git` im PATH. Er startet sie über Plumbum. `git`,

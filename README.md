@@ -8,7 +8,7 @@ dir freigegeben.**
 <pre>
  Stelle + Datenordner   stelle.md, lebenslauf.yaml, anschreiben/
         │
- Auswähler              wählt Fassung, Bogen und höchstens fünf Belege
+ Auswähler              wählt <a href="#begriffe">Fassung</a>, <a href="#begriffe">Bogen</a> und höchstens fünf <a href="#begriffe">Belege</a>
         │
  Schreiber              schreibt das Anschreiben in die Plätze des Bogens
         │
@@ -18,13 +18,12 @@ dir freigegeben.**
 </pre>
 
 **Stand**
-<!-- Vorgänge: bewerbung-wml (Epic), bewerbung-wml.100 (dieses README), bewerbung-wml.101 (Widersprüche in Doku und Paketangaben) -->
 
 - **Läuft:** der ganze Ablauf von der Stelle bis zur Freigabe, mit
-  Korrekturrunden, Vorabfragen und Restliste; das Einsetzen der
+  Korrekturrunden, Vorabfragen und [Restliste](#begriffe); das Einsetzen der
   Kontaktdaten ohne KI; der Markdown-Befehl. Die Tests fahren den Ablauf
   mit Attrappen-Rollen; ein echter Lauf ist aufgezeichnet.
-- **Fehlt:** Stellenseiten lesen (heute ist die Stelle eine Datei); der Update-Ablauf.
+- **Fehlt:** Stellenseiten lesen (heute ist die Stelle eine Datei); der [Update-Ablauf](#begriffe).
 
 ## Drei Zusagen
 
@@ -36,17 +35,28 @@ dir freigegeben.**
   ein. Siehe [Kontaktdaten einsetzen](docs/kontaktdaten.md#kontaktdaten-einsetzen).
 - **Prüfen statt glauben:** Jede Tatsache über dich braucht einen Beleg
   in der Fassung oder den Belegen; eine unbelegte Aussage nennt die
-  Freigabe mit Ort, Fundstelle und belegtem Wert, und du beantwortest jede
+  Freigabe mit Ort, bei Belegen mit Fundstelle und belegtem Wert, und du
+  beantwortest jede
   ausdrücklich: `confirmed` für bestätigt, `rejected` für gestrichen.
   Siehe [Rollen und Kosten](docs/rollen.md#rollen-und-kosten).
 
 ## Installation und Voraussetzungen
 
-- Python ab 3.11, ki-dev, `bd` und `git` im PATH
+- Python ab 3.12, [ki-dev](https://github.com/blaumohn/ki-dev), `bd` und `git` im PATH
 - für Schritt 4: ki-dev-Profil mit Modellzugang (Muster `beispiele/profil.toml`)
 
-Installiere die Abhängigkeiten aus `pyproject.toml` im Ordner dieses
-Repos:
+Richte ki-dev nach seinem README ein (braucht Netz, Git, Make, Go und
+einen C-Compiler für `bd`); danach liegen `ki-dev` und `bd` im PATH:
+
+```sh
+git clone https://github.com/blaumohn/ki-dev.git ki-dev
+cd ki-dev
+make setup
+export PATH="$PWD/.venv/bin:$PATH"
+```
+
+Wechsle in den Ordner dieses Repos und installiere dort die Abhängigkeiten
+aus `pyproject.toml` in die Umgebung von ki-dev:
 
 ```sh
 python -m pip install plumbum jsonschema pyyaml
@@ -107,8 +117,7 @@ Geschrieben: …/kontaktdaten.yaml
 ```
 
 **4. Bewerbung mit echtem Modell** (braucht ein Konto; belegt von einem
-echten Lauf am 22.12.2026, aufgezeichnet in
-[docs/beispiel-lauf.md](docs/beispiel-lauf.md))
+echten Lauf, aufgezeichnet in [docs/beispiel-lauf.md](docs/beispiel-lauf.md))
 
 1. Kopiere `beispiele/profil.toml` nach `~/.config/ki-dev-bewerbung/profil.toml`
    und ersetze `MODELL`. Der Lauf nutzte `claude-fable-5-2` (Auswähler,
@@ -121,41 +130,28 @@ echten Lauf am 22.12.2026, aufgezeichnet in
    ```
 
 3. Beantworte die Vorabfragen und gib frei mit dem Befehl hinter
-   `Fortsetzen:`, den `start` zeigt.
+   `Fortsetzen:`, den `start` zeigt; siehe [Start](docs/bedienung.md#start).
 
 Auszug der ersten Vorabfrage, gekürzt:
 
 ```text
 Frage 1 (motivation):
-    Warum die Beispielwerk GmbH und die Tourenplanung für Lastenräder? […]
+    Lastenräder und Tourenplanung: Was zieht Sie gerade zur Beispielwerk GmbH und in das Planungsteam? […]
 Vorschlag 3:
-    Ich entwickle seit Jahren Webdienste in Python und suche dafür eine Aufgabe mit einem greifbaren fachlichen Kern wie der Planung von Touren.
+    Ich arbeite seit Jahren in Musterstadt und möchte an einem Dienst mitbauen, der den Lieferverkehr in meiner eigenen Stadt verändert.
 ```
 
-Anfang des Anschreibens (ohne die Anrede):
+Mittelteil des Anschreibens, gekürzt:
 
 ```text
-# Bewerbung: Softwareentwicklung (w/m/d)
-
-ich bewerbe mich für Ihr Planungsteam. Automatische Tests habe ich bei der Nordlicht Software AG eingeführt, wo ich von 2021 bis 2026 Webdienste in Python entwickelt habe.
+Bei der Nordlicht Software AG habe ich automatische Tests im Team eingeführt, und zwar an den Webdiensten, die ich dort über mehrere Jahre in Python entwickelt habe. […]
 ```
 
-Kosten dieses Laufs: 24 Aufrufe des Modells, 3,77 USD (22.12.2026); die
-Dauer ist nicht aufgezeichnet. Der Lauf schreibt nach `beispiele/fall/`.
-Ohne Befund wären es 6 Aufrufe (Auswähler für die Vorabfragen, dann
-Auswähler, Schreiber, Prüfer, Brief-Leser, HR-Leser;
-`beispiele/profil.toml` erlaubt höchstens 19). Der echte Lauf brauchte mehr:
-
-- 12 Aufrufe bis zur ersten Freigabe (eine Korrektur des Prüfers, eine nach
-  Einwand des Lesers);
-- die Streichung der unbelegten Aussagen an der Freigabe (`freigeben` mit
-  `confirmed: []`; heute nennt `rejected` die gestrichenen ausdrücklich) löste einen neuen Durchgang ab der Auswahl aus, 12
-  weitere Aufrufe, davon 8 bis zur Grenze 20; heute korrigiert der
-  Korrektor stattdessen den geprüften Brief, ohne neuen Fund 4 Aufrufe;
-- die 19 aus `beispiele/profil.toml` reichten nicht; der Lauf stand an der
-  Grenze 20 und lief mit 28 weiter.
-
-Siehe [Start](docs/bedienung.md#start) und
+Kosten dieses Laufs: 13 Aufrufe des Modells, 2,63 USD; die Dauer ist nicht
+aufgezeichnet. Die Freigabe nannte keine unbelegte Aussage, `freigeben`
+beendete den Lauf. Der Lauf schreibt nach `beispiele/fall/`;
+`beispiele/profil.toml` erlaubt höchstens 19 Aufrufe, das reichte. Was
+Korrekturen und Streichungen kosten, steht in
 [Rollen und Kosten](docs/rollen.md#rollen-und-kosten).
 
 ## Eigene Daten
@@ -218,7 +214,12 @@ Karriere-Seite (Vorlage-Repo), siehe [Abgrenzung](docs/bedienung.md#abgrenzung).
 
 ## Tests
 
+Die Tests importieren `ki_dev` und laufen deshalb in der Umgebung von
+ki-dev (PATH wie unter Installation); pytest ist die optionale
+Abhängigkeit `test` in `pyproject.toml`:
+
 ```sh
+python -m pip install pytest
 python -m pytest
 ```
 

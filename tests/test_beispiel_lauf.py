@@ -1,21 +1,50 @@
-"""Der belegte Lauf steht in README und docs/: Zahlen, Halte, keine absoluten Pfade."""
+"""Der belegte Lauf steht in README und docs/: Zahlen, Halte, Antworten, keine Interna."""
 
+import json
 import re
 
 from doku_hilfen import WURZEL, doku_dateien
 
 ABSOLUTER_PFAD = re.compile(r"(?<![\w.…])/(?:Users|home)/")
-HALTE = ("## 1. Start", "## 2. Vorabfragen", "## 3. Erste Freigabe",
-         "## 4. Freigeben, nichts bestätigt", "## 5. Fortsetzung mit Grenze 28",
-         "## 6. Zweite Freigabe", "## Ergebnis: Anschreiben und E-Mail")
+INTERNES = re.compile(r"Verwalter|bewerbung-wml")
+ANTWORT = re.compile(r"--answer '(\{.*?\})'")
+HALTE = ("## 1. Start", "## 2. Vorabfragen", "## 3. Freigabe", "## 4. Freigeben",
+         "## Ergebnis: Anschreiben und E-Mail")
+ANTWORTEN_DES_LAUFS = (
+    ('{"event": "answered", "answers": [{"number": 1, "suggestion": 3}, '
+     '{"number": 2, "suggestion": 1}, {"number": 3, "suggestion": 1}]}'),
+    '{"event": "freigeben"}',
+)
 
 
 def absolute_pfade(dateien, wurzel):
     """Meldungen „Datei:Zeile“ für jede Zeile mit einem Pfad unter /Users/ oder /home/."""
+    return _zeilen_mit(ABSOLUTER_PFAD, dateien, wurzel)
+
+
+def interne_angaben(dateien, wurzel):
+    """Meldungen „Datei:Zeile“ für jede Zeile, die „Verwalter“ oder eine Vorgangsnummer nennt."""
+    return _zeilen_mit(INTERNES, dateien, wurzel)
+
+
+def _zeilen_mit(muster, dateien, wurzel):
     return [f"{datei.relative_to(wurzel)}:{nummer}"
             for datei in dateien
             for nummer, zeile in enumerate(datei.read_text("utf-8").splitlines(), 1)
-            if ABSOLUTER_PFAD.search(zeile)]
+            if muster.search(zeile)]
+
+
+def freigaben_ohne_rejected(text):
+    """Antworten `freigeben`, die `confirmed` ohne `rejected` nennen, als JSON-Text."""
+    return [roh for roh in ANTWORT.findall(text)
+            if (antwort := json.loads(roh))["event"] == "freigeben"
+            and "confirmed" in antwort and "rejected" not in antwort]
+
+
+def kostenblock(text):
+    """Die Zeilen des Absatzes ab „Kosten dieses Laufs:“ bis zur nächsten Leerzeile."""
+    anfang = text.index("Kosten dieses Laufs:")
+    return text[anfang:].split("\n\n", 1)[0].splitlines()
 
 
 def _text(datei):
@@ -29,17 +58,32 @@ def _schritt_4():
     return text[anfang:text.index("## Eigene Daten")]
 
 
-def test_readme_schritt_4_zeigt_befehl_auszug_und_kosten_des_echten_laufs():
+def test_readme_schritt_4_zeigt_befehl_und_auszug_des_echten_laufs():
     schritt = _schritt_4()
 
     assert "python -m bewerbung start beispiele/fall/stelle.md" in schritt
     assert "Frage 1 (motivation):" in schritt
-    assert "ich bewerbe mich für Ihr Planungsteam." in schritt
-    assert "24 Aufrufe" in schritt
-    assert "3,77 USD" in schritt
-    assert "22.12.2026" in schritt
+    assert "Lastenräder und Tourenplanung" in schritt
+    assert "Bei der Nordlicht Software AG habe ich automatische Tests im Team eingeführt" in schritt
     assert "(docs/beispiel-lauf.md)" in schritt
     assert "ungeprüft" not in schritt
+
+
+def test_kostenblock_hat_höchstens_sechs_zeilen_mit_den_zahlen_des_laufs():
+    block = kostenblock(_schritt_4())
+    text = " ".join(block)
+
+    assert len(block) <= 6, block
+    assert "13 Aufrufe" in text
+    assert "2,63 USD" in text
+    assert "(docs/rollen.md#rollen-und-kosten)" in text
+    assert "heute" not in text
+
+
+def test_kostenblock_endet_an_der_leerzeile():
+    text = "Vorher.\n\nKosten dieses Laufs: 1\n2\n3\n\nSiehe danach.\n"
+
+    assert kostenblock(text) == ["Kosten dieses Laufs: 1", "2", "3"]
 
 
 def test_beispiel_lauf_nennt_jeden_halt_in_der_reihenfolge_der_zustaende():
@@ -49,13 +93,33 @@ def test_beispiel_lauf_nennt_jeden_halt_in_der_reihenfolge_der_zustaende():
     assert stellen == sorted(stellen)
 
 
+def test_beispiel_lauf_zeigt_die_antworten_der_aufzeichnung():
+    antworten = ANTWORT.findall((WURZEL / "docs" / "beispiel-lauf.md").read_text("utf-8"))
+
+    assert all(antwort in antworten for antwort in ANTWORTEN_DES_LAUFS)
+
+
+def test_keine_freigabe_der_doku_nennt_confirmed_ohne_rejected():
+    for datei in doku_dateien():
+        assert freigaben_ohne_rejected(datei.read_text("utf-8")) == [], datei.name
+
+
+def test_freigabe_mit_confirmed_ohne_rejected_wird_genannt():
+    text = ("--answer '{\"event\": \"freigeben\", \"confirmed\": []}'\n"
+            "--answer '{\"event\": \"freigeben\", \"confirmed\": [1], \"rejected\": [2]}'\n"
+            "--answer '{\"event\": \"aendern\", \"confirmed\": [1], \"hinweis\": \"x\"}'\n"
+            "--answer '{\"event\": \"freigeben\"}'\n")
+
+    assert freigaben_ohne_rejected(text) == ['{"event": "freigeben", "confirmed": []}']
+
+
 def test_readme_und_rollen_nennen_die_zahlen_des_echten_laufs():
-    for datei in ("README.md", "docs/rollen.md"):
+    for datei in ("README.md", "docs/rollen.md", "docs/beispiel-lauf.md"):
         text = _text(datei)
 
-        assert "12 Aufrufe bis zur ersten Freigabe" in text, datei
-        assert "neuen Durchgang ab der Auswahl" in text, datei
-        assert re.search(r"die 19 aus `beispiele/profil\.toml` reichten nicht", text, re.IGNORECASE), datei
+        assert "13 Aufrufe" in text, datei
+        assert "2,63 USD" in text, datei
+        assert "24 Aufrufe" not in text and "3,77 USD" not in text, datei
 
 
 def test_doku_enthaelt_keine_absoluten_pfade():
@@ -72,6 +136,21 @@ def test_absoluter_pfad_unter_docs_nennt_datei_und_zeile(tmp_path):
     meldungen = absolute_pfade(doku_dateien(tmp_path), tmp_path)
 
     assert meldungen == ["docs/a.md:4", "docs/a.md:5"]
+
+
+def test_docs_nennen_weder_verwalter_noch_vorgangsnummern():
+    assert interne_angaben(sorted((WURZEL / "docs").glob("*.md")), WURZEL) == []
+
+
+def test_interne_angabe_unter_docs_nennt_datei_und_zeile(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "a.md").write_text(
+        "# A\n\nDer Verwalter fuhr den Lauf.\nSiehe bewerbung-wml.106.\n"
+        "Die Bewerbung bewerbung-0001 bleibt.\n", "utf-8")
+
+    meldungen = interne_angaben(sorted((tmp_path / "docs").glob("*.md")), tmp_path)
+
+    assert meldungen == ["docs/a.md:3", "docs/a.md:4"]
 
 
 ANLAGE_SATZ = "Meinen Lebenslauf finden Sie in der Anlage."

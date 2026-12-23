@@ -33,14 +33,39 @@ def begriffe_ohne_eintrag(text):
             and not any(zelle.startswith(begriff) for zelle in zellen)]
 
 
+KI_DEV_KLON = "git clone https://github.com/blaumohn/ki-dev.git ki-dev"
+
+
 def test_installation_und_voraussetzungen_stehen_vor_dem_ersten_befehl():
     text = README.read_text("utf-8")
     erster_befehl = text.index("python -m bewerbung")
 
-    for marke in ("## Installation und Voraussetzungen", "Python ab 3.11",
-                  "pip install"):
+    for marke in ("## Installation und Voraussetzungen", "Python ab 3.12",
+                  "[ki-dev](https://github.com/blaumohn/ki-dev)", KI_DEV_KLON,
+                  'export PATH="$PWD/.venv/bin:$PATH"', "pip install"):
         assert text.index(marke) < erster_befehl, marke
-    assert "git clone" not in text
+    assert re.findall(r"git clone \S+", text) == ["git clone https://github.com/blaumohn/ki-dev.git"]
+
+
+def test_readme_nennt_den_testbefehl_in_der_umgebung_von_ki_dev():
+    tests = _abschnitt(README.read_text("utf-8"), "Tests")
+
+    assert "in der Umgebung von ki-dev" in re.sub(r"\s+", " ", tests)
+    assert "python -m pip install pytest\npython -m pytest\n" in tests
+
+
+def test_fundstelle_und_belegter_wert_gelten_nur_bei_belegen():
+    kopf = re.sub(r"\s+", " ", _abschnitt(README.read_text("utf-8"), "Drei Zusagen"))
+
+    assert "mit Ort, bei Belegen mit Fundstelle und belegtem Wert" in kopf
+
+
+def test_pyproject_verlangt_python_312_und_nennt_pytest_für_tests():
+    with (WURZEL / "pyproject.toml").open("rb") as f:
+        projekt = tomllib.load(f)["project"]
+
+    assert projekt["requires-python"] == ">=3.12"
+    assert projekt["optional-dependencies"]["test"] == ["pytest"]
 
 
 def test_readme_ruft_python_überall_gleich_auf():
@@ -55,6 +80,28 @@ def test_jeder_begriff_aus_skizze_und_stand_steht_in_der_tabelle():
     assert begriffe_ohne_eintrag(text) == []
     kopf = _kopf(text)
     assert all(re.search(rf"\b{begriff}", kopf) for begriff in BEGRIFFE)
+
+
+BEGRIFF_LINK = re.compile(r'<a href="#begriffe">([^<]+)</a>|\[([^\]]+)\]\(#begriffe\)')
+
+
+def begriffe_ohne_link(text):
+    """Begriffe, die in Skizze und Stand nirgends auf den Abschnitt Begriffe verlinken."""
+    verlinkt = [a or b for a, b in BEGRIFF_LINK.findall(_kopf(text))]
+    return [begriff for begriff in BEGRIFFE
+            if not any(wort.startswith(begriff) for wort in verlinkt)]
+
+
+def test_jeder_begriff_aus_skizze_und_stand_verlinkt_auf_seine_erklärung():
+    assert begriffe_ohne_link(README.read_text("utf-8")) == []
+
+
+def test_begriff_ohne_link_wird_genannt():
+    text = ('# T\n\n<pre>wählt <a href="#begriffe">Fassung</a>, Bogen, '
+            '<a href="#begriffe">Belege</a></pre>\n\n[Restliste](#begriffe), '
+            'Update-Ablauf\n\n## Begriffe\n\n[Bogen](#begriffe)\n')
+
+    assert begriffe_ohne_link(text) == ["Bogen", "Update-Ablauf"]
 
 
 def test_begriff_ohne_tabelleneintrag_wird_genannt(tmp_path):

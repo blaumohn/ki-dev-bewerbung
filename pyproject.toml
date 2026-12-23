@@ -1,8 +1,11 @@
 [project]
 name = "ki-dev-bewerbung"
 version = "0"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = ["plumbum", "jsonschema", "pyyaml"]
+
+[project.optional-dependencies]
+test = ["pytest"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

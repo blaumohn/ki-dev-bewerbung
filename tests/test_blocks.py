@@ -135,10 +135,33 @@ def test_unsupported_claims_nummeriert_mit_ort_und_eingerueckt():
 def test_confirmed_claims_nur_mit_bestaetigten_angaben():
     block = blocks.BLOCKS["confirmed_claims"]
 
-    assert block(_turn(confirmed_claims=[])) == []
-    assert "\n".join(block(_turn(confirmed_claims=["A.", "B."]))) == (
+    assert block(_turn(confirmed_claims=[], confirmed_details={})) == []
+    assert "\n".join(block(_turn(
+        confirmed_claims=["A.", "B."], confirmed_details={},
+    ))) == (
         "\n## Vom Menschen bestätigte Angaben; sie gelten als belegt\n\n"
         "    A.\n\n    B."
+    )
+
+
+def test_confirmed_claims_zeigen_zusatzfelder_unter_dem_text():
+    block = blocks.BLOCKS["confirmed_claims"]
+    details = {"B.": {
+        "projekt": "Projekt Kiesel", "umfang": "einzelbeispiel",
+        "quelle": "notiz-7", "zitat": "Erste Zeile\nzweite Zeile",
+    }}
+
+    text = "\n".join(block(_turn(
+        confirmed_claims=["A.", "B."], confirmed_details=details,
+    )))
+
+    assert text.endswith(
+        "Nenne sie nur in diesem Umfang.\n\n    A.\n\n    B.\n"
+        "      Projekt: Projekt Kiesel\n"
+        "      Umfang: einzelbeispiel (ein einzelnes Beispiel, nicht "
+        "verallgemeinern)\n"
+        "      Quelle: notiz-7\n"
+        "      Zitat: Erste Zeile\n        zweite Zeile"
     )
 
 

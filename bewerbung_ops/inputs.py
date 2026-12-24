@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .anschreiben import felder, genannte_bausteine
 from .auswahl import eindeutig_pruefen
-from .confirmation import read_confirmed_dir
+from .confirmed_entries import read_confirmed_dir
 from .letter_check import letter_check_reset
 from .pre_questions import read_answers_dir
 from .previous import previous_pruefen
@@ -63,9 +63,10 @@ def lesen(context):
     oder ein ``confirmed_file`` ohne absoluten Pfad hält den Lauf ebenso.
     ``confirmed_claims`` sind die Texte aus ``eingabe/confirmed/*.yaml``
     (Dateien früherer Bewerbungen, nach Namen sortiert, jeder Text einmal);
-    ohne den Ordner ist die Liste leer. Jede Datei wird gegen
-    ``CONFIRMED_SCHEMA`` geprüft, ein Verstoß hält den Lauf. Die Antworten
-    des Menschen im Lauf ergänzen die Liste.
+    ohne den Ordner ist die Liste leer. ``confirmed_details`` ordnet einem
+    Text seine freiwilligen Felder (Projekt, Umfang, Quelle, Zitat) zu.
+    Jede Datei wird gegen ``CONFIRMED_SCHEMA`` geprüft, ein Verstoß hält
+    den Lauf. Die Antworten des Menschen im Lauf ergänzen die Liste.
 
     ``earlier_answers`` sind die Antworten auf Vorabfragen aus
     ``eingabe/antworten/*.yaml``, ``answers_file`` (aus ``ablauf.json``) die
@@ -82,7 +83,7 @@ def lesen(context):
     sprachen = _sprachen_lesen(context.workdir)
     bewerbung = _bewerbung_lesen(context.workdir)
     ablauf = _ablauf_lesen(context.workdir)
-    confirmed = read_confirmed_dir(
+    confirmed, details = read_confirmed_dir(
         Path(context.workdir) / EINGABE_ORDNER / "confirmed",
         f"{EINGABE_ORDNER}/confirmed",
     )
@@ -112,6 +113,7 @@ def lesen(context):
         "reader_rounds": ablauf["reader_rounds"],
         "confirmed_file": ablauf["confirmed_file"],
         "confirmed_claims": confirmed,
+        "confirmed_details": details,
         "confirmed": None, "rejected": None, "struck_claims": [],
         "questions_asked": 0, "answered_questions": [],
         "answers_file": ablauf["answers_file"], "earlier_answers": earlier,

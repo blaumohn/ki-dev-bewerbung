@@ -173,6 +173,10 @@ output.rejected = ["rejected"]
 output.struck_claims = ["struck_claims"]
 output.confirmed_file = ["confirmed_file"]
 output.confirmed_claims = ["confirmed_claims"]
+# Je Text aus eingabe/confirmed/ seine freiwilligen Felder (projekt,
+# quelle, zitat, umfang); Rollen mit confirmed_claims sehen sie dort, der
+# Leser ohne Vorwissen nicht.
+output.confirmed_details = ["confirmed_details"]
 # Die Fragen des Schreibers: questions_asked beginnt bei 0, check_questions
 # zählt hoch; answered_questions beginnt leer, answer_questions schreibt es
 # fort.
@@ -641,6 +645,7 @@ leitlinien = "einlesen"
 stelle = "einlesen"
 selection_files = "einlesen"
 confirmed_claims = "einlesen"
+confirmed_details = "einlesen"
 sprachen = "einlesen"
 # Die vorgegebene Sprache; ohne bewerbung.json ist bewerbung null.
 bewerbung = { from = "einlesen", optional = true }
@@ -782,6 +787,7 @@ leitlinien = "einlesen"
 stelle = "einlesen"
 selection_files = "einlesen"
 confirmed_claims = "einlesen"
+confirmed_details = "einlesen"
 earlier_answers = "einlesen"
 decided_points = "einlesen"
 suggestion_findings = { from = "suggestion_check", optional = true }
@@ -931,6 +937,7 @@ leitlinien = "einlesen"
 stelle = "einlesen"
 selection_files = "einlesen"
 confirmed_claims = "einlesen"
+confirmed_details = "einlesen"
 decided_points = "einlesen"
 pre_questions = "suggestion_check"
 pre_drafts = "pre_answering"
@@ -1030,6 +1037,7 @@ leitlinien = "einlesen"
 stelle = "einlesen"
 vorlage = "einlesen"
 confirmed_claims = "einlesen"
+confirmed_details = "einlesen"
 questions_asked = "einlesen"
 answered_questions = { from = "answering", optional = true }
 pre_answers = { from = ["einlesen", "pre_answering", "wording_answering"], optional = true }
@@ -1173,6 +1181,7 @@ context = [
 stelle = "einlesen"
 vorlage = "einlesen"
 confirmed_claims = "einlesen"
+confirmed_details = "einlesen"
 # Nach einer Streichung an der Freigabe: die nicht bestätigten Aussagen mit
 # derselben Quellangabe; der Prüfer prüft, dass nichts mehr sagt als der
 # belegte Wert.
@@ -1246,6 +1255,7 @@ context = [
 [state.operation.input]
 stelle = "einlesen"
 confirmed_claims = "einlesen"
+confirmed_details = "einlesen"
 fassung = "auswahl_ablage"
 # Nach einer Korrekturrunde sind es die Plätze aus anwenden.
 plaetze = ["brief", "previous"]
@@ -1373,6 +1383,7 @@ context = [
 pre_answers = { from = ["einlesen", "pre_answering", "wording_answering"], optional = true }
 stelle = "einlesen"
 confirmed_claims = "einlesen"
+confirmed_details = "einlesen"
 vorschlag = ["auswahl", "previous", "release"]
 bogen = ["auswahl", "previous"]
 fassung = "auswahl_ablage"
@@ -1463,6 +1474,7 @@ context = [
 pre_answers = { from = ["einlesen", "pre_answering", "wording_answering"], optional = true }
 stelle = "einlesen"
 confirmed_claims = "einlesen"
+confirmed_details = "einlesen"
 vorschlag = ["auswahl", "previous", "release"]
 bogen = ["auswahl", "previous"]
 fassung = "auswahl_ablage"

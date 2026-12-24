@@ -11,30 +11,17 @@ die Quelle, wie die Freigabe sie zeigt (``claim_sources.source_text``).
 Bei ``aendern`` und ``brief_aendern`` bleibt eine nicht bestätigte
 Aussage offen.
 Bestätigte Texte liegen in der Datei, die ``eingabe/ablauf.json`` als
-``confirmed_file`` nennt; die Dateien früherer Bewerbungen liest
-``read_confirmed_dir``.
+``confirmed_file`` nennt (``confirmed_entries``).
 """
 
 from pathlib import Path
 
 from .claim_sources import source_of, source_text
-from .entry_files import read_entries, read_entry_dir, write_entries
+from .confirmed_entries import append_confirmed
 from .findings import REVIEWER, sent
 from .quotes import normalized
 from .routing import route
 from .store import brief_texte, vorschlag_schreiben
-
-CONFIRMED_SCHEMA = {
-    "type": "array", "description": "Liste erwartet",
-    "items": {
-        "type": "object", "description": "Objekt erwartet",
-        "required": ["text"], "additionalProperties": False,
-        "properties": {"text": {
-            "type": "string", "minLength": 1,
-            "description": "nicht leerer Text erwartet",
-        }},
-    },
-}
 
 
 def release(context):
@@ -363,25 +350,3 @@ def _keep_evidence_finding(claim, wert, sources):
         "belegt, streiche nur das Unbelegte und lass die Sätze stimmig. "
         f"{source_text(source_of(sources, quote))}"
     )
-
-
-def append_confirmed(path, texts):
-    """Noch nicht enthaltene ``texts`` an die Datei ``path`` anhängen.
-
-    Liest die vorhandene Datei und prüft sie gegen ``CONFIRMED_SCHEMA``,
-    bevor etwas geschrieben wird (``write_entries``).
-    """
-    existing = read_entries(path, CONFIRMED_SCHEMA, "confirmed")
-    known = {entry["text"] for entry in existing}
-    new = [t for t in dict.fromkeys(texts) if t not in known]
-    if new:
-        write_entries(path, [*existing, *({"text": t} for t in new)])
-
-
-def read_confirmed_dir(folder, label):
-    """Alle Texte aus ``folder/*.yaml``, jeder einmal, in Lesereihenfolge.
-
-    Ohne Ordner ist die Liste leer: noch nichts bestätigt.
-    """
-    entries = read_entry_dir(folder, label, CONFIRMED_SCHEMA, "confirmed")
-    return list(dict.fromkeys(entry["text"] for entry in entries))

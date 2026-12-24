@@ -281,11 +281,39 @@ Arbeitsordners. Der erste Schritt des Laufs liest sie nach Dateinamen
 sortiert; jeder Text gilt von Anfang an als belegt, für Auswahl,
 Schreiber, Prüfer und Korrektor, und kommt in der Liste nur einmal vor.
 Bestätigst du im neuen Lauf weitere Aussagen, sehen spätere Übergaben beide
-zusammen. Ohne den Ordner `confirmed/` läuft alles wie bisher. Ist eine
-Datei ungültig (kein YAML, keine Liste, Eintrag ohne `text`, leerer Text,
-unbekanntes Feld), hält der Lauf vor dem ersten Aufruf der KI und nennt
-Datei und Feldpfad, nie den Wert. Ein symbolischer Link in `confirmed/`
-bricht `start` ab, bevor es etwas anlegt.
+zusammen. Ohne den Ordner `confirmed/` läuft alles wie bisher.
+
+Neben `text` darf ein Eintrag freiwillig diese Felder tragen, jedes ein
+nicht leerer Text:
+
+- `projekt`: das Projekt, zu dem die Angabe gehört.
+- `quelle`: die Kennung der Fundstelle, freier Text.
+- `zitat`: ein kurzer Wortlaut dort.
+- `umfang`: wie weit die Angabe reicht, einer von drei Werten:
+  `grundentwurf` (eigener Grundentwurf), `wiederkehrende_rolle` (eine
+  Rolle, die du immer wieder hattest) oder `einzelbeispiel` (ein einzelnes
+  Beispiel, nicht verallgemeinern).
+
+```yaml
+- text: Ich habe den Ablauf Kiesel entworfen.
+  projekt: Kiesel
+  quelle: transkript-0042
+  zitat: Wir nehmen einen Automaten.
+  umfang: grundentwurf
+```
+
+Auswahl, Schreiber, Prüfer, Prüfung des Briefs und Korrektor sehen diese
+Felder unter dem Text der Angabe, damit sie deinen Beitrag im richtigen
+Umfang nennen. Der Leser ohne Vorwissen sieht sie nicht: Was er wissen
+soll, muss im Brief oder Lebenslauf stehen. Ein Eintrag nur mit `text`
+wirkt wie bisher, und Vergleiche gehen nur über den Text. Steht derselbe
+Text mehrfach, gelten die Felder seines ersten Eintrags, der welche hat.
+
+Ist eine Datei ungültig (kein YAML, keine Liste, Eintrag ohne `text`, leerer
+Text oder leeres Feld, `umfang` außerhalb der drei Werte, unbekanntes Feld),
+hält der Lauf vor dem ersten Aufruf der KI und nennt Datei und Feldpfad, nie
+den Wert. Ein symbolischer Link in `confirmed/` bricht `start` ab, bevor es
+etwas anlegt.
 
 **Vorabfragen.** Vor dem ersten Brief eines Laufs hält der Lauf einmal in
 `pre_question`. Eine frische Sitzung des Auswählers schlägt höchstens drei

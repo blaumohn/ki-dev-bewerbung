@@ -17,6 +17,7 @@ from .blind_blocks import (
 from .block_teile import befundliste as _befundliste
 from .claim_blocks import (
     confirmation_findings,
+    confirmed_claims,
     struck_claims,
     unsupported_claims,
 )
@@ -237,20 +238,6 @@ def _ergebnis(turn):
     return zeilen
 
 
-def _confirmed_claims(turn):
-    """Angaben, die der Mensch bestätigt hat, jede eingerückt."""
-    gefunden = turn.data["confirmed_claims"]
-    if not gefunden:
-        return []
-    zeilen = [
-        "", "## Vom Menschen bestätigte Angaben; sie gelten als belegt", "",
-    ]
-    for text in gefunden:
-        eingerueckt = [f"    {zeile}" for zeile in text.splitlines()]
-        zeilen += [*eingerueckt, ""]
-    return zeilen[:-1]
-
-
 HINWEISREGELN = """\
 Überarbeite deine letzte Antwort nach den Hinweisen unten. Alle
 gelten weiter; widersprechen sie sich, gilt der neueste, er steht
@@ -348,7 +335,7 @@ BLOCKS = {
     "unsupported_claims": unsupported_claims,
     "struck_claims": struck_claims,
     "confirmation_findings": confirmation_findings,
-    "confirmed_claims": _confirmed_claims,
+    "confirmed_claims": confirmed_claims,
     "questions": questions,
     "answer_findings": answer_findings,
     "answered_questions": answered_questions,

@@ -116,7 +116,7 @@ def _erwartete_laufdaten():
         "korrekturrunden": 2, "reader_rounds": 1,
         "decided_points": decided_points(),
         "confirmed_file": CONFIRMED,
-        "confirmed_claims": [],
+        "confirmed_claims": [], "confirmed_details": {},
         "confirmed": None, "rejected": None, "struck_claims": [],
         "questions_asked": 0,
         "answered_questions": [],

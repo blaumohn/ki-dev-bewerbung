@@ -2,6 +2,8 @@
 
 import json
 import shutil
+import tomllib
+from pathlib import Path
 
 import pytest
 import yaml
@@ -14,10 +16,13 @@ from ablauf_hilfen import (
     _brief,
     _unsupported,
 )
+from blind_hilfen import BLIND_TEXT
 from test_confirmation import BLOCK, GEHEIM, UNBELEGT, _answer, _ask, _entries
 from test_start import FALL, anwender  # noqa: F401  (Fixture)
 
 from bewerbung.daten import StartFehler, eingaben_kopieren, eingaben_pruefen
+
+ABLAUF = Path(__file__).resolve().parent.parent / "bewerbung.toml"
 
 
 # Lauf mit fall.starte
@@ -48,6 +53,34 @@ def test_eingelesene_angaben_sehen_alle_rollen(fall):
     )
     assert angabe in fall.uebergaben()[0]
     assert not fall.confirmed_file.exists()
+
+
+MIT_FELDERN = {
+    "text": "Ich habe den Ablauf Kiesel entworfen.", "projekt": "Kiesel",
+    "quelle": "transkript-0042", "zitat": "Wir nehmen einen Automaten.",
+    "umfang": "grundentwurf",
+}
+
+
+def test_zusatzfelder_sehen_schreiber_und_pruefer_nicht_der_leser(fall):
+    _eingelesen(fall, "0001.yaml", [MIT_FELDERN])
+
+    status = _ask(fall, aussagen=[])
+
+    assert status["state"] == "freigabe"
+    erwartet = [
+        f"    {MIT_FELDERN['text']}", "Umfang: grundentwurf",
+        "Quelle: transkript-0042", "Projekt: Kiesel",
+        "Zitat: Wir nehmen einen Automaten.",
+    ]
+    for rolle in (SCHREIBER_TEXT, PRUEFER_TEXT):
+        for text in erwartet:
+            assert text in fall.uebergaben(rolle)[0], (rolle[:20], text)
+    leser = fall.uebergaben(BLIND_TEXT)
+    assert leser
+    for uebergabe in leser:
+        assert "transkript-0042" not in uebergabe
+        assert "grundentwurf" not in uebergabe
 
 
 def test_ohne_ordner_confirmed_laeuft_wie_bisher(fall):
@@ -87,6 +120,13 @@ def test_eingelesene_und_neue_angaben_zusammen(fall):
         ([{"txt": GEHEIM}], "confirmed.0.text: fehlt"),
         ([{"text": GEHEIM, "extra": 1}], "confirmed.0.extra: unbekanntes Feld"),
         ({"text": GEHEIM}, "confirmed: Liste erwartet"),
+        ([{"text": "A.", "umfang": GEHEIM}], (
+            "confirmed.0.umfang: einer von grundentwurf, "
+            "wiederkehrende_rolle, einzelbeispiel erwartet"
+        )),
+        ([{**MIT_FELDERN, "rolle": GEHEIM}],
+         "confirmed.0.rolle: unbekanntes Feld"),
+        ([{"text": "A.", "quelle": ""}], "confirmed.0.quelle"),
     ],
 )
 def test_ungueltige_eingelesene_datei_haelt_vor_der_ki(fall, inhalt, feldpfad):
@@ -199,3 +239,20 @@ def test_start_mit_confirmed_link_legt_nichts_an(anwender):  # noqa: F811
     for ordner in ("bewerbungen", "basis", "profile", "laeufe"):
         assert not (anwender.daten / ordner).exists(), ordner
     assert anwender.stand() == vorher
+
+
+def test_zusatzfelder_gehen_an_jede_rolle_mit_bestaetigten_angaben():
+    ablauf = tomllib.loads(ABLAUF.read_text("utf-8"))
+    mit, ohne = [], []
+    for zustand in ablauf["state"]:
+        for op in zustand.get("operation", []):
+            if op.get("do") != "turn":
+                continue
+            bloecke = {eintrag["use"] for eintrag in op["context"]}
+            ziel = mit if "confirmed_claims" in bloecke else ohne
+            ziel.append((zustand["id"], set(op["input"])))
+
+    assert len(mit) == 8
+    assert all("confirmed_details" in eingaben for _, eingaben in mit)
+    assert all("confirmed_details" not in eingaben for _, eingaben in ohne)
+    assert "blind_read" in {name for name, _ in ohne}

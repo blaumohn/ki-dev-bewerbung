@@ -1,7 +1,8 @@
-"""Kontextblöcke der Freigabe zu unbelegten Aussagen."""
+"""Kontextblöcke zu unbelegten und bestätigten Aussagen."""
 
 from .block_teile import befundliste
 from .claim_sources import source_of, source_text
+from .confirmed_entries import DETAIL_FIELDS, SCOPES
 
 CLAIM_PLACES = {
     "brief": "Anschreiben oder E-Mail", "auswahl": "Belege oder Lebenslauf",
@@ -87,3 +88,52 @@ def confirmation_findings(turn):
         turn.data.get("confirmation_findings"),
     )
     return [*found, ""] if found else []
+
+
+CONFIRMED_HEADING = "## Vom Menschen bestätigte Angaben; sie gelten als belegt"
+
+DETAIL_RULES = (
+    "Unter einer Angabe stehen, soweit bekannt, Projekt, Umfang, Quelle "
+    "(Fundstelle) und Zitat (Wortlaut dort). Nenne sie nur in diesem Umfang."
+)
+
+DETAIL_LABELS = {
+    "projekt": "Projekt", "umfang": "Umfang", "quelle": "Quelle",
+    "zitat": "Zitat",
+}
+
+
+def confirmed_claims(turn):
+    """Angaben, die der Mensch bestätigt hat, jede eingerückt.
+
+    Unter einem Text stehen seine Zusatzfelder aus ``confirmed_details``;
+    ohne welche sieht der Abschnitt aus wie nur mit Texten.
+    """
+    claims = turn.data["confirmed_claims"]
+    details = turn.data["confirmed_details"]
+    if not claims:
+        return []
+    lines = ["", CONFIRMED_HEADING, ""]
+    if any(text in details for text in claims):
+        lines += [DETAIL_RULES, ""]
+    for text in claims:
+        lines += [f"    {line}" for line in text.splitlines()]
+        if text in details:
+            lines += _detail_lines(details[text])
+        lines.append("")
+    return lines[:-1]
+
+
+def _detail_lines(detail):
+    """Die Zusatzfelder einer Angabe, tiefer eingerückt als ihr Text."""
+    lines = []
+    for field in DETAIL_FIELDS:
+        if field not in detail:
+            continue
+        value = detail[field]
+        if field == "umfang":
+            value = f"{value} ({SCOPES[value]})"
+        first, *rest = value.splitlines()
+        lines.append(f"      {DETAIL_LABELS[field]}: {first}")
+        lines += [f"        {line}" for line in rest]
+    return lines

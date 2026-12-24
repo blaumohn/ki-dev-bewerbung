@@ -8,7 +8,8 @@ Welcher Zustand fragt und wohin es danach geht, steht nur im Ablauf.
 
 from pathlib import Path
 
-from .confirmation import append_confirmed, check_numbers, extend_claims
+from .confirmation import check_numbers, extend_claims
+from .confirmed_entries import append_confirmed
 
 MAX_QUESTIONS = 3
 

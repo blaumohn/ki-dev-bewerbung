@@ -6,7 +6,8 @@ Vorgang (Frage, Ziel, Antwortform, ``source_refs``) und das Profil
 ``untersuchungen/NNNN.toml`` aus der Vorlage des Pakets: nur lesend, die
 Ordner aus ``[quellen]`` als ``[container] references``. Der Lauf heißt
 ``untersuchung-NNNN`` im Laufordner des Datenordners; so kommt er keiner
-Bewerbungsnummer in die Quere.
+Bewerbungsnummer in die Quere. ``untersuchen --weiter NNNN`` liest einen
+schon gestarteten Lauf, etwa nach ``ki-dev resume``.
 """
 
 import json
@@ -49,6 +50,8 @@ _STATUS = {
     "properties": {
         "status": {"type": "string"}, "state": {"type": "string"},
         "reason": {"type": ["string", "null"]},
+        # Befehl zum Fortsetzen; ki-dev nennt ihn nur bei einem Halt.
+        "next": {"type": "string", "pattern": r"\S"},
     },
 }
 
@@ -111,6 +114,30 @@ def investigate(orte, question):
             f"Lauf {run_id} ({orte.laeufe / run_id}): ki-dev endet mit "
             f"Exitcode {code}"
         )
+    return _store(orte, number, base, entries)
+
+
+def resume(orte, number):
+    """``untersuchen --weiter NNNN``: Ergebnis eines schon gestarteten Laufs.
+
+    Ist der Lauf ``untersuchung-NNNN`` fertig, entsteht ``angaben/NNNN.yaml``
+    wie nach einem ungestörten Lauf; hält er, nennt die Meldung Lauf,
+    Status, Pfade und den ki-dev-Befehl zum Fortsetzen.
+    """
+    if not NUMMER.fullmatch(number):
+        raise StartFehler(f"NNNN {number!r}: vierstellige Nummer erwartet")
+    base = _folder(orte) / number
+    if not base.is_dir():
+        raise StartFehler(f"Untersuchung {number} fehlt: {base}")
+    run_id = f"untersuchung-{number}"
+    if not (orte.laeufe / run_id).is_dir():
+        raise StartFehler(f"Lauf {run_id} fehlt: {orte.laeufe / run_id}")
+    entries = _result(Programme.finden(), orte, run_id, base)
+    return _store(orte, number, base, entries)
+
+
+def _store(orte, number, base, entries):
+    """Einträge unbestätigt nach ``angaben/NNNN.yaml``; ohne Eintrag nichts."""
     if not entries:
         print(f"keine belegte Aussage; Bericht: {base / REPORT_FILE}", flush=True)
         return 0
@@ -263,7 +290,8 @@ def _result(programs, orte, run_id, base):
         ) else ""
         raise StartFehler(
             f"Lauf {run_id} hält: status {status['status']}, state "
-            f"{status['state']}{reason}; Laufordner: {run_dir}{kept}"
+            f"{status['state']}{reason}; Laufordner: {run_dir}{kept}; "
+            f"{_resume_hint(status, orte, base)}"
         )
     try:
         if problem is not None:
@@ -273,6 +301,25 @@ def _result(programs, orte, run_id, base):
         raise StartFehler(
             f"Lauf {run_id} ({run_dir}): Bericht nicht lesbar: {error}{kept}"
         ) from error
+
+
+def _resume_hint(status, orte, base):
+    """Befehl aus ``next`` von ``ki-dev status`` mit Profil und Laufordner.
+
+    ``--profile NNNN.toml`` lässt dort erhöhte Grenzen gelten. Nennt
+    ki-dev keinen Befehl, sagt der Hinweis das.
+    """
+    if "next" not in status:
+        return "ki-dev status nennt keinen Befehl zum Fortsetzen"
+    command = shlex.join([
+        *shlex.split(status["next"]),
+        "--profile", str(base.with_suffix(".toml")),
+        "--runs-dir", str(orte.laeufe),
+    ])
+    return (
+        f"fortsetzen: {command}, danach: python -m bewerbung untersuchen "
+        f"--weiter {base.name}"
+    )
 
 
 def _status(programs, orte, run_id):

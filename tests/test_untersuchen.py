@@ -6,7 +6,9 @@ die Rollen mocks ohne Container ein und ruft dann das echte ki-dev.
 
 import json
 import os
+import shlex
 import shutil
+import subprocess
 import sys
 import tomllib
 
@@ -43,6 +45,13 @@ if args[:1] == ["-f"] and args[2:3] == ["start"]:
     mock = ablage / "mock.toml"
     mock.write_text("\\n".join(zeilen) + "\\n", "utf-8")
     args[stelle] = str(mock)
+elif args[:1] == ["-f"] and args[2:3] == ["resume"]:
+    # Fortsetzen mit dem Profil der Untersuchung: wie beim Start gilt das
+    # Mock-Profil; das gemeldete Profil hält ablage/resume-profil fest.
+    ablage = Path(os.environ["ERSATZ_ABLAGE"])
+    stelle = args.index("--profile") + 1
+    (ablage / "resume-profil").write_text(args[stelle], "utf-8")
+    args[stelle] = str(ablage / "mock.toml")
 os.execv(os.environ["ERSATZ_KI_DEV"], ["ki-dev", *args])
 '''
 
@@ -101,6 +110,9 @@ class Untersucher(Anwender):
             ERSATZ_WORKER=json.dumps([json.dumps(a) for a in worker]),
             ERSATZ_REVIEW=json.dumps([json.dumps(a) for a in review]),
         )
+
+    def weiter(self, nummer):
+        return self.rufe("untersuchen", "--weiter", nummer)
 
 
 def test_profil_liest_nur_die_quellen_und_startet_investigate(tmp_path):
@@ -223,3 +235,143 @@ def test_profil_eines_bewerbungslaufs_enthaelt_die_quellen_nicht(tmp_path):
     text = (anwender.daten / "profile" / "0001.toml").read_text("utf-8")
     assert str(quelle) not in text
     assert "references" not in tomllib.loads(text).get("container", {})
+
+
+def test_profil_nennt_grenzen_der_rollen_und_des_laufs(tmp_path):
+    anwender = Untersucher(tmp_path)
+
+    ergebnis = anwender.untersuche([{"feedback": BERICHT}])
+
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    profil = load_profile(anwender.daten / "untersuchungen" / "0001.toml")
+    grenzen = ("max_turns", "max_budget_usd", "max_context_tokens", "timeout_s")
+    roh = tomllib.loads(
+        (anwender.daten / "untersuchungen" / "0001.toml").read_text("utf-8")
+    )
+    for rolle in ("worker", "review"):
+        assert set(grenzen) <= roh[rolle].keys()
+        assert profil.roles[rolle]["max_turns"] > 12
+        assert profil.roles[rolle]["max_budget_usd"] > 1.0
+    assert set(roh["limits"]) == {
+        "max_agent_calls", "max_claude_cost_usd", "max_fresh_tokens",
+    }
+    assert profil.limits["run"]["max_fresh_tokens"] == 3_000_000
+    assert profil.limits["run"]["max_claude_cost_usd"] >= (
+        profil.roles["worker"]["max_budget_usd"]
+        + profil.roles["review"]["max_budget_usd"]
+    )
+
+
+def test_weiter_auf_fertigen_lauf_legt_dieselben_angaben_an(tmp_path):
+    anwender = Untersucher(tmp_path)
+    assert anwender.untersuche([{"feedback": BERICHT}]).returncode == 0
+    angaben = anwender.daten / "angaben" / "0001.yaml"
+    ungestoert = angaben.read_text("utf-8")
+    angaben.unlink()
+
+    ergebnis = anwender.weiter("0001")
+
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    assert angaben.read_text("utf-8") == ungestoert
+    assert f"Angaben (unbestätigt, 2): {angaben}" in ergebnis.stdout
+
+
+def test_weiter_auf_haltenden_lauf_legt_nichts_an(tmp_path):
+    anwender = Untersucher(tmp_path)
+    assert anwender.untersuche(
+        [{"feedback": BERICHT}], review=(HALT,)
+    ).returncode == 1
+    untersuchungen = anwender.daten / "untersuchungen"
+    vorher = anwender.stand(untersuchungen)
+
+    ergebnis = anwender.weiter("0001")
+
+    assert ergebnis.returncode == 1
+    lauf = anwender.daten / "laeufe" / "untersuchung-0001"
+    bericht = untersuchungen / "0001" / "bericht.md"
+    assert (
+        "Lauf untersuchung-0001 hält: status awaiting_input, state "
+        f"investigate.decision; Laufordner: {lauf}; Bericht: {bericht}; "
+        "fortsetzen: ki-dev -f investigate resume untersuchung-0001 "
+        f"--answer ANTWORT_JSON --profile {untersuchungen / '0001.toml'} "
+        f"--runs-dir {lauf.parent}, danach: python -m bewerbung untersuchen "
+        "--weiter 0001"
+    ) in ergebnis.stderr
+    ausgabe = ergebnis.stdout + ergebnis.stderr
+    assert GEHEIM not in ausgabe
+    assert "Er entwarf den Ablauf selbst." not in ausgabe
+    assert not (anwender.daten / "angaben").exists()
+    assert anwender.stand(untersuchungen) == vorher
+
+
+def test_gemeldeter_befehl_setzt_den_lauf_fort(tmp_path):
+    anwender = Untersucher(tmp_path)
+    gehalten = anwender.untersuche(
+        [{"feedback": BERICHT}, {"feedback": BERICHT}], review=(HALT, PASS),
+    )
+    zeile = gehalten.stderr.split("fortsetzen: ")[1].split(", danach: ")[0]
+    befehl = [
+        json.dumps({"event": "correct", "decision_text": "Bitte prüfen."})
+        if teil == "ANTWORT_JSON" else teil
+        for teil in shlex.split(zeile)
+    ]
+
+    fortgesetzt = subprocess.run(
+        befehl, env=anwender.env, capture_output=True, text=True, check=False,
+    )
+
+    assert fortgesetzt.returncode == 0, fortgesetzt.stderr
+    profil = anwender.daten / "untersuchungen" / "0001.toml"
+    assert (anwender.ablage / "resume-profil").read_text("utf-8") == str(profil)
+    ergebnis = anwender.weiter("0001")
+    assert ergebnis.returncode == 0, ergebnis.stderr
+    assert (anwender.daten / "angaben" / "0001.yaml").is_file()
+
+
+def test_weiter_ohne_untersuchung_haelt_mit_dem_pfad(tmp_path):
+    anwender = Untersucher(tmp_path)
+    vorher = anwender.stand()
+
+    ergebnis = anwender.weiter("0007")
+
+    assert ergebnis.returncode == 1
+    ordner = anwender.daten / "untersuchungen" / "0007"
+    assert f"Untersuchung 0007 fehlt: {ordner}" in ergebnis.stderr
+    assert anwender.stand() == vorher
+
+
+def test_weiter_ohne_laufordner_haelt_mit_dem_pfad(tmp_path):
+    anwender = Untersucher(tmp_path)
+    (anwender.daten / "untersuchungen" / "0001").mkdir(parents=True)
+    vorher = anwender.stand()
+
+    ergebnis = anwender.weiter("0001")
+
+    assert ergebnis.returncode == 1
+    lauf = anwender.daten / "laeufe" / "untersuchung-0001"
+    assert f"Lauf untersuchung-0001 fehlt: {lauf}" in ergebnis.stderr
+    assert anwender.stand() == vorher
+
+
+def test_weiter_mit_ungueltiger_nummer_haelt(tmp_path):
+    anwender = Untersucher(tmp_path)
+    vorher = anwender.stand()
+
+    ergebnis = anwender.weiter("../x")
+
+    assert ergebnis.returncode == 1
+    assert "NNNN '../x': vierstellige Nummer erwartet" in ergebnis.stderr
+    assert anwender.stand() == vorher
+
+
+def test_halt_ohne_befehl_von_ki_dev_sagt_das(tmp_path):
+    from bewerbung.investigate import _resume_hint
+
+    class Orte:
+        laeufe = tmp_path / "laeufe"
+
+    status = {"status": "finished", "state": "finished", "reason": "x"}
+
+    hinweis = _resume_hint(status, Orte, tmp_path / "0001")
+
+    assert hinweis == "ki-dev status nennt keinen Befehl zum Fortsetzen"

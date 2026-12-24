@@ -22,7 +22,7 @@ def main(argumente=None):
         if optionen.befehl == "probe":
             return _probe(orte, optionen.cases)
         if optionen.befehl == "untersuchen":
-            return _untersuchen(orte, optionen.frage)
+            return _untersuchen(orte, optionen)
         if optionen.befehl == "bestaetigen":
             return _bestaetigen(orte, optionen)
         return _starten(orte, optionen)
@@ -98,10 +98,12 @@ def _probe(orte, names):
     return probe(orte, names)
 
 
-def _untersuchen(orte, frage):
-    from .investigate import investigate
+def _untersuchen(orte, optionen):
+    from .investigate import investigate, resume
 
-    return investigate(orte, frage)
+    if optionen.weiter is not None:
+        return resume(orte, optionen.weiter)
+    return investigate(orte, optionen.frage)
 
 
 def _bestaetigen(orte, optionen):
@@ -177,8 +179,14 @@ def _parser():
         help="Frage zu einer Angabe über dich an die Quellen aus [quellen] "
              "(echte KI); Ergebnis unbestätigt unter angaben/",
     )
-    untersuchen.add_argument(
-        "frage", metavar="FRAGE", help="Was untersucht werden soll",
+    frage_oder_lauf = untersuchen.add_mutually_exclusive_group(required=True)
+    frage_oder_lauf.add_argument(
+        "frage", metavar="FRAGE", nargs="?", help="Was untersucht werden soll",
+    )
+    frage_oder_lauf.add_argument(
+        "--weiter", metavar="NNNN",
+        help="Lauf der Untersuchung NNNN lesen, etwa nach ki-dev resume; "
+             "ist er fertig, entsteht angaben/NNNN.yaml",
     )
     bestaetigen = befehle.add_parser(
         "bestaetigen",

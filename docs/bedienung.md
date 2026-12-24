@@ -520,9 +520,30 @@ wie in `confirmed/`. Bewerbungsläufe sehen `angaben/` nicht.
   unter `angaben/` entsteht nichts.
 - Hält der Lauf oder ist der Bericht nicht lesbar, entsteht keine Datei
   unter `angaben/`. Beim Halt nennt die Meldung Lauf, `status`, `state`,
-  den Grund von ki-dev, falls gesetzt, und die Pfade zu Laufordner und
-  `untersuchungen/NNNN/bericht.md`. Text der KI (Bericht, Urteil der
+  den Grund von ki-dev, falls gesetzt, die Pfade zu Laufordner und
+  `untersuchungen/NNNN/bericht.md` sowie den Befehl zum Fortsetzen. Text der KI (Bericht, Urteil der
   Prüfung) steht nie in der Ausgabe, weil er aus deinen Quellen stammt.
+
+Die Vorlage setzt Grenzen für Quellen von einigen MB: je Aufruf
+`max_turns`, `max_budget_usd`, `max_context_tokens` und `timeout_s` für
+`worker` und `review`, laufweit `[limits]` mit `max_agent_calls`,
+`max_claude_cost_usd` und `max_fresh_tokens`. Hält ein Lauf an einer
+Grenze, kannst du sie in `untersuchungen/NNNN.toml` erhöhen. Die
+Halt-Meldung nennt den Befehl zum Fortsetzen, den `ki-dev status` für
+diesen Halt angibt, ergänzt um `--profile untersuchungen/NNNN.toml` und
+`--runs-dir`, etwa `ki-dev -f investigate resume untersuchung-NNNN
+--answer ANTWORT_JSON --profile … --runs-dir …`; `ANTWORT_JSON` ersetzt
+du durch eine der Antworten, die `ki-dev status` nennt. Danach liest
+
+```sh
+python -m bewerbung untersuchen --weiter NNNN
+```
+
+den Lauf `untersuchung-NNNN`, ohne ihn zu starten. Ist er fertig, entsteht
+`angaben/NNNN.yaml` wie nach einem ungestörten Lauf. Hält er noch, nennt
+die Meldung wie oben Lauf, Status, Pfade und den Befehl zum Fortsetzen;
+es entsteht nichts unter `angaben/`. Fehlt `untersuchungen/NNNN` oder der
+Laufordner, hält der Befehl mit dem Pfad.
 
 ## Angaben bestätigen
 

@@ -75,7 +75,7 @@ def test_auswahl_und_brief_sind_eigene_zustaende_und_rollen():
     assert rollen["nachbesserung"] == "korrektor"
     assert set(ablauf["roles"]) == {
         "auswaehler", "schreiber", "pruefer", "korrektor", "letter_checker",
-        "blind_reader",
+        "blind_reader", "uebersetzer",
     }
     assert ablauf["roles"]["pruefer"] == {
         "beads": "none", "worktree": "read", "purpose": "review",
@@ -85,7 +85,7 @@ def test_auswahl_und_brief_sind_eigene_zustaende_und_rollen():
     profil = tomllib.loads((BEISPIELE / "profil.toml").read_text("utf-8"))
     assert {
         "auswaehler", "schreiber", "pruefer", "korrektor", "letter_checker",
-        "blind_reader",
+        "blind_reader", "uebersetzer",
     } <= set(profil)
 
 

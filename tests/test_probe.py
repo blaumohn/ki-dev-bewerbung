@@ -28,7 +28,8 @@ def _profil(schreiber=(), pruefer=(OHNE_BEFUND,), letter=OHNE_ALARM,
             leser=OHNE_EINDRUCK):
     return (
         _rolle("auswaehler", ANTWORT, VORAB) + _rolle("schreiber", *schreiber)
-        + _rolle("korrektor") + _rolle("letter_checker", *letter)
+        + _rolle("korrektor") + _rolle("uebersetzer")
+        + _rolle("letter_checker", *letter)
         + _rolle("blind_reader", *leser) + _rolle("pruefer", *pruefer)
     )
 

@@ -44,6 +44,8 @@ from .question_blocks import (
 from .reading import PAKETWURZEL
 from .resume_blocks import job_title, language, resume_changes
 from .selection_blocks import selection_files
+from .translation import letter_sheets, sheet_language
+from .translation_blocks import TRANSLATION_BLOCKS
 
 
 def _stelle(turn):
@@ -64,13 +66,18 @@ def _leitlinien(turn):
 
     In ``auswahl`` ist die Sprache ohne ``--sprache`` noch offen: Dann
     stehen die Texte aller Sprachordner da, sonst nur der Text der
-    Sprache der Bewerbung.
+    Sprache der Bewerbung. Ohne Text dieser Sprache gilt der der Sprache
+    eines übersetzten Bogens; ohne übersetzten Bogen keiner.
     """
     guidelines = turn.data["leitlinien"][GUIDELINE_ROLES[turn.state]]
     if turn.state == "auswahl":
         language_ = (turn.data.get("bewerbung") or {}).get("sprache")
     else:
         language_ = turn.data["sprache"]
+        if language_ not in guidelines["sprachen"]:
+            language_ = (
+                sheet_language(turn.data.get("translation")) or language_
+            )
     lines = ["", "## Leitlinien", "", guidelines["paket"].strip()]
     for folder, text in guidelines["sprachen"].items():
         if language_ in (None, folder):
@@ -94,7 +101,8 @@ def _gebautes_anschreiben(data):
     if name is None:
         return KEIN_ANSCHREIBEN
     anschreiben = {"bogen": name, "plaetze": data["plaetze"]}
-    return zusammensetzen(data["vorlage"], anschreiben)
+    boegen = letter_sheets(data["vorlage"], data.get("translation"))
+    return zusammensetzen(boegen, anschreiben)
 
 
 def _als_yaml(daten):
@@ -143,9 +151,10 @@ def _letzte_auswahl(turn):
 
 
 def _bogen(turn):
-    """Nur der gewählte Bogen."""
+    """Nur der gewählte Bogen, übersetzt, wenn der Lauf ihn übersetzt hat."""
     name = turn.data["bogen"]
-    return ["", f"## Bogen {name}", "", turn.data["vorlage"][name]]
+    boegen = letter_sheets(turn.data["vorlage"], turn.data.get("translation"))
+    return ["", f"## Bogen {name}", "", boegen[name]]
 
 
 def _belege(turn):
@@ -362,6 +371,7 @@ BLOCKS = {
     "answers_to_tune": answers_to_tune,
     "wording_findings": wording_findings,
     "wording_proposals": wording_proposals,
+    **TRANSLATION_BLOCKS,
 }
 
 

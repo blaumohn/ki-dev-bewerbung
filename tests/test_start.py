@@ -65,7 +65,7 @@ def _rolle(name, *antworten):
 
 
 # Der Prüfer steht zuletzt: Ein angehängtes Feld gilt für ihn.
-PRUEFER = _rolle("schreiber", BRIEF) + _rolle("korrektor") + (
+PRUEFER = _rolle("schreiber", BRIEF) + _rolle("korrektor") + _rolle("uebersetzer") + (
     _rolle("letter_checker", *OHNE_ALARM) + _rolle("blind_reader", *OHNE_EINDRUCK)
     + _rolle("pruefer", OHNE_BEFUND))
 PROFIL = _rolle("auswaehler", ANTWORT, VORAB) + PRUEFER

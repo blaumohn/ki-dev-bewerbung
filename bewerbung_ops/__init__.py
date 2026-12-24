@@ -13,6 +13,7 @@ from .anschreiben import (
 from .auswahl import (
     auswahl_befunde,
     bauen_mit_werten,
+    karten_ohne_sprache,
 )
 from .blind_read import evaluate_blind_read as evaluate_blind_read
 from .confirmation import confirm_named as confirm_named
@@ -54,6 +55,16 @@ from .store import (
     hinweise_merken,
     schreiben,
 )
+from .translation import (
+    CARD,
+    covers,
+    language_quote_findings,
+    letter_blocks,
+    letter_sheets,
+    needed,
+    require_translator,
+)
+from .translation import check_translation as check_translation
 from .wordings import check_wordings as check_wordings
 from .wordings import store_wordings as store_wordings
 
@@ -72,6 +83,16 @@ def auswahl_ablegen(context):
     (``bogen_sprache_befunde``).
     Änderungen am Lebenslauf prüft ``check_changes``; ihr Bericht geht als
     ``resume_changes`` an Prüfer und Freigabe.
+
+    Fehlt der Sprache ein Text (``translation.needed``) und deckt keine
+    geprüfte Übersetzung des Laufs (``translation``) genau diesen Bedarf,
+    legt es nichts ab und fragt den Übersetzer (``translate``, Anfrage in
+    ``translation_request``). Bis dahin prüft es mit der Quelle anstelle
+    der Übersetzung. Übersetzt wird nur mit Fundstelle der Sprache in der
+    Anzeige (``language_quote_findings``); bei ``korrektur`` wird
+    ``language_quote`` leer, die nächste Antwort nennt es neu. Ohne Rolle
+    ``uebersetzer`` im Profil hält es statt ``translate``
+    (``require_translator``).
 
     Die gebaute Fassung geht als ``fassung`` an Schreiber und Prüfer.
     Ein altes ``ausgabe/anschreiben.md`` entfällt; ohne Bogen
@@ -99,15 +120,26 @@ def auswahl_ablegen(context):
         daten["bewerbung"], daten["sprache"], daten["sprachen"]
     )
     zur_auswahl = auswahl_befunde(quelle, basis, auswahl, frei, sprache)
-    gebaut = werte = None
-    gefunden, bericht = [], []
+    gebaut = werte = uebersetzung = None
+    gefunden, bericht, bedarf = [], [], {}
     if not zur_auswahl:
         zur_auswahl, changes, bericht = check_changes(
             quelle, daten["lebenslauf"], sprache, daten["confirmed_claims"]
         )
     if not zur_auswahl:
+        bedarf = needed(
+            karten_ohne_sprache(quelle, basis, auswahl, sprache),
+            daten["vorlage"], daten["bausteine"], daten["bogen"], sprache,
+        )
+        gefunden += language_quote_findings(
+            bedarf, daten["language_quote"], daten["stelle"],
+            daten["bewerbung"],
+        )
+        if covers(daten["translation"], bedarf, sprache):
+            uebersetzung = daten["translation"]
         gebaut, werte = bauen_mit_werten(
-            quelle, basis, auswahl, frei, sprache, changes
+            quelle, basis, auswahl, frei, sprache, changes,
+            _kartentexte(bedarf, uebersetzung),
         )
         gefunden += _ausgabe_befunde(schema, gebaut)
     gefunden = [
@@ -116,11 +148,17 @@ def auswahl_ablegen(context):
         *bogen_sprache_befunde(daten["vorlage"], daten["bogen"], sprache),
         *gefunden, *zur_auswahl,
     ]
-    if gefunden:
+    if gefunden or (bedarf and uebersetzung is None):
+        if not gefunden:
+            require_translator(daten["bewerbung"])
+        anfrage = None if gefunden else {"language": sprache, "entries": bedarf}
         return {
-            "event": "korrektur", "auswahl_befunde": gefunden,
+            "event": "korrektur" if gefunden else "translate",
+            "auswahl_befunde": gefunden,
             "fassung": None, "runde": 0, "sprache": sprache,
             "resume_changes": [], "job_title": None, **letter_check_reset(),
+            **_uebersetzung_aus(None, anfrage),
+            "language_quote": None if gefunden else daten["language_quote"],
         }
     schreiben(context.workdir, daten["vorschlag"], None, gebaut)
     return {
@@ -128,7 +166,28 @@ def auswahl_ablegen(context):
         "fassung": gebaut,
         "runde": 0, "sprache": sprache, "resume_changes": bericht,
         "job_title": given_title(daten["bewerbung"]),
-        **letter_check_reset(),
+        **letter_check_reset(), **_uebersetzung_aus(uebersetzung, None),
+        "language_quote": daten["language_quote"],
+    }
+
+
+def _kartentexte(bedarf, uebersetzung):
+    """Text je Karte ohne Sprache: übersetzt, sonst zum Prüfen die Quelle."""
+    eintraege, feld = (
+        (bedarf, "source") if uebersetzung is None
+        else (uebersetzung["entries"], "text")
+    )
+    return {
+        verweis: eintrag[feld] for verweis, eintrag in eintraege.items()
+        if eintrag["kind"] == CARD
+    }
+
+
+def _uebersetzung_aus(uebersetzung, anfrage):
+    """Geltende Übersetzung und Anfrage; der Zähler beginnt bei 0."""
+    return {
+        "translation": uebersetzung, "translation_request": anfrage,
+        "translation_rejections": 0,
     }
 
 
@@ -152,7 +211,8 @@ def brief_ablegen(context):
     ``email.md``, auch die eines früheren Durchgangs.
 
     Die Bausteine setzt die Ablage nur aus den Laufdaten ein, nach den
-    Plätzen und aus der Sprache der Bewerbung; danach die Felder der
+    Plätzen und aus der Sprache der Bewerbung; Bogen und Bausteine einer
+    Übersetzung (``translation``) gehen vor; danach die Felder der
     Bewerbung: den Titel aus ``bewerbung``, das Datum von heute nach dem
     Eintrag der Sprache in ``sprachen``.
 
@@ -160,8 +220,8 @@ def brief_ablegen(context):
     der Fragen: ``question_findings`` wird danach leer.
     """
     daten = context.inputs
-    boegen, name = daten["vorlage"], daten["bogen"]
-    email = daten["email"]
+    boegen = letter_sheets(daten["vorlage"], daten["translation"])
+    name, email = daten["bogen"], daten["email"]
     gefunden = [
         *plaetze_befunde(boegen, name, daten["plaetze"]),
         *email_befunde(
@@ -185,7 +245,8 @@ def brief_ablegen(context):
         boegen, {"bogen": name, "plaetze": daten["plaetze"]}
     )
     anschreiben = bausteine_einsetzen(
-        anschreiben, daten["bausteine"].get(sprache, {})
+        anschreiben,
+        letter_blocks(daten["bausteine"], sprache, daten["translation"]),
     )
     # Das Datum der Ablage gilt in der Ortszeit des Anwenders.
     heute = date.today()  # noqa: DTZ011

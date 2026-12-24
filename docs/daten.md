@@ -192,11 +192,33 @@ Sprachordner unter `anschreiben/`, benannt mit zwei Kleinbuchstaben wie
   und jede Datei ohne `.md` den Lauf beim Einlesen, etwa
   `bausteine/kopf.txt`.
 
-Jede Bewerbung hat eine Sprache: die aus `--sprache`, sonst wählt die KI
-die, in der die Stelle die Bewerbung erwartet. Lebenslauf, Brief und
-E-Mail entstehen nur in dieser Sprache. Wählt die KI einen Bogen einer
-anderen Sprache, geht die Auswahl an sie zurück. Der Lauf hält nur, wenn
-es zur Sprache der Bewerbung keinen Bogen gibt.
+Jede Bewerbung hat eine Sprache: die aus `--sprache`, sonst leitet die KI
+aus der Stelle ab, in welcher Sprache sie die Bewerbung erwartet
+(Sprache der Anzeige, verlangte Sprachen), unabhängig davon, für welche
+Sprachen es Bögen gibt; die Freigabe nennt die Fundstelle in der Anzeige.
+Muss übersetzt werden, ist diese Fundstelle Pflicht: Fehlt sie oder steht
+sie nicht wörtlich in der Anzeige, geht die Auswahl an die KI zurück. Mit
+`--sprache` braucht es keine Fundstelle.
+Lebenslauf, Brief und E-Mail entstehen nur in dieser Sprache. Wählt die KI
+einen Bogen einer anderen Sprache, obwohl es einen der Sprache gibt, geht
+die Auswahl an sie zurück.
+
+**Übersetzung nach Bedarf.** Fehlt der Sprache der Bewerbung ein Text,
+übersetzt ihn nach der Auswahl die Rolle `uebersetzer`: eine Sprachkarte
+der gebauten Fassung ohne Text der Sprache und ohne `default`, den
+gewählten Bogen, wenn es zur Sprache gar keinen Bogen gibt, und dessen
+Bausteine ohne Fassung der Sprache. Plätze, E-Mail, Belege, Angaben und
+frühere Briefe übersetzt sie nicht. Das Programm nimmt nur die verlangten
+Texte an, mit denselben Zahlen und Platzhaltern wie die Quelle; sonst
+übersetzt sie einmal erneut, danach hält der Lauf mit Fehler. Erst danach
+entstehen Fassung und Brief, der Schreiber schreibt in der Sprache der
+Bewerbung. Prüfer und Freigabe sehen Quelle und Übersetzung. Deine Dateien
+ändern sich nicht; die Übersetzung gilt nur in diesem Lauf (ein Speicher
+je Sprache folgt). Ohne
+[Leitlinien](#leitlinien) der Sprache bekommt der Schreiber die der
+Sprache des übersetzten Bogens. Die [Floskelliste](#floskelliste) einer
+anderen Sprache prüft Übersetztes nicht; fehlt die der Sprache, nennt die
+Freigabe das. Ohne Bogen (`null`) gibt es weiterhin kein Anschreiben.
 
 Ein freier Platz heißt `{{frei.NAME}}`, `NAME` aus Kleinbuchstaben,
 Ziffern und Unterstrich:
@@ -251,10 +273,11 @@ enthält, doppelte geschweifte Klammern ohne Gegenstück hat oder einen
 ungültigen Namen trägt; ebenso, wenn ein Bogen einen Baustein nennt,
 den es in seiner Sprache nicht gibt, oder `{{baustein.Kopf}}` schreibt.
 
-Die KI sieht die Bausteine nie: Weder Auswahl noch Schreiber noch Prüfer bekommen
-ihren Text in der Übergabe, die Bögen stehen dort mit
-`{{baustein.NAME}}`. Erst die Ablage setzt sie ein, nach den Plätzen,
-aus den Laufdaten und aus der Sprache des gewählten Bogens, ohne
+Weder Auswahl noch Schreiber noch Prüfer bekommen den Text der Bausteine
+in der Übergabe, die Bögen stehen dort mit
+`{{baustein.NAME}}`. Nur der Übersetzer sieht die Bausteine eines Bogens,
+den er übersetzt. Erst die Ablage setzt sie ein, nach den Plätzen,
+aus den Laufdaten und aus der Sprache der Bewerbung (übersetzte zuerst), ohne
 Zeilenenden am Rand des Bausteins. Änderungen an Bausteinen nach dem
 Einlesen wirken also nicht.
 
@@ -297,7 +320,7 @@ Liste mit: Welche Wendungen dich stören, entscheidest du.
 - **Vergleich:** Groß- und Kleinschreibung und Leerraum (auch Zeilen
   umbrüche) zählen nicht; die Floskel darf Teil eines längeren Satzes
   sein, steht aber an Wortgrenzen: „bewerbe“ trifft nicht „bewerben“.
-  Geprüft wird die Liste der Sprache des gewählten Bogens und nur der Text
+  Geprüft wird die Liste der Sprache der Bewerbung und nur der Text
   der gefüllten Plätze, nicht fester Bogentext und nicht die Bausteine,
   denn die kann der Schreiber nicht ändern. Ein Bogen ohne Sprachordner
   hat keine Floskelprüfung.
@@ -345,7 +368,7 @@ Felder ein:
 - `{{bewerbung.titel}}`: der Titel der Bewerbung aus `--titel`, ohne
   `--titel` `Bewerbung NNNN`.
 - `{{bewerbung.datum}}`: das Datum der Ablage (heute) in der Form der
-  Sprache des gewählten Bogens.
+  Sprache der Bewerbung.
 
 Das Paket liefert die Datumsformen für `de` und `en` in
 `bewerbung/sprachen.toml` mit; das ist die einzige Quelle dafür. Eine

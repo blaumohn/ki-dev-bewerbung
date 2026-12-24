@@ -20,6 +20,10 @@ Aufrufgrenze 20 statt 19 und Kostengrenze 10 USD):
 | `pruefer`, `blind_reader` | `claude-opus-5-5` | `medium` |
 | `korrektor`, `letter_checker` | `claude-sonnet-5-5` | `low` |
 
+Der Lauf brauchte keine Übersetzung; die freiwillige Rolle `uebersetzer`
+fehlt darum in der Tabelle (Umstieg unter
+[Rollen und Kosten](rollen.md#rollen-und-kosten)).
+
 Gezählt nach jedem Halt (Feld `usage` der Ausgabe):
 
 | Halt | Aufrufe | Kosten |

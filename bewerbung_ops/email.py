@@ -26,7 +26,7 @@ def _eben(text):
     return _LEERRAUM.sub(" ", text)
 
 
-def _enthalten(wert, text):
+def enthalten(wert, text):
     """``wert`` steht wörtlich in ``text``, Leerraum zusammengefasst."""
     return _eben(wert) in _eben(text)
 
@@ -62,32 +62,32 @@ def email_befunde(stelle, email, title_sources=()):
     )
     if titel.strip():
         if not any(
-            _enthalten(titel, text) for text in (stelle, *title_sources)
+            enthalten(titel, text) for text in (stelle, *title_sources)
         ):
             ergebnis.append(
                 f"E-Mail: Stellentitel {titel!r} steht nicht wörtlich in "
                 "der Stelle und kommt nicht vom Menschen; nennt die Stelle "
                 "keinen Titel, frage den Menschen danach."
             )
-        if not _enthalten(titel, betreff):
+        if not enthalten(titel, betreff):
             ergebnis.append(
                 f"E-Mail: Der Betreff enthält den Stellentitel {titel!r} "
                 "nicht."
             )
     if kennzahl is not None:
-        if not _enthalten(kennzahl, stelle):
+        if not enthalten(kennzahl, stelle):
             ergebnis.append(
                 f"E-Mail: Kennzahl {kennzahl!r} steht nicht wörtlich in der "
                 "Stelle."
             )
-        if not _enthalten(kennzahl, betreff):
+        if not enthalten(kennzahl, betreff):
             ergebnis.append(
                 f"E-Mail: Der Betreff enthält die Kennzahl {kennzahl!r} "
                 "nicht."
             )
     an = email["an"]
     if an is not None:
-        if not _enthalten(an, stelle):
+        if not enthalten(an, stelle):
             ergebnis.append(
                 f"E-Mail: Adresse {an!r} steht nicht wörtlich in der Stelle."
             )
@@ -114,7 +114,7 @@ def _ausgeschlossen_befunde(stelle, email):
         ergebnis.append(
             "E-Mail: Bei kanal ausgeschlossen fehlt die Fundstelle."
         )
-    elif not _enthalten(fundstelle, stelle):
+    elif not enthalten(fundstelle, stelle):
         ergebnis.append(
             f"E-Mail: Fundstelle {fundstelle!r} steht nicht wörtlich in der "
             "Stelle."

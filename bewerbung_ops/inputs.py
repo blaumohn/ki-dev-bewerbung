@@ -139,7 +139,8 @@ def lesen_mit_previous(context):
     hält den Lauf vor dem ersten Aufruf der KI an.
 
     ``hinweise`` und ``brief_befunde`` beginnen leer. ``brief_bogen`` ist bei ``entry`` der Bogen
-    des vorhandenen Briefs, sonst ``None``.
+    des vorhandenen Briefs, sonst ``None``; ``translation`` und
+    ``language_quote`` beginnen leer.
     """
     laufdaten = lesen(context)
     previous = _previous_lesen(context.workdir)
@@ -149,7 +150,7 @@ def lesen_mit_previous(context):
         **laufdaten, "previous": previous, "hinweise": [],
         "brief_befunde": [],
         "brief_bogen": previous["bogen"] if nur_pruefen else None,
-        "event": ereignis,
+        "translation": None, "language_quote": None, "event": ereignis,
     }
 
 
@@ -329,6 +330,8 @@ BEWERBUNG_SCHEMA = {
              "description": "doppelte geschweifte Klammern nicht erlaubt"},
         ]},
         "sprache": SPRACHE_SCHEMA,
+        # Nur vom Startbefehl, wenn das Profil keinen Übersetzer nennt.
+        "without_translator": {"const": True, "description": "nur true"},
     },
 }
 

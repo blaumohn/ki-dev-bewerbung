@@ -96,19 +96,15 @@ def bogen_sprache_befunde(boegen, name, sprache):
     """Ein Bogen aus dem Sprachordner einer anderen Sprache ist ein Befund.
 
     Ein Bogen ohne Sprachordner ist sprachneutral. Gibt es zur Sprache der
-    Bewerbung gar keinen Bogen, kann der Auswähler das nicht beheben: Dann
-    hält der Lauf beim Menschen, bis der Ablauf übersetzen kann
-    (bewerbung-wml.67).
+    Bewerbung gar keinen Bogen, ist das kein Befund: Der Bogen wird
+    übersetzt (``translation``).
     """
     ordner, schraeg, _ = (name or "").partition("/")
     if name not in boegen or not schraeg or ordner == sprache:
         return []
     passend = [b for b in boegen if b.startswith(f"{sprache}/")]
     if not passend:
-        raise ValueError(
-            f"Die Bewerbung ist in der Sprache {sprache}, unter "
-            f"anschreiben/{sprache}/ fehlt aber ein Bogen"
-        )
+        return []
     return [(
         f"Bogen {name} ist nicht in der Sprache der Bewerbung ({sprache}); "
         f"möglich: {', '.join(passend)}."

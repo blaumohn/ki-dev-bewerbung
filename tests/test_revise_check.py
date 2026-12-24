@@ -239,7 +239,7 @@ def _profil(anwender, auswahl, pruefung, schreiber=(), grenzen=""):
     anwender.schreibe(
         "profil.toml",
         _rolle("auswaehler", auswahl)
-        + _rolle("schreiber", *schreiber) + _rolle("korrektor")
+        + _rolle("schreiber", *schreiber) + _rolle("korrektor") + _rolle("uebersetzer")
         + _rolle("letter_checker", *OHNE_ALARM)
         + _rolle("blind_reader", *OHNE_EINDRUCK)
         + _rolle("pruefer", *pruefung) + grenzen,

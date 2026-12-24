@@ -18,18 +18,15 @@ from .daten import (
     bewerbung_schreiben,
     eingaben_kopieren,
     eingaben_pruefen,
-    link_meldung,
     schema_kopieren,
     schema_pruefen,
-    toml_lesen,
 )
 from .laufsprache import sprache_pruefen
 from .previous import previous_schreiben
+from .start_profile import profil_lesen
 
 ABLAUF = WURZEL / "bewerbung.toml"
 PROGRAMME = ("ki-dev", "bd", "git")
-VOM_BEFEHL_GESETZT = ("workdir", "access_profile", "finalization")
-FREIE_TABELLEN = ("container", "limits")
 ZWEIG = "refs/heads/main"
 # Zeitgrenze in Sekunden für jeden Aufruf von Programme.rufe (git, bd und
 # ki-dev workdir init); sie laufen ohne Rückfrage und enden von selbst.
@@ -169,7 +166,7 @@ def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
     """
     sprache_pruefen(sprache, orte.sprachen)
     programme = Programme.finden()
-    profiltext = _profil_lesen(orte.profil)
+    profiltext = profil_lesen(orte.profil, ABLAUF)
     quellen = eingaben_pruefen(Path(os.path.abspath(stelle)), orte.daten)
     schemadateien = []
     if orte.schema is not None:
@@ -210,6 +207,7 @@ def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
                 orte.confirmed / f"{nummer}.yaml", sprache,
                 reader_rounds=orte.reader_rounds,
                 answers_file=orte.antworten / f"{nummer}.yaml",
+                without_translator=profiltext.ohne_uebersetzer,
             )
         if frueher is not None:
             with _schritt("Frühere Bewerbung schreiben (previous.json)"):
@@ -219,7 +217,7 @@ def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
             with profil.open("x", encoding="utf-8") as datei:
                 angelegt.append(profil)
                 datei.write(
-                    _profil(profiltext, arbeit, basis, nummer)
+                    _profil(profiltext.fuer_lauf(), arbeit, basis, nummer)
                 )
     programm = programme.pfade["ki-dev"]
     ablauf = ["-f", str(ABLAUF)]
@@ -292,29 +290,6 @@ def _arbeitsbaum_anlegen(programme, basis, arbeit, nummer):
         "worktree", "add", "--quiet", "-b", f"bewerbung-{nummer}",
         str(arbeit),
     )
-
-
-def _profil_lesen(pfad):
-    """Text des Profils; was der Befehl selbst setzt, ist ein Fehler."""
-    if pfad.is_symlink():
-        raise StartFehler(link_meldung(pfad))
-    text, inhalt = toml_lesen(pfad)
-    _, ablauf = toml_lesen(ABLAUF)
-    for feld in VOM_BEFEHL_GESETZT:
-        if feld in inhalt:
-            raise StartFehler(
-                f"{pfad}: Feld {feld} setzt der Startbefehl, "
-                "bitte entfernen"
-            )
-    for feld in inhalt:
-        if feld not in (*ablauf["roles"], *FREIE_TABELLEN):
-            raise StartFehler(
-                f"{pfad}: Feld {feld} ist hier nicht erlaubt"
-            )
-    for rolle in ablauf["roles"]:
-        if rolle not in inhalt:
-            raise StartFehler(f"{pfad}: Rolle {rolle} fehlt")
-    return text
 
 
 def _profil(text, arbeit, basis, nummer):

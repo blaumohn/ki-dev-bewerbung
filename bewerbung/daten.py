@@ -370,12 +370,13 @@ def schema_kopieren(schema, namen, ziel):
 
 def bewerbung_schreiben(sprachen, titel, ziel, korrekturrunden,
                         confirmed_file, sprache=None, *, reader_rounds,
-                        answers_file):
+                        answers_file, without_translator=False):
     """``ziel/eingabe/sprachen.json``, ``ziel/eingabe/bewerbung.json``
     mit dem Titel (und der Sprache, wenn es eine gibt) und
     ``ziel/eingabe/ablauf.json`` mit den Korrekturrunden (auch denen des
     HR-Lesers) und der Datei
-    der bestätigten Angaben und der Antworten auf Vorabfragen."""
+    der bestätigten Angaben und der Antworten auf Vorabfragen.
+    ``without_translator``: Das Profil nennt keinen Übersetzer."""
     eingabe = ziel / "eingabe"
     eingabe.mkdir(exist_ok=True)
     ablauf = {
@@ -387,6 +388,8 @@ def bewerbung_schreiben(sprachen, titel, ziel, korrekturrunden,
     bewerbung = {"titel": titel}
     if sprache is not None:
         bewerbung["sprache"] = sprache
+    if without_translator:
+        bewerbung["without_translator"] = True
     for name, inhalt in (
         ("sprachen.json", sprachen), ("bewerbung.json", bewerbung),
         ("ablauf.json", ablauf),

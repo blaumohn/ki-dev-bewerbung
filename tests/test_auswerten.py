@@ -87,12 +87,12 @@ def test_anwenden_mit_fehler_laesst_plaetze_und_runde(runde, ereignis):
     ]
 
 
-def test_readme_beschreibt_sechs_rollen_und_kosten():
+def test_readme_beschreibt_sieben_rollen_und_kosten():
     readme = " ".join((WURZEL / "docs" / "rollen.md").read_text("utf-8").split())
     rollen = readme.partition("## Rollen und Kosten")[2].partition(" ## ")[0]
 
     for teil in ("`auswaehler`", "`schreiber`", "`pruefer`", "`korrektor`",
-                 "`letter_checker`", "`blind_reader`",
+                 "`letter_checker`", "`blind_reader`", "`uebersetzer`",
                  "`--max-zeichen`", "`korrekturrunden`", "`max_agent_calls`",
                  "Ein Ersetzungsfehler zählt keine Runde"):
         assert teil in rollen, teil

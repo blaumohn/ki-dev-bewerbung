@@ -140,7 +140,7 @@ class Fall(VorabHalt):
         return json.loads(ergebnis.stdout)
 
     def starte(self, *antworten, schreiber=None, pruefer=(OHNE_BEFUND,),
-               korrektor=(), letter_checker=OHNE_ALARM,
+               korrektor=(), uebersetzer=(), letter_checker=OHNE_ALARM,
                blind_reader=OHNE_EINDRUCK, ordner=None, vorab=True,
                vorab_nach=None):
         """Lauf mit den Antworten von Auswahl, Schreiber, Prüfer,
@@ -168,7 +168,7 @@ class Fall(VorabHalt):
         auswahl = _mit_vorab(auswahl, self.ordner, vorab, vorab_nach)
         rollen = {
             "auswaehler": auswahl, "schreiber": schreiber,
-            "pruefer": pruefer, "korrektor": korrektor,
+            "pruefer": pruefer, "korrektor": korrektor, "uebersetzer": uebersetzer,
             "letter_checker": letter_checker,
             "blind_reader": blind_reader,
         }

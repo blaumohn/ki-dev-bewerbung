@@ -162,6 +162,6 @@ def test_bogen_anderer_sprache_geht_an_den_auswaehler_zurueck():
     assert "möglich: de/web." in finding
 
 
-def test_ohne_bogen_der_sprache_haelt_der_lauf():
-    with pytest.raises(ValueError, match="anschreiben/fr/"):
-        bogen_sprache_befunde({"de/web": ""}, "de/web", "fr")
+def test_ohne_bogen_der_sprache_ist_der_fremde_bogen_kein_befund():
+    """Er wird übersetzt (tests/test_uebersetzung.py)."""
+    assert bogen_sprache_befunde({"de/web": ""}, "de/web", "fr") == []

@@ -84,7 +84,7 @@ def test_beispielschema_ist_das_der_karriere_vorlage():
     assert BEISPIELSCHEMA.is_file()
 
 
-def test_muster_profil_hat_sechs_rollen_mit_kommentar(tmp_path):
+def test_muster_profil_hat_sieben_rollen_mit_kommentar(tmp_path):
     from ki_dev.runner.profile import load_profile
 
     from bewerbung import start
@@ -92,7 +92,7 @@ def test_muster_profil_hat_sechs_rollen_mit_kommentar(tmp_path):
     text = (BEISPIELE / "profil.toml").read_text("utf-8")
     rollen = (
         "auswaehler", "schreiber", "pruefer", "korrektor", "letter_checker",
-        "blind_reader",
+        "blind_reader", "uebersetzer",
     )
     for rolle in rollen:
         davor = text.partition(f"\n[{rolle}]\n")[0].rpartition("\n\n")[2]

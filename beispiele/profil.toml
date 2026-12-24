@@ -35,6 +35,15 @@ executor = "claude"
 model = "MODELL"
 effort = "low"
 
+# Der Übersetzer sieht nur die Texte, die der Sprache der Bewerbung
+# fehlen, mit ihrer Quelle; er läuft nur bei Bedarf, ein Aufruf je Auswahl.
+# Er darf günstig sein. Freiwillig: Ohne ihn hält ein Lauf, der übersetzen
+# muss, vor dem Aufruf.
+[uebersetzer]
+executor = "claude"
+model = "MODELL"
+effort = "low"
+
 # Der Brief-Leser sieht Stelle, gebaute Fassung, bestätigte Angaben und die
 # Plätze des Briefs und beantwortet die Fragenliste, jedes Mal in frischer
 # Sitzung; ein Aufruf je Durchgang, nach einer Korrektur ein zweiter. Ein

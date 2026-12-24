@@ -21,11 +21,19 @@ Regeln:
 - Die Anschreiben-Bögen stehen unten als Liste mit Pfad und Name. Ein Bogen ist fester Text
   mit freien Plätzen {{frei.NAME}}; die Plätze füllt der Schreiber.
   Bögen in Sprachordnern heißen <sprache>/<name>, etwa de/web; wähle
-  dann einen aus dem Ordner der Sprache der Bewerbung. Gib in bogen den
+  dann einen aus dem Ordner der Sprache der Bewerbung. Gibt es dort
+  keinen, wähle einen aus einem anderen Sprachordner; der Ablauf
+  übersetzt ihn in die Sprache der Bewerbung. Gib in bogen den
   Namen des passenden Bogens an, oder null für kein Anschreiben, wenn
   keiner passt oder die Stelle keines verlangt.
 - sprache ist die Sprache der Bewerbung (Abschnitt unten); Fassung und
-  Brief entstehen nur in ihr. Wähle die Grundlage nach der Passung.
+  Brief entstehen nur in ihr. Leite sie aus der Stelle ab: aus der Sprache
+  der Anzeige und den verlangten Sprachen, nicht aus den Sprachen der
+  Bögen oder Fassungen. Eine englische Anzeige ohne verlangtes Deutsch
+  heißt en. Fehlende Texte übersetzt der Ablauf, aber nur, wenn du in
+  language_quote die Stelle der Anzeige wörtlich nennst, aus der die
+  Sprache folgt; ist sie vorgegeben, null. Wähle die Grundlage nach der
+  Passung.
 - Schlüssel wie de und en nennen denselben Text je Sprache. Der Weg zu
   einem Text darin endet mit dem Schlüssel: lebenslauf:motivation.de.
 - Unten steht nur die Liste der Lebenslauf-Fassungen und der Bögen mit
@@ -92,4 +100,4 @@ Regeln:
 - Lege keine Dateien an; das macht der Ablauf.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:
-{"event": "done", "vorschlag": {"aussagen": [{"text": "…", "beleg": "lebenslauf:…", "wert": …, "anforderung": "…"}]}, "bogen": "anschreiben", "sprache": "de", "lebenslauf": {"basis": "lebenslauf", "auswahl": {"lebenslauf:liste": ["lebenslauf:liste.0"]}, "frei": {"lebenslauf:abschnitt.feld": "…"}, "aenderungen": [{"ziel": "lebenslauf:titel", "neu": "…", "belege": [{"beleg": "lebenslauf:liste.0.feld", "wert": "…"}]}]}}
+{"event": "done", "vorschlag": {"aussagen": [{"text": "…", "beleg": "lebenslauf:…", "wert": …, "anforderung": "…"}]}, "bogen": "anschreiben", "sprache": "de", "language_quote": "…", "lebenslauf": {"basis": "lebenslauf", "auswahl": {"lebenslauf:liste": ["lebenslauf:liste.0"]}, "frei": {"lebenslauf:abschnitt.feld": "…"}, "aenderungen": [{"ziel": "lebenslauf:titel", "neu": "…", "belege": [{"beleg": "lebenslauf:liste.0.feld", "wert": "…"}]}]}}

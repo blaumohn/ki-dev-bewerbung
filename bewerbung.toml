@@ -58,6 +58,13 @@
 # weitere frische Sitzung des Auswählers und legt eine Fassung vor, die der
 # Mensch bestätigt, ändert oder weglässt (eine Runde). Danach gehen die
 # Antworten an den Schreiber und nach antworten/ im Datenordner.
+# Fehlt der Sprache der Bewerbung ein Text (Sprachkarte ohne Text der
+# Sprache und ohne default; Bogen, wenn es zur Sprache keinen gibt, und
+# seine Bausteine), übersetzt nach der Ablage der Auswahl einmal die Rolle
+# uebersetzer; check_translation prüft Verweise, Zahlen und Platzhalter, die
+# Ablage setzt die Übersetzung ein, und der Schreiber schreibt in der
+# Sprache der Bewerbung. Prüfer und Freigabe sehen Quelle und Übersetzung.
+# Gespeichert wird sie noch nicht (bewerbung-wml.67.1).
 name = "bewerbung"
 ops = "./bewerbung_ops"
 start = "einlesen"
@@ -70,7 +77,7 @@ events = [
   "ueberarbeiten", "nachbessern", "freigeben", "ablehnen", "aendern",
   "gemerkt", "brief_aendern", "no_letter", "unclear", "question", "ask_human", "limit_reached", "answered",
   "with_letter", "revise", "select", "check_only", "keep_letter", "rejected",
-  "gave_up", "ask_first", "skip_questions", "tune", "recheck",
+  "gave_up", "ask_first", "skip_questions", "tune", "recheck", "translate",
 ]
 operations = [
   "question_gate", "check_suggestions", "store_answers",
@@ -78,7 +85,7 @@ operations = [
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
   "merken", "remember_letter_hint", "release", "confirm_named", "check_questions", "answer_questions", "turn", "ask",
   "letter_gate", "evaluate_letter_check", "load_previous",
-  "evaluate_blind_read", "collect_findings",
+  "evaluate_blind_read", "collect_findings", "check_translation",
 ]
 context = [
   "stelle", "selection_files", "auswahl_befunde", "letzte_auswahl",
@@ -94,7 +101,8 @@ context = [
   "job_title", "leitlinien", "earlier_answers", "suggestion_findings",
   "proposed_questions", "pre_answer_findings", "pre_answers",
   "answers_to_tune", "wording_findings", "wording_proposals",
-  "struck_claims",
+  "struck_claims", "translation_request", "translation_findings",
+  "translations", "phrase_notice", "language_source",
 ]
 
 [roles.auswaehler]
@@ -110,6 +118,12 @@ worktree = "write"
 [roles.korrektor]
 beads = "none"
 worktree = "write"
+
+# Der Übersetzer überträgt nur gelistete Texte in die Sprache der
+# Bewerbung; hier genügt ein günstiges Modell.
+[roles.uebersetzer]
+beads = "none"
+worktree = "read"
 
 [roles.pruefer]
 beads = "none"
@@ -215,6 +229,11 @@ output.answers_file = ["answers_file"]
 output.pre_answers = ["pre_answers"]
 output.suggestion_findings = ["suggestion_findings"]
 output.suggestion_rejections = ["suggestion_rejections"]
+# Die geprüfte Übersetzung des Laufs beginnt leer; auswahl_ablage und
+# check_translation schreiben sie. language_quote beginnt leer; die Antwort
+# der Auswahl setzt es.
+output.translation = ["translation"]
+output.language_quote = ["language_quote"]
 events = ["eingelesen", "revise"]
 
 # Legt die frühere Bewerbung aus previous.json als letzte Antwort von
@@ -243,15 +262,26 @@ events = ["done", "select", "check_only"]
 # und Beleg für Prüfer und Freigabe. keep_letter statt done: Ein nur
 # prüfender Lauf (entry in previous, keine Hinweise) behält seinen Brief,
 # wenn bogen gleich brief_bogen ist und brief_befunde leer sind; bei bogen
-# null hält er mit Meldung.
+# null hält er mit Meldung. translate statt done: Der Sprache fehlt ein
+# Text (Sprachkarte, Bogen ohne Bogen der Sprache, dessen Bausteine), und
+# translation deckt diesen Bedarf nicht; dann legt es nichts ab, und
+# translation_request nennt je Verweis die Quelle. Sonst ist translation die
+# eingesetzte Übersetzung oder null. Ohne vorgegebene Sprache braucht eine
+# Übersetzung language_quote wörtlich aus stelle, sonst korrektur; bei
+# korrektur wird language_quote leer, die nächste Antwort nennt es neu.
 [op.auswahl_ablage]
 do = "auswahl_ablegen"
 input = [
   "vorschlag", "bogen", "lebenslauf",
   "lebenslauf_daten", "vorlage", "lebenslauf_schema", "sprache",
   "bewerbung", "sprachen", "confirmed_claims", "previous", "hinweise",
-  "brief_bogen", "brief_befunde",
+  "brief_bogen", "brief_befunde", "bausteine", "translation",
+  "language_quote", "stelle",
 ]
+output.translation = ["translation"]
+output.language_quote = ["language_quote"]
+output.translation_request = ["translation_request"]
+output.translation_rejections = ["translation_rejections"]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.fassung = ["fassung"]
 output.sprache = ["sprache"]
@@ -273,7 +303,20 @@ output.letter_alarms = ["letter_alarms"]
 output.decided_objections = ["decided_objections"]
 output.sent_to_correction = ["sent_to_correction"]
 output.earlier_findings = ["earlier_findings"]
-events = ["done", "keep_letter", "korrektur", "ohne_brief"]
+events = ["done", "keep_letter", "korrektur", "ohne_brief", "translate"]
+
+# Prüft die Antwort des Übersetzers: genau die verlangten Verweise, je mit
+# denselben Zahlen und Platzhaltern wie die Quelle. Beim ersten Befund
+# rejected: translation bleibt null, und die Rolle antwortet einmal erneut;
+# beim zweiten hält der Lauf mit Fehler. Sonst done: translation nennt je
+# Verweis Quelle und Text, und die Ablage der Auswahl setzt sie ein.
+[op.check_translation]
+do = "check_translation"
+input = ["translation_request", "translations", "translation_rejections"]
+output.translation = ["translation"]
+output.translation_findings = ["translation_findings"]
+output.translation_rejections = ["translation_rejections"]
+events = ["done", "rejected"]
 
 # Ohne KI: skip_questions, wenn der Lauf schon vorab gefragt hat oder nur
 # eine frühere Bewerbung prüft, sonst ask_first.
@@ -352,7 +395,7 @@ do = "brief_ablegen"
 input = [
   "bogen", "plaetze", "vorlage", "bausteine", "sprachen", "bewerbung",
   "stelle", "email", "floskeln", "runde", "korrekturrunden", "sprache",
-  "confirmed_claims",
+  "confirmed_claims", "translation",
 ]
 output.brief_befunde = ["brief_befunde"]
 output.runde = ["runde"]
@@ -674,6 +717,12 @@ description = "Sprache heißt wie ihr Sprachordner, zwei Kleinbuchstaben"
 [state.answer_schema.properties.bogen]
 type = ["string", "null"]
 
+# Die Stelle der Anzeige, wörtlich, aus der die Sprache folgt; die Freigabe
+# nennt sie. Pflicht prüft die Ablage nur, wenn übersetzt wird und die
+# Sprache nicht vorgegeben ist; sonst darf es fehlen.
+[state.answer_schema.properties.language_quote]
+type = ["string", "null"]
+
 [state.answer_schema.properties.vorschlag]
 type = "object"
 required = ["aussagen"]
@@ -759,6 +808,37 @@ operation = [{ do = "load_previous", repeatable = true }]
 id = "auswahl_ablage"
 kind = "work"
 operation = [{ do = "auswahl_ablage", repeatable = true }]
+
+[[state]]
+id = "uebersetzung"
+kind = "work"
+actor = "Übersetzer"
+
+# Frische Sitzung: nur die verlangten Texte mit ihrer Quelle, keine
+# Plätze, E-Mail, Belege, Angaben oder früheren Briefe.
+[[state.operation]]
+do = "turn"
+role = "uebersetzer"
+session = "fresh"
+template = "uebersetzung"
+context = [{ use = "translation_request" }, { use = "translation_findings" }]
+[state.operation.input]
+translation_request = "auswahl_ablage"
+translation_findings = { from = "translation_check", optional = true }
+
+[state.answer_schema]
+required = ["translations"]
+
+# Je verlangtem Verweis sein Text; welche Verweise gelten, prüft
+# check_translation.
+[state.answer_schema.properties.translations]
+type = "object"
+additionalProperties = { type = "string", minLength = 1, pattern = "\\S" }
+
+[[state]]
+id = "translation_check"
+kind = "work"
+operation = [{ do = "check_translation", repeatable = true }]
 
 [[state]]
 id = "question_gate"
@@ -1048,6 +1128,8 @@ vorschlag = ["auswahl", "previous", "release"]
 fassung = "auswahl_ablage"
 sprache = "auswahl_ablage"
 job_title = { from = "auswahl_ablage", optional = true }
+# Bogen und Leitlinien in der Übersetzung, wenn der Lauf übersetzt hat.
+translation = "auswahl_ablage"
 brief_befunde = { from = "auswertung", optional = true }
 hinweise = { from = ["hinweise", "previous"], optional = true }
 # Der letzte Brief, sichtbar nach einem Befund zum Brief, dann nur zum
@@ -1176,6 +1258,7 @@ template = "pruefer"
 context = [
   { use = "stelle" }, { use = "fassung" }, { use = "confirmed_claims" },
   { use = "struck_claims" }, { use = "resume_changes" }, { use = "ergebnis" },
+  { use = "translations" },
 ]
 [state.operation.input]
 stelle = "einlesen"
@@ -1188,6 +1271,8 @@ confirmed_details = "einlesen"
 struck_claims = "einlesen"
 fassung = "auswahl_ablage"
 resume_changes = "auswahl_ablage"
+# Quelle und Übersetzung je übersetztem Verweis; null ohne Übersetzung.
+translation = "auswahl_ablage"
 vorschlag = ["auswahl", "previous", "release"]
 # Ohne Anschreiben antwortet die Auswahl mit bogen null; null gilt bei
 # einer Pflichteingabe als nicht geliefert, darum optional.
@@ -1395,6 +1480,7 @@ brief_befunde = ["auswertung", "brief_ablage", "blind_result", "release"]
 brief_bogen = "brief_ablage"
 ersetzung_befunde = { from = "anwenden", optional = true }
 leitlinien = "einlesen"
+translation = "auswahl_ablage"
 hinweise = { from = ["hinweise", "previous"], optional = true }
 
 [state.answer_schema]
@@ -1486,6 +1572,7 @@ brief_befunde = ["auswertung", "brief_ablage", "blind_result", "release"]
 brief_bogen = "brief_ablage"
 ersetzung_befunde = { from = "anwenden", optional = true }
 leitlinien = "einlesen"
+translation = "auswahl_ablage"
 hinweise = { from = ["hinweise", "previous"], optional = true }
 
 [state.answer_schema]
@@ -1571,7 +1658,8 @@ context = [
   { use = "unsupported_claims" }, { use = "resume_changes" },
   { use = "freigabe_anschreiben" }, { use = "open_findings" },
   { use = "blind_notes" }, { use = "blind_notice" },
-  { use = "freigabe_markdown" },
+  { use = "language_source" }, { use = "translations" },
+  { use = "phrase_notice" }, { use = "freigabe_markdown" },
 ]
 # Die Zeile zur E-Mail richtet sich zuerst nach bogen: Bei bogen null
 # kann noch die E-Mail eines früheren Durchgangs in den Laufdaten stehen.
@@ -1596,6 +1684,13 @@ open_findings = "open_findings"
 # auswahl_ablage und letter_hint leeren.
 blind_notes = { from = "blind_result", optional = true }
 blind_findings = { from = "blind_result", optional = true }
+# Sprache mit Fundstelle in der Anzeige, Quelle und Übersetzung und ob eine
+# Floskelliste der Sprache geprüft hat.
+stelle = "einlesen"
+floskeln = "einlesen"
+sprache = "auswahl_ablage"
+translation = "auswahl_ablage"
+language_quote = { from = "auswahl", optional = true }
 
 # confirmed nennt die Nummern der bestätigten, rejected die der nicht
 # bestätigten Aussagen. Form und Pflicht prüfen release und confirm_named,
@@ -1679,6 +1774,31 @@ target = "auswahl_ablage"
 source = "auswahl_ablage"
 event = "done"
 target = "question_gate"
+
+# Der Sprache fehlt ein Text: einmal übersetzen, prüfen, dann legt die
+# Ablage der Auswahl mit der Übersetzung ab.
+[[transition]]
+source = "auswahl_ablage"
+event = "translate"
+target = "uebersetzung"
+hint = "Fehlende Texte in die Sprache der Bewerbung übersetzen"
+
+[[transition]]
+source = "uebersetzung"
+event = "done"
+target = "translation_check"
+
+[[transition]]
+source = "translation_check"
+event = "done"
+target = "auswahl_ablage"
+hint = "Übersetzung einsetzen und ablegen"
+
+[[transition]]
+source = "translation_check"
+event = "rejected"
+target = "uebersetzung"
+hint = "Befund zur Übersetzung, einmal erneut übersetzen"
 
 [[transition]]
 source = "question_gate"

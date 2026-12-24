@@ -8,7 +8,8 @@ spitzen Klammern, füllt er mit eigenem Text. Änderungen mit Beleg
 (``resume_changes``) ersetzen einzelne Texte oder ergänzen einen Eintrag.
 
 Die Fassung hat genau eine Sprache: Von einer Sprachkarte kommt der Text
-der Sprache der Bewerbung hinein, sonst der unter ``default``.
+der Sprache der Bewerbung hinein, sonst der unter ``default``, sonst eine
+geprüfte Übersetzung.
 
 Ein Element darf nur in eine Liste am gleichen Weg: Der Weg ohne Vorsatz
 ist gleich, und an jeder Position haben die beiden umgebenden Elemente
@@ -74,28 +75,45 @@ def bauen(dateien, basis, auswahl, frei, sprache):
     return bauen_mit_werten(dateien, basis, auswahl, frei, sprache)[0]
 
 
-def bauen_mit_werten(dateien, basis, auswahl, frei, sprache, changes=None):
+def bauen_mit_werten(
+    dateien, basis, auswahl, frei, sprache, changes=None, uebersetzt=None
+):
     """Fassung und je Einzelwert der Fassung sein Verweis in der Quelle.
 
     Der Wert eines freien Platzes ist sein Text aus ``frei``. Von einer
     Sprachkarte der Fassung gilt jeder Schlüssel als Wert: Ein Beleg darf
-    auf jede Sprache zeigen. ``changes`` sind geprüfte Änderungen
+    auf jede Sprache zeigen. Einer Karte ohne Text in ``sprache`` gibt
+    ``uebersetzt`` (Verweis der Karte: Text) wie einem freien Platz ihren
+    Text. ``changes`` sind geprüfte Änderungen
     (``resume_changes.Changes``). Setzt eine Auswahl ohne Befund voraus;
-    fehlt ein Text in ``sprache``, ``ValueError`` mit allen Verweisen.
+    fehlt ein Text in ``sprache`` auch dort, ``ValueError`` mit allen
+    Verweisen.
     """
     gueltig, _, _ = _auswahl_pruefen(dateien, auswahl)
     bau = _Bau(
-        dateien, gueltig, lambda verweis: frei[verweis], sprache, changes
+        dateien, gueltig, lambda verweis: frei[verweis], sprache, changes,
+        uebersetzt or {},
     )
     fassung = bau.wert(basis, dateien[basis], ())
     if bau.unuebersetzt:
         raise ValueError(
             f"Lebenslauf: Kein Text in der Sprache {sprache} und kein "
-            f"default bei {', '.join(bau.unuebersetzt)}; ergänze die "
-            "Lebenslauf-Daten oder wähle mit --sprache eine andere Sprache "
-            "(Übersetzung folgt mit bewerbung-wml.67)."
+            f"default bei {', '.join(bau.unuebersetzt)}, auch keine "
+            "Übersetzung."
         )
     return fassung, bau.werte
+
+
+def karten_ohne_sprache(dateien, basis, auswahl, sprache):
+    """Sprachkarten der Fassung ohne Text in ``sprache`` und ohne default.
+
+    Verweis der Karte: Karte, in der Reihenfolge der Fassung. Setzt eine
+    Auswahl ohne Befund voraus.
+    """
+    gueltig, _, _ = _auswahl_pruefen(dateien, auswahl)
+    bau = _Bau(dateien, gueltig, lambda _: "", sprache)
+    bau.wert(basis, dateien[basis], ())
+    return bau.unuebersetzt
 
 
 def fassung_ziele(dateien, basis, auswahl, sprache):
@@ -114,8 +132,11 @@ def fassung_ziele(dateien, basis, auswahl, sprache):
 class _Bau:
     """Baut eine Fassung und merkt sich erreichte Listen und Plätze."""
 
-    def __init__(self, dateien, auswahl, fuellen, sprache, changes=None):
+    def __init__(
+        self, dateien, auswahl, fuellen, sprache, changes=None, uebersetzt=None
+    ):
         self.dateien = dateien
+        self.uebersetzt = uebersetzt or {}
         self.auswahl = auswahl
         self.fuellen = fuellen
         self.sprache = sprache
@@ -124,7 +145,7 @@ class _Bau:
         self.plaetze = []
         self.werte = {}
         self.texte = {}
-        self.unuebersetzt = []
+        self.unuebersetzt = {}
 
     def wert(self, datei, wert, weg):
         """``weg`` ist der Weg in der Quelldatei ``datei``."""
@@ -162,8 +183,13 @@ class _Bau:
         for schluessel, text in karte.items():
             if schluessel != gewaehlt and not _ist_freier_platz(text):
                 self.werte[verweis_text(datei, (*weg, schluessel))] = text
+        verweis = verweis_text(datei, weg)
+        if treffer is None and verweis in self.uebersetzt:
+            text = self.uebersetzt[verweis]
+            self.werte[verweis] = self.texte[verweis] = text
+            return text
         if treffer is None:
-            self.unuebersetzt.append(verweis_text(datei, weg))
+            self.unuebersetzt[verweis] = karte
             return ""
         return self.wert(datei, treffer[1], (*weg, gewaehlt))
 

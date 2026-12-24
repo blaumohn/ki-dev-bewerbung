@@ -5,7 +5,8 @@ Zurück zum [README](../README.md).
 
 ## Rollen und Kosten
 
-Das Profil nennt sechs Rollen. Jede sieht nur, was sie braucht;
+Das Profil nennt sieben Rollen, `uebersetzer` davon freiwillig. Jede
+sieht nur, was sie braucht;
 `auswaehler`, `schreiber` und `korrektor` dazu ihre
 [Leitlinien](daten.md#leitlinien):
 
@@ -42,6 +43,26 @@ Das Profil nennt sechs Rollen. Jede sieht nur, was sie braucht;
 - `korrektor`: dasselbe wie der Schreiber in einer Korrekturrunde. Er
   übernimmt nach `korrekturrunden` Runden des Schreibers und darf ein
   günstiges Modell sein.
+- `uebersetzer`: nur bei Bedarf und in frischer Sitzung die Texte, die
+  der Sprache der Bewerbung fehlen, je mit Verweis und Quelle:
+  Sprachkarten der Fassung ohne Text der Sprache und ohne `default`, den
+  gewählten Bogen, wenn es zur Sprache keinen gibt, und seine Bausteine.
+  Plätze, E-Mail, Belege, Angaben und frühere Briefe übersetzt er nicht.
+  Er antwortet mit `{Verweis: Text}`; das Programm nimmt nur die
+  gelisteten Verweise an und verlangt dieselben Zahlen und Platzhalter wie
+  die Quelle, sonst antwortet er einmal erneut. Prüfer und Freigabe sehen
+  Quelle und Übersetzung; der Schreiber schreibt danach in der Sprache der
+  Bewerbung und bekommt ohne eigene Leitlinien dieser Sprache die der
+  Sprache des übersetzten Bogens. Er darf ein günstiges Modell sein. Die
+  Übersetzung gilt nur im Lauf; gespeichert wird sie noch nicht.
+  Die Rolle ist freiwillig: Ein Profil ohne `[uebersetzer]` startet
+  weiter, und ein Lauf ohne Übersetzung bleibt gleich. Muss ein Lauf
+  übersetzen, hält er vor dem Aufruf mit Hinweis auf `[uebersetzer]`.
+  Umstieg: den Abschnitt `[uebersetzer]` aus `beispiele/profil.toml` ins
+  eigene Profil übernehmen und die Bewerbung neu starten; das Profil
+  einer schon angelegten Bewerbung ändert sich nicht. Wer ki-dev direkt
+  mit eigenem Profil startet, braucht die Rolle weiter, nur der
+  Startbefehl ergänzt einen Platzhalter.
 - `letter_checker`: Stelle, gebaute Fassung, bestätigte Angaben, die
   Plätze des Briefs und die Fragenliste, jedes Mal in frischer Sitzung.
   Er liest Brief und Lebenslauf (gebaute Fassung) zusammen aus dem

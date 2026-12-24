@@ -156,6 +156,7 @@ def test_bisherige_ablage_ist_bytegleich(fall):
 
 
 def test_bausteine_nur_bei_einlesen_und_ablage():
+    """Die Ablage der Auswahl liest sie nur, um Übersetzungsbedarf zu finden."""
     text = ABLAUF.read_text("utf-8")
     assert "vermerk" not in text
     ablauf = tomllib.loads(text)
@@ -165,7 +166,7 @@ def test_bausteine_nur_bei_einlesen_und_ablage():
             assert ausgabe["bausteine"] == ["bausteine"]
         else:
             assert "bausteine" not in json.dumps(ausgabe), name
-        if name == "brief_ablage":
+        if name in ("brief_ablage", "auswahl_ablage"):
             assert "bausteine" in op["input"]
         else:
             assert "bausteine" not in op["input"], name

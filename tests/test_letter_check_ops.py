@@ -41,13 +41,14 @@ def _zitat(antworten, frage, text):
 
 def _lauf(
     antworten, runden=0, runde=0, bogen="de/web", plaetze=PLAETZE,
-    fassung=FASSUNG,
+    fassung=FASSUNG, **eingaben,
 ):
     return evaluate_letter_check(SimpleNamespace(inputs={
         "letter_answers": antworten, "plaetze": plaetze, "fassung": fassung,
         "bogen": bogen, "runde": runde, "korrekturrunden": 2,
         "letter_check_rounds": runden, "sent_to_correction": [],
-        "letter_alarms": [], "earlier_findings": [],
+        "letter_alarms": [], "earlier_findings": [], "pre_answers": [], "protected_findings": [],
+        "after_letter_hint": False, **eingaben,
     }))
 
 
@@ -69,6 +70,39 @@ def test_package_list_has_the_four_questions():
 
     assert [f["id"] for f in fragen] == IDS
     assert [f["alarm_on"] for f in fragen] == ["no", "yes", "yes", "yes"]
+
+
+def test_alarm_on_confirmed_text_goes_to_release_not_correction():
+    antworten = _antworten(
+        key_requirements="no", same_facts="yes", plausible="yes",
+    )
+    _zitat(antworten, "same_facts", "Ich leite seit 2019 mehrere Teams.")
+    _zitat(antworten, "plausible", "Deshalb bewerbe ich mich bei Ihnen.")
+    bestaetigt = [{
+        "kind": "motivation", "question": "Warum?", "confirmed": True,
+        "answer": "Ich leite seit 2019 mehrere Teams. Das gefällt mir.",
+    }]
+
+    ergebnis = _lauf(antworten, pre_answers=bestaetigt)
+
+    assert ergebnis["event"] == "ueberarbeiten"
+    assert len(ergebnis["brief_befunde"]) == 2
+    assert "Ich leite" not in " ".join(ergebnis["brief_befunde"])
+    (fund,) = ergebnis["protected_findings"]
+    assert fund["text"].endswith("(vom Bewerber bestätigt)")
+    assert fund["quotes"] == ["Ich leite seit 2019 mehrere Teams."]
+
+
+def test_after_letter_hint_every_alarm_goes_to_release():
+    antworten = _antworten(key_requirements="no", plausible="yes")
+    _zitat(antworten, "plausible", "Deshalb bewerbe ich mich bei Ihnen.")
+
+    ergebnis = _lauf(antworten, after_letter_hint=True)
+
+    assert ergebnis["event"] == "ok"
+    assert ergebnis["brief_befunde"] == []
+    assert len(ergebnis["letter_alarms"]) == 2
+    assert ergebnis["letter_check_rounds"] == 0
 
 
 def test_first_round_alarm_gives_findings_and_route_event():
@@ -122,7 +156,7 @@ def test_without_alarm_event_is_ok_and_notes_are_empty():
         "event": "ok", "auswahl_befunde": [], "brief_befunde": [],
         "runde": 0, "letter_check_rounds": 0, "letter_notes": [],
         "letter_alarms": [], "sent_to_correction": [],
-        "earlier_findings": [],
+        "earlier_findings": [], "protected_findings": [],
     }
 
 
@@ -317,7 +351,8 @@ def test_second_pass_archives_the_alarms_of_the_first():
         "fassung": FASSUNG, "bogen": "de/web", "runde": 0,
         "korrekturrunden": 2, "letter_check_rounds": 1,
         "sent_to_correction": [], "letter_alarms": erste["letter_alarms"],
-        "earlier_findings": [],
+        "earlier_findings": [], "pre_answers": [], "protected_findings": [],
+        "after_letter_hint": False,
     }))
 
     assert zweite["letter_alarms"] == []

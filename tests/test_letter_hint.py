@@ -7,9 +7,11 @@ import pytest
 import yaml
 from ablauf_beispiele import (
     ERSTER,
+    ERSTER_BRIEF,
     FREIGABE_TEXT,
     _aendere,
     _befund,
+    _brief_text,
     _hinweisblock,
     _wege,
 )
@@ -22,8 +24,10 @@ from ablauf_hilfen import (
     _abgelegt,
     _antwort,
     _brief,
+    _letter_check,
     _ohne_bogen,
 )
+from blind_hilfen import _blind_read, _einwand, freigabe_meldung
 
 from bewerbung_ops.anschreiben import plaetze
 
@@ -207,3 +211,35 @@ def test_nach_brief_aendern_geht_erster_befund_zum_schreiber(fall):
     assert wege.count(("auswertung", "ueberarbeiten", "ueberarbeitung")) == 2
     assert not [w for w in wege if w[1] == "nachbessern"]
     assert "Zwei A." in _abgelegt(fall)[1]
+
+
+def test_nach_brief_aendern_stehen_alle_einwaende_an_der_freigabe(fall):
+    nach_hinweis = {**ERSTER_BRIEF, "bezug": "Ich leitete Teams. Ich mag Python."}
+    einwaende = [
+        _einwand("Zur KI steht nichts da.", "Ich mag Python."),
+        _einwand("Ohne Gewicht.", "Ich prüfe gern.", kind="weight"),
+        _einwand("Kein Grund genannt."),
+    ]
+    fall.starte(
+        _antwort(), schreiber=(_brief(ERSTER_BRIEF), _brief(nach_hinweis)),
+        pruefer=(OHNE_BEFUND,) * 2,
+        letter_checker=(
+            _letter_check(), _letter_check("plausible", zitat="Ich mag Python."),
+        ),
+        blind_reader=(_blind_read(), _blind_read(einwaende=einwaende)),
+    )
+    vorher = len(_wege(fall))
+
+    status = _brief_aendern(fall, ERSTER)
+
+    assert status["state"] == "freigabe"
+    nachher = _wege(fall)[vorher:]
+    assert [w for w in nachher if w[0] == "blind_read"] == [
+        ("blind_read", "done", "blind_result"),
+    ]
+    assert not [w for w in nachher if w[1] in ("ueberarbeiten", "nachbessern")]
+    assert _abgelegt(fall)[1] == _brief_text(nach_hinweis)
+    meldung = freigabe_meldung(fall)
+    for text in ("Zur KI steht nichts da.", "Ohne Gewicht.",
+                 "Kein Grund genannt.", "Fundstelle im Brief: „Ich mag Python.“"):
+        assert text in meldung

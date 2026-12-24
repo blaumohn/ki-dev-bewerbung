@@ -46,6 +46,7 @@ def test_anwenden_ersetzt_nur_alt_und_laesst_den_rest_wortgleich():
         "plaetze": ERSTER_BRIEF, "runde": 1, "korrekturrunden": 1,
         "email": OHNE_EMAIL, "email_neu": None, "kept": [],
         "brief_befunde": [], "reader_findings": [], "kept_objections": [],
+        "pre_answers": [], "protected_findings": [],
         "ersetzungen": [
             {"alt": UNBELEGT, "neu": "Ich half Teams."},
             {"alt": "gern.", "neu": "genau."},
@@ -55,6 +56,7 @@ def test_anwenden_ersetzt_nur_alt_und_laesst_den_rest_wortgleich():
     assert ergebnis == {
         "event": "done", "ersetzung_befunde": [], "email": OHNE_EMAIL,
         "reader_findings": [], "kept_objections": [],
+        "protected_findings": [],
         "plaetze": {
             **ERSTER_BRIEF,
             "bezug": "Ich half Teams. Ich mag Python.",
@@ -73,6 +75,7 @@ def test_anwenden_mit_fehler_laesst_plaetze_und_runde(runde, ereignis):
         "plaetze": ERSTER_BRIEF, "runde": runde, "korrekturrunden": 1,
         "email": OHNE_EMAIL, "email_neu": None, "kept": [],
         "brief_befunde": [], "reader_findings": [], "kept_objections": [],
+        "pre_answers": [], "protected_findings": [],
         "ersetzungen": [
             {"alt": UNBELEGT, "neu": "Gut."},
             {"alt": "Entwicklerin.", "neu": ""},

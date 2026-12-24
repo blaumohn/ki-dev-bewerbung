@@ -1,4 +1,4 @@
-"""Kontextblock zur Freigabe: die offenen Funde, nummeriert ab 1.
+"""Kontextblöcke zur Freigabe: fehlende bestätigte Texte, offene Funde ab 1.
 
 Wie ``blocks`` importiert dieses Modul kein ki_dev.
 """
@@ -10,6 +10,30 @@ REMARK = (
     "Nummern gelten nur für diese Liste; confirmed und rejected meinen "
     "weiter nur die unbelegten Aussagen."
 )
+
+
+MISSING_HEADING = "## Bestätigte Texte, die nicht im Brief stehen"
+MISSING_REMARK = (
+    "Diese Antworten hast du vor dem Schreiben bestätigt; der Brief enthält "
+    "sie nicht wörtlich."
+)
+
+
+def missing_confirmed(turn):
+    """Je bestätigtem Text, der nicht im Brief steht, Frage und Wortlaut.
+
+    Stehen alle im Brief, fehlt der Abschnitt.
+    """
+    missing = turn.data.get("missing_confirmed")
+    if not missing:
+        return []
+    zeilen = ["", MISSING_HEADING, "", MISSING_REMARK]
+    for entry in missing:
+        zeilen += [
+            "", "Frage:", *_indented(entry["question"]),
+            "Wortlaut:", *_indented(entry["text"]),
+        ]
+    return zeilen
 
 
 def open_findings(turn):

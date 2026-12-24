@@ -28,6 +28,7 @@ _OHNE_RUNDE = {
     "blind_objections": [], "brief_befunde": [], "reader_findings": [],
     "runde": 0, "reader_rounds_used": 0, "decided_objections": [],
     "sent_to_correction": [], "earlier_findings": [],
+    "protected_findings": [],
 }
 
 
@@ -50,7 +51,9 @@ def _lauf(tmp_path, antworten, rejections=0, **eingaben):
             "decided_points": [], "bogen": "anschreiben", "runde": 0,
             "korrekturrunden": 1, "reader_rounds": 1, "reader_rounds_used": 0,
             "sent_to_correction": [], "blind_notes": [],
-            "decided_objections": [], "earlier_findings": [], **eingaben,
+            "decided_objections": [], "earlier_findings": [],
+            "pre_answers": [], "protected_findings": [],
+            "after_letter_hint": False, **eingaben,
         },
     ))
 

@@ -51,6 +51,7 @@ def _anwenden(findings, kept=(), ersetzungen=()):
         "kept": list(kept), "runde": 1, "korrekturrunden": 1,
         "brief_befunde": findings, "reader_findings": findings,
         "kept_objections": [], "blind_objections": [GEWICHT_DATEN],
+        "pre_answers": [], "protected_findings": [],
     }))
 
 

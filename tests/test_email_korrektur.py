@@ -45,7 +45,7 @@ EMAILBLOCK = "## E-Mail des Briefs: email"
 # Kein Einwand des HR-Lesers ist im Spiel.
 OHNE_EINWAND = {
     "kept": [], "brief_befunde": [], "reader_findings": [],
-    "kept_objections": [],
+    "kept_objections": [], "pre_answers": [], "protected_findings": [],
 }
 
 def _email_text(email):
@@ -184,6 +184,7 @@ def test_anwenden_uebernimmt_email_neu_sonst_die_geltende(
     assert ergebnis == {
         "event": "done", "plaetze": plaetze, "email": email,
         "ersetzung_befunde": [], "reader_findings": [], "kept_objections": [],
+        "protected_findings": [],
     }
 
 

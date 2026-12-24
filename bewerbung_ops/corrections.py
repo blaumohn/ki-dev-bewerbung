@@ -1,6 +1,7 @@
 """Die Korrekturrunde anwenden: Ersetzungen, E-Mail und ``kept``; ohne KI."""
 
 from .blind_read import is_weight_finding
+from .confirmed_text import confirmed_texts, guard_replacements, with_protected
 from .routing import korrekturrolle
 
 KEINE_AENDERUNG = (
@@ -43,15 +44,20 @@ def anwenden(context):
     bleibt wortgleich. ``email`` ist danach ``email_neu``, wenn die
     Runde eines liefert, sonst die geltende E-Mail; ``email_neu`` prüft
     erst die Ablage des Briefs.
+
+    Eine gültige Ersetzung, die einen bestätigten Satz aus ``pre_answers``
+    ändert oder entfernt, wird nicht angewandt; ihr Fund kommt an
+    ``protected_findings`` (``confirmed_text.guard_replacements``). Die
+    übrigen Ersetzungen gelten.
     """
     daten = context.inputs
     plaetze, email = daten["plaetze"], daten["email"]
     email_neu, kept = daten["email_neu"], daten["kept"]
     findings = daten["brief_befunde"]
     gefunden = _kept_problems(kept, findings, daten["reader_findings"])
-    ersetzt = plaetze
+    ersetzt, gesperrt = plaetze, []
     if daten["ersetzungen"] or email_neu is not None:
-        probleme, ersetzt = ersetzen(plaetze, daten["ersetzungen"])
+        probleme, ersetzt, gesperrt = _guarded(plaetze, daten)
         gefunden += probleme
         if (
             _only_weight(findings, daten["reader_findings"])
@@ -67,6 +73,7 @@ def anwenden(context):
             "ersetzung_befunde": gefunden,
             "reader_findings": daten["reader_findings"],
             "kept_objections": daten["kept_objections"],
+            "protected_findings": daten["protected_findings"],
         }
     return {
         "event": "done", "plaetze": ersetzt,
@@ -80,7 +87,28 @@ def anwenden(context):
                 for k in kept
             ),
         ],
+        "protected_findings": with_protected(
+            daten["protected_findings"], gesperrt
+        ),
     }
+
+
+def _guarded(plaetze, daten):
+    """Befunde, ersetzte Plätze und Funde der gesperrten Ersetzungen.
+
+    Erst gelten die Regeln von ``ersetzen`` für alle Ersetzungen; nur ohne
+    Befund werden die gesperrten übersprungen.
+    """
+    probleme, ersetzt = ersetzen(plaetze, daten["ersetzungen"])
+    if probleme:
+        return probleme, plaetze, []
+    erlaubt, gesperrt = guard_replacements(
+        plaetze, daten["ersetzungen"], confirmed_texts(daten["pre_answers"])
+    )
+    if not gesperrt:
+        return [], ersetzt, []
+    probleme, ersetzt = ersetzen(plaetze, erlaubt)
+    return probleme, ersetzt, [] if probleme else gesperrt
 
 
 def _only_weight(findings, reader_findings):

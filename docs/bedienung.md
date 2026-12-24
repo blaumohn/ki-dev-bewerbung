@@ -204,7 +204,9 @@ den Hinweis ebenso in `ausgabe/hinweise.yaml` ab (ein späteres `aendern`
 zeigt ihn auch der Auswahl), geht aber ohne neue Auswahl direkt an den
 Schreiber: Der Lebenslauf bleibt unverändert, und es kostet einen Aufruf
 der KI weniger. Danach prüfen Programm und Prüfer wie sonst, und der Lauf
-hält wieder zur Freigabe. Der Zähler der Korrekturrunden beginnt wieder
+hält wieder zur Freigabe; Alarme der Fragenliste und Einwände des
+HR-Lesers lösen bis zur nächsten Auswahl keine Korrektur aus, sondern
+stehen an der Freigabe. Der Zähler der Korrekturrunden beginnt wieder
 bei 0. Dieselben Grenzen gelten für den Hinweis. Gibt es kein
 Anschreiben, legt `brief_aendern` nichts ab, ruft keine KI und hält mit
 einer Meldung erneut zur Freigabe; dann hilft nur `aendern`.

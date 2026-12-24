@@ -8,6 +8,7 @@ from ablauf_beispiele import ERSTER_BRIEF, _ersetzung, _wege
 from ablauf_hilfen import OHNE_BEFUND, _antwort, _brief, _letter_check
 from blind_hilfen import BLIND_TEXT, _blind_read, _einwand, freigabe_meldung
 from eingabe_hilfen import _ablauf_schreiben
+from vorab_hilfen import _vorab_antwort
 
 from bewerbung.probe_verdict import HIT, verdict
 from bewerbung_ops import anwenden
@@ -57,6 +58,55 @@ def test_open_objection_is_corrected_once_then_shown_verbatim(fall):
     assert OFFEN in meldung
     assert "    Zur KI steht nichts da." in meldung
     assert f"    Zitat: {ZITAT}" in meldung
+
+
+# Bestätigt als gewählter Vorschlag oder als bestätigte Fassung eigenen Texts.
+_GRUND = "Ich nenne Grund 1."
+_FASSUNG = {"number": 1, "verdict": "carries", "reason": "Trägt.",
+            "missing": "", "wording": _GRUND}
+_BESTAETIGUNG = {
+    "vorschlag": ([], [{"number": 1, "suggestion": 1}], None),
+    "fassung": (
+        [{"event": "done", "wordings": [_FASSUNG]}],
+        [{"number": 1, "text": "Stichworte."}],
+        {"event": "answered", "answers": [{"number": 1, "confirm": True}]},
+    ),
+}
+
+
+@pytest.mark.parametrize("art", list(_BESTAETIGUNG))
+def test_objection_to_a_confirmed_sentence_stays_at_the_release(fall, art):
+    urteile, antworten, entscheidung = _BESTAETIGUNG[art]
+    grund = _GRUND
+    brief = {**ERSTER_BRIEF, "bezug": f"{grund} {ZITAT}"}
+    leser = _blind_read(einwaende=[
+        _einwand("Der Grund trägt nicht.", grund), EINWAND,
+    ])
+    status = fall.starte(
+        _antwort(), schreiber=(_brief(brief), _ersetzung((ZITAT, ERSATZ))),
+        pruefer=(OHNE_BEFUND,) * 2, letter_checker=(_letter_check(),) * 2,
+        blind_reader=(leser, _blind_read()),
+        vorab=[_vorab_antwort(fall.ordner), *urteile],
+    )
+    assert status["state"] == "pre_question"
+
+    status = fall.beantworte_vorab(*antworten)
+    if entscheidung is not None:
+        assert status["state"] == "pre_wording"
+        status = fall.rufe(
+            "resume", "lauf", "--answer", json.dumps(entscheidung)
+        )
+
+    assert status["state"] == "freigabe"
+    (korrektur,) = [
+        t for t in _uebergaben(fall) if t.startswith("Rolle: Korrektur")
+    ]
+    assert BEFUND in korrektur
+    assert "Der Grund trägt nicht." not in korrektur
+    meldung = freigabe_meldung(fall)
+    assert "    Der Grund trägt nicht. (vom Bewerber bestätigt)" in meldung
+    assert f"    Zitat: {grund}" in meldung
+    assert "## Bestätigte Texte, die nicht im Brief stehen" not in meldung
 
 
 def _uebergaben(fall):
@@ -124,6 +174,7 @@ def _anwenden(findings, reader, kept, ersetzungen=()):
         "ersetzungen": list(ersetzungen), "kept": kept, "runde": 1,
         "korrekturrunden": 1, "brief_befunde": findings,
         "reader_findings": reader, "kept_objections": [],
+        "pre_answers": [], "protected_findings": [],
         "blind_objections": [EINWAND_DATEN],
     }))
 

@@ -8,7 +8,8 @@ Leser Einwände (``objections``), je mit ``kind``: ``doubt`` lässt beim
 Einladen zögern, ``weight`` nennt einen entbehrlichen Satz, braucht ein
 Zitat und kommt höchstens ``MAX_WEIGHT_OBJECTIONS``-mal je Antwort vor.
 Ein offener Einwand (``decided`` null) geht, solange ``reader_rounds`` eine
-Runde frei lässt, als Befund zum Brief in die Korrektur.
+Runde frei lässt, als Befund zum Brief in die Korrektur; nach einem Hinweis
+und zu bestätigtem Text (``confirmed_text``) nie.
 """
 
 import re
@@ -16,6 +17,12 @@ from pathlib import Path
 
 import yaml
 
+from .confirmed_text import (
+    confirmed_texts,
+    hits_confirmed,
+    protected_item,
+    with_protected,
+)
 from .findings import BLIND_READER, archive, sent
 from .quotes import fassung_texts, normalized
 from .reader_limits import QUESTION_LIMIT_SCHEMA
@@ -138,6 +145,12 @@ def evaluate_blind_read(context):
     Einwände mit ``decided`` der vorigen Runde, die diese ersetzt, und die
     offenen Einwände, die an keine Korrektur gehen, legt
     ``earlier_findings`` ab.
+
+    Ein offener Einwand, dessen Zitat einen bestätigten Text aus
+    ``pre_answers`` trifft, geht nie in die Korrektur: Er kommt mit dem
+    Vermerk „vom Bewerber bestätigt“ an ``protected_findings`` und steht
+    nicht in ``blind_objections``. Nach einem Hinweis (``after_letter_hint``)
+    geht kein Einwand in die Korrektur; alle stehen an der Freigabe.
     """
     data = context.inputs
     questions = read_blind_questions()
@@ -173,6 +186,7 @@ def _rejected(problems, data):
         "reader_rounds_used": data["reader_rounds_used"],
         "sent_to_correction": data["sent_to_correction"],
         "earlier_findings": _archived(data),
+        "protected_findings": data["protected_findings"],
     }
 
 
@@ -215,9 +229,18 @@ def _weight_problems(objections):
 
 def _route_objections(data):
     """Ereignis, Befunde und Zähler zu den offenen Einwänden."""
-    offen = [
-        _objection(o) for o in data["objections"] if o["decided"] is None
-    ]
+    texts = confirmed_texts(data["pre_answers"])
+    offen, geschuetzt = [], []
+    for objection in data["objections"]:
+        if objection["decided"] is not None:
+            continue
+        if hits_confirmed(objection["quote"], texts):
+            geschuetzt.append(protected_item(
+                BLIND_READER, normalized(objection["text"]),
+                objection["quote"],
+            ))
+        else:
+            offen.append(_objection(objection))
     entschieden = [
         {**_objection(o), "decided": o["decided"]}
         for o in data["objections"] if o["decided"] is not None
@@ -229,8 +252,14 @@ def _route_objections(data):
         "reader_findings": [], "runde": data["runde"],
         "reader_rounds_used": used,
         "sent_to_correction": data["sent_to_correction"],
+        "protected_findings": with_protected(
+            data["protected_findings"], geschuetzt
+        ),
     }
-    if not offen or used >= data["reader_rounds"]:
+    if (
+        not offen or used >= data["reader_rounds"]
+        or data["after_letter_hint"]
+    ):
         return result
     findings = [_objection_finding(n, o) for n, o in enumerate(offen, 1)]
     routing = route(

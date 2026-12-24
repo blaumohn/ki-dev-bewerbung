@@ -162,7 +162,9 @@ def test_nach_aendern_ist_wieder_eine_korrektur_moeglich(fall):
     assert FINDING not in freigabe_meldung(fall)
 
 
-def test_nach_brief_aendern_ist_wieder_eine_korrektur_moeglich(fall):
+def test_nach_brief_aendern_steht_der_alarm_ohne_korrektur_an_der_freigabe(
+    fall,
+):
     _lauf_mit_alarm(
         fall, schreiber=(_brief(ERSTER_BRIEF), _korrektur()) * 2,
         letter_checker=(_alarm(), _alarm(ERSATZ), _alarm(), _letter_check()),
@@ -175,8 +177,10 @@ def test_nach_brief_aendern_ist_wieder_eine_korrektur_moeglich(fall):
     )
 
     assert status["state"] == "freigabe"
-    assert _anzahl(fall) == 2
-    assert len(fall.uebergaben(LETTER_TEXT)) == 4
+    assert _anzahl(fall) == 1
+    assert len(fall.uebergaben(LETTER_TEXT)) == 3
+    meldung = freigabe_meldung(fall)
+    assert f"    {FINDING} Fundstelle im Brief: „{WIEDERHOLUNG}“" in meldung
 
 
 def test_unbelegte_aussagen_halten_die_fragenliste_nicht_auf(fall):

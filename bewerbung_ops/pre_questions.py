@@ -188,7 +188,9 @@ def store_drafts(data, drafts):
     ``answers_file`` bekommt je beantworteter Frage die Antwort, zu eigenem
     Text auch die bestätigte Fassung (``wording``). Für den Lauf zählt die
     Fassung, ohne eine die Antwort: Sie steht in ``pre_answers`` und gilt
-    als bestätigte Angabe.
+    als bestätigte Angabe. ``confirmed`` sagt, ob sie Wortlaut für den Brief
+    ist: eine bestätigte Fassung oder ein gewählter Vorschlag. Eine freie
+    Antwort ohne Fassung ist nur eine Angabe.
     """
     given = [draft for draft in drafts if draft["answer"] is not None]
     _append_answers(
@@ -199,7 +201,7 @@ def store_drafts(data, drafts):
         "pre_answers": [
             {
                 "kind": d["kind"], "question": d["question"],
-                "answer": _final_text(d),
+                "answer": _final_text(d), "confirmed": _confirmed(d),
             }
             for d in drafts
         ],
@@ -218,6 +220,13 @@ def _entry(draft):
 
 def _final_text(draft):
     return draft["answer"] if draft["wording"] is None else draft["wording"]
+
+
+def _confirmed(draft):
+    """Bestätigter Wortlaut: Fassung zu eigenem Text oder gewählter Vorschlag."""
+    if draft["answer"] is None:
+        return False
+    return draft["wording"] is not None or not draft["own"]
 
 
 def _number_problem(questions, answers):

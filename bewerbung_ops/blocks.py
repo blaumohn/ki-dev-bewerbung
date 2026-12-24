@@ -22,7 +22,7 @@ from .claim_blocks import (
     unsupported_claims,
 )
 from .email import AUSGESCHLOSSEN
-from .findings_blocks import open_findings
+from .findings_blocks import missing_confirmed, open_findings
 from .letter_check_blocks import letter_questions
 from .pre_question_blocks import (
     answers_to_tune,
@@ -358,6 +358,7 @@ BLOCKS = {
     "blind_notice": blind_notice,
     "decided_points": decided_points,
     "open_findings": open_findings,
+    "missing_confirmed": missing_confirmed,
     "freigabe_anschreiben": _freigabe_anschreiben,
     "freigabe_markdown": _freigabe_markdown,
     "job_title": job_title,

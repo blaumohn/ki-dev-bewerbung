@@ -310,7 +310,9 @@ def remember_letter_hint(context):
     Mit Bogen legt es den Hinweis wie ``merken`` ab, gibt alle Hinweise
     weiter und setzt den Zähler der Korrekturrunden auf 0: Er beginnt
     sonst nur mit einer Auswahl neu, ebenso der Zähler der Fragenliste
-    zum Brief (Ereignis ``gemerkt``). Ohne Bogen
+    zum Brief (Ereignis ``gemerkt``). Bis zur nächsten Auswahl gehen
+    Einwände und Alarme dann an die Freigabe statt in die Korrektur
+    (``after_letter_hint``). Ohne Bogen
     gibt es keinen Brief zu ändern: Es legt nichts ab, lässt ``runde``
     und ``hinweise`` unverändert (die Hinweise stehen in der Datei, auch
     wenn die Laufdaten noch keine haben) und meldet in ``hint_findings``
@@ -326,7 +328,7 @@ def remember_letter_hint(context):
     gesammelt = hinweise_merken(context.workdir, daten["hinweis"])
     return {
         "event": "gemerkt", "hinweise": gesammelt, "runde": 0,
-        "hint_findings": [], **letter_check_reset(),
+        "hint_findings": [], **letter_check_reset(), "after_letter_hint": True,
     }
 
 

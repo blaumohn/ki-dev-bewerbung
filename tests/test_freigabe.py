@@ -8,7 +8,14 @@ from pathlib import Path
 
 import pytest
 import yaml
-from ablauf_beispiele import ERSTER, _aendere, _hinweisblock
+from ablauf_beispiele import (
+    ERSTER,
+    ERSTER_BRIEF,
+    _aendere,
+    _befund,
+    _ersetzung,
+    _hinweisblock,
+)
 from ablauf_hilfen import (
     ABLAUF,
     OHNE_BEFUND,
@@ -18,9 +25,14 @@ from ablauf_hilfen import (
     WURZEL,
     _abgelegt,
     _antwort,
+    _brief,
     _fassung,
     _nur_auswahl,
+    _pruefung,
+    _unsupported,
 )
+from blind_hilfen import freigabe_meldung
+from vorab_hilfen import _vorab_antwort
 
 from bewerbung_ops.store import hinweise_loeschen, hinweise_merken
 
@@ -250,3 +262,49 @@ def test_schema_eingestellt_laufdaten_ohne_schema_haelt(tmp_path):
     with pytest.raises(ValueError, match="Laufdaten enthalten aber keines"):
         ablegen(SimpleNamespace(workdir=tmp_path, inputs=inputs))
     assert not (tmp_path / "ausgabe").exists()
+
+
+def test_bestaetigter_text_ausserhalb_des_briefs_steht_vor_allen_funden(fall):
+    unbelegt = _unsupported("brief", "Entwurf.")
+    status = fall.starte(
+        _antwort(), pruefer=(_pruefung(unsupported=[unbelegt]),),
+        vorab=[_vorab_antwort(fall.ordner)],
+    )
+    assert status["state"] == "pre_question"
+
+    status = fall.beantworte_vorab({"number": 1, "suggestion": 2})
+
+    assert status["state"] == "freigabe"
+    meldung = freigabe_meldung(fall)
+    abschnitt = meldung.index("## Bestätigte Texte, die nicht im Brief stehen")
+    assert abschnitt < meldung.index("Entwurf.")
+    folgt = meldung[abschnitt:].split("\n\n## ")[0]
+    assert "    Warum dieses Unternehmen?" in folgt
+    assert "    Ich nenne Grund 2." in folgt
+
+
+def test_ersetzung_eines_bestaetigten_satzes_steht_als_fund_an_der_freigabe(
+    fall,
+):
+    grund = "Ich nenne Grund 1."
+    brief = {**ERSTER_BRIEF, "bezug": f"{grund} Ich mag Python."}
+    status = fall.starte(
+        _antwort(),
+        schreiber=(_brief(brief), _ersetzung(
+            (grund, "Ich habe Gründe."), ("Ich prüfe gern.", "Ich prüfe genau."),
+        )),
+        pruefer=(_befund("brief", "Grund unbelegt."), OHNE_BEFUND),
+        vorab=[_vorab_antwort(fall.ordner)],
+    )
+    assert status["state"] == "pre_question"
+
+    status = fall.beantworte_vorab({"number": 1, "suggestion": 1})
+
+    assert status["state"] == "freigabe"
+    anschreiben = _abgelegt(fall)[1]
+    assert "Ich prüfe genau." in anschreiben
+    assert grund in anschreiben
+    meldung = freigabe_meldung(fall)
+    assert "    Ersetzung 1 ist nicht angewandt:" in meldung
+    assert "(vom Bewerber bestätigt)" in meldung
+    assert f"    Zitat: {grund}" in meldung

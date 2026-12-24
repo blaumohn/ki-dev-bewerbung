@@ -96,6 +96,11 @@ def open_entries(letter_alarms, objections, kept, notes, decided):
     return entries
 
 
+def item_entries(items):
+    """Abgelegte Funde (``kind``, ``origin``, ``text``, ``quotes``) als Einträge."""
+    return [_entry(i["origin"], i["text"], i["quotes"]) for i in items]
+
+
 def archive(earlier, letter_alarms, notes, decided, objections=()):
     """Die Funde, die die nächste Runde überschreibt, hinter die früheren.
 

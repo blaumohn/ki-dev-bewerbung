@@ -23,7 +23,7 @@
 # den Schreiber (der geprüfte Lebenslauf bleibt). Vor der Freigabe liest
 # eine eigene Rolle (letter_checker) Brief und gebaute Fassung mit höchstens
 # vier Logikfragen aus letter_questions.yaml; ein Alarm führt je Auswahl
-# und je Hinweis höchstens einmal zur Korrektur, danach stehen übrige
+# höchstens einmal zur Korrektur, danach stehen übrige
 # Alarme als offene Funde in der Freigabe. Ohne Anschreiben entfällt die Fragenliste. Liegt
 # eingabe/previous.json vor (Auswahl, Brief und E-Mail einer früheren
 # Bewerbung samt Hinweis), beginnt der Lauf ohne Auswahl: previous legt sie
@@ -40,8 +40,16 @@
 # Eindrücke stehen nur in der Freigabe, ohne Korrektur und ohne Runde.
 # Daneben nennt der Leser Einwände (kind doubt: zögert beim Einladen;
 # weight: entbehrlicher Satz): Ein offener geht, höchstens
-# reader_rounds mal je Auswahl oder Hinweis, in die Korrekturrunde;
-# danach steht er in der Freigabe. Kein Fund einer prüfenden Rolle geht
+# reader_rounds mal je Auswahl, in die Korrekturrunde;
+# danach steht er in der Freigabe. Nach brief_aendern (after_letter_hint)
+# bis zur nächsten Auswahl gehen Alarme und Einwände nie in die Korrektur,
+# sondern an die Freigabe. Bestätigter Text aus pre_answers (bestätigte
+# Fassung oder gewählter Vorschlag, confirmed) bleibt im Brief: Einwände
+# und Alarme, deren Zitat ihn trifft, und Ersetzungen, die einen seiner
+# Sätze ändern oder entfernen, gehen als protected_findings mit dem Vermerk
+# „vom Bewerber bestätigt“ an die Freigabe; die übrigen Ersetzungen gelten.
+# Vor allen Funden nennt die Freigabe bestätigte Texte, die nicht wörtlich
+# im Anschreiben stehen (missing_confirmed). Kein Fund einer prüfenden Rolle geht
 # verloren: Vor der Freigabe bildet der Zustand open_findings ohne KI die
 # offenen Funde (übrige Alarme, offene und stehen gelassene Einwände, die
 # Antwort auf stumbles, Einwände mit decided), die die Freigabe
@@ -96,7 +104,7 @@ context = [
   "answer_findings", "question_findings", "answered_questions",
   "hint_findings", "letter_questions",
   "blind_letter", "blind_questions", "blind_findings", "blind_notes",
-  "blind_notice", "decided_points", "open_findings",
+  "blind_notice", "decided_points", "open_findings", "missing_confirmed",
   "language", "resume_changes",
   "job_title", "leitlinien", "earlier_answers", "suggestion_findings",
   "proposed_questions", "pre_answer_findings", "pre_answers",
@@ -212,6 +220,8 @@ output.letter_alarms = ["letter_alarms"]
 output.decided_objections = ["decided_objections"]
 output.sent_to_correction = ["sent_to_correction"]
 output.earlier_findings = ["earlier_findings"]
+output.protected_findings = ["protected_findings"]
+output.after_letter_hint = ["after_letter_hint"]
 # Die geprüfte frühere Bewerbung aus eingabe/previous.json, sonst null. Mit
 # ihr ist das Ereignis revise: Der Lauf geht über previous an die Ablage,
 # ohne die Auswahl zu rufen.
@@ -303,6 +313,8 @@ output.letter_alarms = ["letter_alarms"]
 output.decided_objections = ["decided_objections"]
 output.sent_to_correction = ["sent_to_correction"]
 output.earlier_findings = ["earlier_findings"]
+output.protected_findings = ["protected_findings"]
+output.after_letter_hint = ["after_letter_hint"]
 events = ["done", "keep_letter", "korrektur", "ohne_brief", "translate"]
 
 # Prüft die Antwort des Übersetzers: genau die verlangten Verweise, je mit
@@ -423,7 +435,8 @@ success = "gemerkt"
 # (Auswahl ohne Anschreiben) legt es nichts ab, lässt runde und hinweise
 # unverändert und meldet in hint_findings (no_letter). Der Zähler der
 # Fragenliste zum Brief beginnt in beiden Fällen bei 0, letter_notes wird
-# geleert.
+# geleert. Mit Bogen gilt after_letter_hint bis zur nächsten Auswahl:
+# Alarme und Einwände gehen dann an die Freigabe statt in die Korrektur.
 [op.remember_letter_hint]
 do = "remember_letter_hint"
 input = ["hinweis", "bogen", "runde"]
@@ -443,6 +456,8 @@ output.letter_alarms = ["letter_alarms"]
 output.decided_objections = ["decided_objections"]
 output.sent_to_correction = ["sent_to_correction"]
 output.earlier_findings = ["earlier_findings"]
+output.protected_findings = ["protected_findings"]
+output.after_letter_hint = ["after_letter_hint"]
 events = ["gemerkt", "no_letter"]
 
 # Wohin es nach der Prüfung geht, folgt aus den Befunden, ihrem Ziel und
@@ -555,7 +570,7 @@ output = {}
 events = ["with_letter", "no_letter"]
 
 # Wertet die Antworten der Fragenliste aus. Beim ersten Alarm je Auswahl
-# oder Hinweis (letter_check_rounds 0) gehen die Befunde mit Zitat wie die
+# (letter_check_rounds 0, nicht nach einem Hinweis) gehen die Befunde mit Zitat wie die
 # der Prüfung an den Schreiber oder Korrektor (ueberarbeiten oder
 # nachbessern, zählt eine Runde); die Korrektur läuft über anwenden,
 # brief_ablage und pruefung zurück zur Fragenliste. Danach ist das
@@ -568,7 +583,8 @@ do = "evaluate_letter_check"
 input = [
   "letter_answers", "plaetze", "fassung", "bogen", "runde",
   "korrekturrunden", "letter_check_rounds", "sent_to_correction",
-  "letter_alarms", "earlier_findings",
+  "letter_alarms", "earlier_findings", "pre_answers", "protected_findings",
+  "after_letter_hint",
 ]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.brief_befunde = ["brief_befunde"]
@@ -581,6 +597,8 @@ output.letter_alarms = ["letter_alarms"]
 output.sent_to_correction = ["sent_to_correction"]
 # Die Alarme der vorigen Runde, die diese ersetzt, bleiben bis zum Neubeginn.
 output.earlier_findings = ["earlier_findings"]
+# Einwände und Alarme zu bestätigtem Text; sie gehen an die Freigabe.
+output.protected_findings = ["protected_findings"]
 events = ["ok", "ueberarbeiten", "nachbessern"]
 
 # Prüft die Antwort des Lesers ohne Vorwissen: Jede Frage genau einmal, nur
@@ -600,7 +618,8 @@ input = [
   "blind_answers", "objections", "decided_points", "stelle", "fassung",
   "blind_rejections", "bogen", "runde", "korrekturrunden", "reader_rounds",
   "reader_rounds_used", "sent_to_correction", "blind_notes",
-  "decided_objections", "earlier_findings",
+  "decided_objections", "earlier_findings", "pre_answers",
+  "protected_findings", "after_letter_hint",
 ]
 output.blind_notes = ["blind_notes"]
 output.blind_findings = ["blind_findings"]
@@ -611,6 +630,8 @@ output.decided_objections = ["decided_objections"]
 output.sent_to_correction = ["sent_to_correction"]
 # Eindrücke und Einwände mit decided der vorigen Runde, die diese ersetzt.
 output.earlier_findings = ["earlier_findings"]
+# Einwände und Alarme zu bestätigtem Text; sie gehen an die Freigabe.
+output.protected_findings = ["protected_findings"]
 output.brief_befunde = ["brief_befunde"]
 output.reader_findings = ["reader_findings"]
 output.runde = ["runde"]
@@ -631,10 +652,14 @@ do = "collect_findings"
 input = [
   "letter_alarms", "blind_objections", "kept_objections", "blind_notes",
   "decided_objections", "sent_to_correction", "earlier_findings",
-  "fassung", "stelle", "unsupported", "vorschlag", "bogen",
+  "fassung", "stelle", "unsupported", "vorschlag", "bogen", "pre_answers",
+  "protected_findings",
 ]
 output.open_findings = ["open_findings"]
 output.claim_sources = ["claim_sources"]
+# Je bestätigtem Text aus pre_answers, der nicht wörtlich im Anschreiben
+# steht, Frage und Text; die Freigabe nennt sie vor allen Funden.
+output.missing_confirmed = ["missing_confirmed"]
 events = ["done"]
 
 # Wendet die Ersetzungen der Korrekturrunde auf die Plätze an und gibt
@@ -653,13 +678,16 @@ do = "anwenden"
 input = [
   "plaetze", "ersetzungen", "email", "email_neu", "runde",
   "korrekturrunden", "kept", "brief_befunde", "reader_findings",
-  "kept_objections", "blind_objections",
+  "kept_objections", "blind_objections", "pre_answers", "protected_findings",
 ]
 output.plaetze = ["plaetze"]
 output.email = ["email"]
 output.ersetzung_befunde = ["ersetzung_befunde"]
 output.reader_findings = ["reader_findings"]
 output.kept_objections = ["kept_objections"]
+# Ersetzungen, die einen bestätigten Satz ändern oder entfernen; sie gelten
+# nicht und stehen an der Freigabe.
+output.protected_findings = ["protected_findings"]
 events = ["done", "ueberarbeiten", "nachbessern"]
 
 [[state]]
@@ -1654,6 +1682,7 @@ actor = "Mensch"
 do = "ask"
 template = "freigabe"
 context = [
+  { use = "missing_confirmed" },
   { use = "confirmation_findings" }, { use = "hint_findings" },
   { use = "unsupported_claims" }, { use = "resume_changes" },
   { use = "freigabe_anschreiben" }, { use = "open_findings" },
@@ -1680,6 +1709,7 @@ resume_changes = { from = "auswahl_ablage", optional = true }
 # Die offenen Funde aller prüfenden Rollen, nummeriert; jeder Weg zur
 # Freigabe führt über open_findings, nach unclear bleibt die Liste gleich.
 open_findings = "open_findings"
+missing_confirmed = "open_findings"
 # Die Eindrücke des Lesers ohne Vorwissen; auch hier der letzte Wert, den
 # auswahl_ablage und letter_hint leeren.
 blind_notes = { from = "blind_result", optional = true }

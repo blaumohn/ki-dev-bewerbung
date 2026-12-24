@@ -2,7 +2,14 @@
 
 from .blind_read import read_letter_text
 from .claim_sources import ANSCHREIBEN, EMAIL, claim_sources
-from .findings import earlier_split, open_entries, open_findings, restliste
+from .confirmed_text import confirmed_texts, missing_confirmed
+from .findings import (
+    earlier_split,
+    item_entries,
+    open_entries,
+    open_findings,
+    restliste,
+)
 from .quotes import fassung_texts, normalized
 from .store import brief_texte, restliste_schreiben
 
@@ -22,13 +29,21 @@ def collect_findings(context):
     notfalls leer. ``claim_sources`` nennt zu jeder offenen unbelegten
     Aussage ihre Orte (``claim_sources.claim_sources``); Freigabe und
     Streichbefunde zeigen sie gleich.
+
+    Vor allen anderen stehen die Funde zu bestätigtem Text
+    (``protected_findings``). ``missing_confirmed`` nennt je bestätigtem
+    Text aus ``pre_answers``, der nicht wörtlich im Anschreiben steht,
+    Frage und Text; ohne Anschreiben ist die Liste leer.
     """
     daten = context.inputs
-    letzte = open_entries(
-        daten["letter_alarms"], daten["blind_objections"],
-        daten["kept_objections"], daten["blind_notes"],
-        daten["decided_objections"],
-    )
+    letzte = [
+        *item_entries(daten["protected_findings"]),
+        *open_entries(
+            daten["letter_alarms"], daten["blind_objections"],
+            daten["kept_objections"], daten["blind_notes"],
+            daten["decided_objections"],
+        ),
+    ]
     stehen, geaendert = _earlier(context, letzte)
     eintraege = [*letzte, *stehen]
     funde = open_findings(eintraege)
@@ -39,7 +54,21 @@ def collect_findings(context):
     return {
         "event": "done", "open_findings": funde,
         "claim_sources": _claim_sources(context),
+        "missing_confirmed": _missing_confirmed(context),
     }
+
+
+def _missing_confirmed(context):
+    """Bestätigte Texte, die nicht im Anschreiben stehen; ohne Bogen keine.
+
+    Das Anschreiben liest nur, wer bestätigten Text hat.
+    """
+    daten = context.inputs
+    if daten["bogen"] is None or not confirmed_texts(daten["pre_answers"]):
+        return []
+    return missing_confirmed(
+        daten["pre_answers"], read_letter_text(context.workdir)
+    )
 
 
 def _earlier(context, letzte):

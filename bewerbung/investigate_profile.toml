@@ -1,0 +1,15 @@
+# Rollen des ki-dev-Ablaufs investigate für `python -m bewerbung untersuchen`.
+# workdir, access_profile ("read"), [container] references aus [quellen]
+# und [finalization] setzt der Befehl; diese Vorlage nennt sie nicht.
+
+# Die Untersuchungsrolle liest die Quellen nur und schreibt den Bericht.
+[worker]
+executor = "claude"
+model = "opus"
+effort = "medium"
+
+# Das Review prüft den Bericht gegen Frage, Antwortform und Quellen.
+[review]
+executor = "claude"
+model = "opus"
+effort = "medium"

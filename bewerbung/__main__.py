@@ -1,5 +1,5 @@
 """Befehle: ``python -m bewerbung`` mit ``start``, ``revise``, ``stand``,
-``probe``, ``pfad`` oder ``markdown``."""
+``probe``, ``untersuchen``, ``pfad`` oder ``markdown``."""
 
 import argparse
 import sys
@@ -21,6 +21,8 @@ def main(argumente=None):
             return _stand(orte)
         if optionen.befehl == "probe":
             return _probe(orte, optionen.cases)
+        if optionen.befehl == "untersuchen":
+            return _untersuchen(orte, optionen.frage)
         return _starten(orte, optionen)
     except (StartFehler, OSError) as fehler:
         print(f"Fehler: {fehler}", file=sys.stderr)
@@ -94,6 +96,12 @@ def _probe(orte, names):
     return probe(orte, names)
 
 
+def _untersuchen(orte, frage):
+    from .investigate import investigate
+
+    return investigate(orte, frage)
+
+
 def _parser():
     parser = argparse.ArgumentParser(prog="python -m bewerbung")
     befehle = parser.add_subparsers(dest="befehl", required=True)
@@ -153,6 +161,14 @@ def _parser():
     probe.add_argument(
         "cases", metavar="FALL", nargs="*",
         help="Name eines Falls ohne .toml; ohne Namen alle",
+    )
+    untersuchen = befehle.add_parser(
+        "untersuchen",
+        help="Frage zu einer Angabe über dich an die Quellen aus [quellen] "
+             "(echte KI); Ergebnis unbestätigt unter angaben/",
+    )
+    untersuchen.add_argument(
+        "frage", metavar="FRAGE", help="Was untersucht werden soll",
     )
     markdown = befehle.add_parser(
         "markdown", help="Lebenslauf-YAML als Markdown nach stdout"

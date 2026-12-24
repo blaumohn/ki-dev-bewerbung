@@ -203,3 +203,29 @@ def test_reader_rounds_from_config_default_one(
     _config_lesen(tmp_path, monkeypatch, f'daten = "{tmp_path}"\n{zeile}')
 
     assert orte_lesen().reader_rounds == erwartet
+
+
+def test_quellen_nennen_ordner_ohne_pruefung_ihres_daseins(
+    tmp_path, monkeypatch,
+):
+    # Ob der Ordner da ist, prüft erst untersuchen; start braucht ihn nicht.
+    _config_lesen(
+        tmp_path, monkeypatch,
+        f'daten = "{tmp_path}"\n[quellen]\nprojekt = "/nicht/da"\n',
+    )
+
+    assert orte_lesen().quellen == {"projekt": Path("/nicht/da")}
+
+
+def test_relativer_quellordner_nennt_feldpfad_ohne_wert(tmp_path, monkeypatch):
+    _config_lesen(
+        tmp_path, monkeypatch,
+        f'daten = "{tmp_path}"\n[quellen]\nprojekt = "geheim/ordner"\n',
+    )
+
+    with pytest.raises(
+        StartFehler, match="quellen.projekt: absoluter Pfad erwartet",
+    ) as fehler:
+        orte_lesen()
+
+    assert "geheim" not in str(fehler.value)

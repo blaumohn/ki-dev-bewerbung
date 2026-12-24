@@ -42,6 +42,8 @@ class Orte:
     # Korrekturrunden, die der HR-Leser auslösen darf.
     reader_rounds: int = READER_ROUNDS
     max_zeichen: int = MAX_ZEICHEN
+    # Name → Ordner aus [quellen], nur für ``untersuchen``; ungeprüft.
+    quellen: dict = field(default_factory=dict)
 
     @property
     def profil(self):
@@ -161,6 +163,7 @@ def orte_lesen():
         korrekturrunden=inhalt.get("korrekturrunden", KORREKTURRUNDEN),
         reader_rounds=inhalt.get("reader_rounds", READER_ROUNDS),
         max_zeichen=inhalt.get("max_zeichen", MAX_ZEICHEN),
+        quellen={n: Path(p) for n, p in inhalt.get("quellen", {}).items()},
     )
 
 

@@ -1,6 +1,6 @@
 # Bedienung
 
-Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, den Markdown-Befehl, die Hilfsbefehle ohne Konto und die Abgrenzung.
+Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, das Untersuchen von Angaben, den Markdown-Befehl, die Hilfsbefehle ohne Konto und die Abgrenzung.
 Zurück zum [README](../README.md).
 
 Ablauf-Paket für [ki-dev](https://github.com/blaumohn/ki-dev): Aus einer Stelle, den eigenen
@@ -115,7 +115,7 @@ sonst unter `~/.config/ki-dev-bewerbung/`:
   `korrekturrunden`, ohne Angabe 1, siehe
   [Leser ohne Vorwissen](rollen.md#leser-ohne-vorwissen-und-einwände).
   Der Befehl prüft `config.toml` mit einem JSON Schema (jsonschema); die
-  Felder sind `daten`, `schema`, `sprachen`, `korrekturrunden`,
+  Felder sind `daten`, `schema`, `quellen`, `sprachen`, `korrekturrunden`,
   `reader_rounds` und `max_zeichen`. Ein
   unbekanntes Feld, ein falscher Typ, ein leerer Text oder ein relativer
   Pfad bricht ihn ab, und die Meldung nennt `config.toml` und den
@@ -123,6 +123,9 @@ sonst unter `~/.config/ki-dev-bewerbung/`:
   erwartet`, nie den Wert. Fehlt `config.toml` ganz, gilt die
   Beispielkonfiguration `beispiele/config.toml`; das ist der einzige
   Ersatz, ein ungültiger Inhalt wird nie durch sie ersetzt.
+  Die Tabelle `[quellen]` nennt Ordner für `untersuchen`, siehe
+  [Angaben untersuchen](#angaben-untersuchen); `start` und `revise`
+  geben sie nicht an Bewerbungsläufe weiter.
   Inhalt wie Kopf, Gruß oder Vermerk des Anschreibens steht nicht hier,
   sondern in Bausteinen, siehe [Bausteine](daten.md#bausteine).
 - `profil.toml`, Pflicht: ein ki-dev-Profil nur mit Rollen,
@@ -482,6 +485,43 @@ es wie oben, die alte Bewerbung bleibt an ihrem Halt.
   fester Text zwischen den Plätzen im Bogen behebt das.
 - Passt `DATEI` nicht zum Bogen oder bleibt ein Platz leer, bricht
   `revise` ab, bevor es etwas anlegt.
+
+## Angaben untersuchen
+
+`untersuchen` stellt eine Frage zu einer Angabe über dich, etwa zu deinem
+eigenen Beitrag in einem Projekt, an den ki-dev-Ablauf `investigate`
+(echte KI). Er liest nur die Ordner aus `[quellen]` in `config.toml`, je
+Eintrag ein Name und ein absoluter Ordner:
+
+```toml
+[quellen]
+transkripte = "/absoluter/pfad/transkripte"
+```
+
+```sh
+python -m bewerbung untersuchen "Was habe ich am Ablauf selbst entworfen?"
+```
+
+Je Untersuchung entstehen unter `DATENORDNER/untersuchungen/` das
+Basis-Repo `NNNN` und das Profil `NNNN.toml` aus der Vorlage
+`bewerbung/investigate_profile.toml`: nur lesend (`access_profile =
+"read"`), die Quellen als `[container] references`, im Container unter
+`/references/<Ordnername>`. Der Lauf heißt `untersuchung-NNNN` im Ordner
+für Läufe. Der Bericht nennt jede Aussage in fester Form (Aussage,
+Projekt, Quelle, Zitat, Umfang); `untersuchen` legt sie unbestätigt in
+`DATENORDNER/angaben/NNNN.yaml` ab, mit den Feldern bestätigter Angaben
+wie in `confirmed/`. Bewerbungsläufe sehen `angaben/` nicht.
+
+- Fehlt ein Ordner aus `[quellen]`, hält der Befehl vor dem Start mit
+  dessen Pfad und legt nichts an.
+- Belegen die Quellen keine Aussage, endet der Befehl ohne Fehler mit
+  „keine belegte Aussage“ und dem Pfad zu `untersuchungen/NNNN/bericht.md`;
+  unter `angaben/` entsteht nichts.
+- Hält der Lauf oder ist der Bericht nicht lesbar, entsteht keine Datei
+  unter `angaben/`. Beim Halt nennt die Meldung Lauf, `status`, `state`,
+  den Grund von ki-dev, falls gesetzt, und die Pfade zu Laufordner und
+  `untersuchungen/NNNN/bericht.md`. Text der KI (Bericht, Urteil der
+  Prüfung) steht nie in der Ausgabe, weil er aus deinen Quellen stammt.
 
 ## Lebenslauf als Markdown
 

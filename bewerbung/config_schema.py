@@ -5,6 +5,17 @@ from bewerbung_ops.inputs import KORREKTURRUNDEN_REGEL, SPRACHEN_SCHEMA
 _PFAD = {"type": "string", "minLength": 1,
          "description": "nicht leerer Text erwartet"}
 
+# Quellen für ``untersuchen``: Name → absoluter Ordner. Ob er da ist,
+# prüft erst ``untersuchen``; start und revise nutzen die Quellen nicht.
+_QUELLEN = {
+    "type": "object", "description": "Tabelle erwartet",
+    "propertyNames": {"minLength": 1, "description": "nicht leerer Name"},
+    "additionalProperties": {
+        "type": "string", "pattern": r"\A/",
+        "description": "absoluter Pfad erwartet",
+    },
+}
+
 # Vertrag der config.toml; ``daten`` ist Pflicht, sonst landeten Bewerbungen
 # still im Beispielordner. Sprachen und Korrekturrunden haben ihre Regel
 # in bewerbung_ops.inputs, dieselbe wie für die Dateien des Laufs.
@@ -12,7 +23,7 @@ CONFIG_SCHEMA = {
     "type": "object", "description": "Tabelle erwartet",
     "required": ["daten"], "additionalProperties": False,
     "properties": {
-        "daten": _PFAD, "schema": _PFAD,
+        "daten": _PFAD, "schema": _PFAD, "quellen": _QUELLEN,
         "sprachen": SPRACHEN_SCHEMA,
         "korrekturrunden": KORREKTURRUNDEN_REGEL,
         "reader_rounds": KORREKTURRUNDEN_REGEL,

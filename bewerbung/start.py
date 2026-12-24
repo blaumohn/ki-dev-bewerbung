@@ -266,10 +266,11 @@ def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
     return code
 
 
-def _basis_anlegen(programme, basis, titel, max_zeichen):
+def _basis_anlegen(programme, basis, titel, max_zeichen, prefix="bewerbung"):
+    """ID des Vorgangs im neuen Basis-Repo; ``prefix`` ist sein Präfix."""
     ausgabe = programme.rufe(
         "ki-dev", "workdir", "init", str(basis),
-        f"--bead-title={titel}", "--prefix", "bewerbung",
+        f"--bead-title={titel}", "--prefix", prefix,
         "--handoff-max-chars", str(max_zeichen),
     )
     treffer = re.search(r"^Vorgang: (\S+)$", ausgabe, re.MULTILINE)

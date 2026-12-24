@@ -1,6 +1,6 @@
 # Bedienung
 
-Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, das Untersuchen von Angaben, den Markdown-Befehl, die Hilfsbefehle ohne Konto und die Abgrenzung.
+Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, das Untersuchen und Bestätigen von Angaben, den Markdown-Befehl, die Hilfsbefehle ohne Konto und die Abgrenzung.
 Zurück zum [README](../README.md).
 
 Ablauf-Paket für [ki-dev](https://github.com/blaumohn/ki-dev): Aus einer Stelle, den eigenen
@@ -146,8 +146,9 @@ Arbeitsordner und legt an:
 - `laeufe/`: Daten der Läufe
 - `antworten/0001.yaml`: erst, wenn du eine Vorabfrage beantwortest,
 - `confirmed/0001.yaml`: erst, wenn du etwas bestätigst,
-  siehe **Unbelegte Aussagen** unten; was dort von früheren Bewerbungen liegt,
-  gilt in neuen Läufen als belegt
+  siehe **Unbelegte Aussagen** unten; was dort von früheren Bewerbungen
+  oder aus [Angaben bestätigen](#angaben-bestätigen) liegt, gilt in neuen
+  Läufen als belegt
 
 Ist eine Eingabe, `config.toml`, `profil.toml` oder der Datenordner ein
 symbolischer Link, bricht der Befehl ab; trage dann den echten Pfad ein.
@@ -522,6 +523,32 @@ wie in `confirmed/`. Bewerbungsläufe sehen `angaben/` nicht.
   den Grund von ki-dev, falls gesetzt, und die Pfade zu Laufordner und
   `untersuchungen/NNNN/bericht.md`. Text der KI (Bericht, Urteil der
   Prüfung) steht nie in der Ausgabe, weil er aus deinen Quellen stammt.
+
+## Angaben bestätigen
+
+`bestaetigen` übernimmt Aussagen einer Untersuchung, ohne KI. Die Aussagen
+in `angaben/NNNN.yaml` zählen ab 1 in Dateireihenfolge; jede Nummer steht
+in genau einer der Listen `--confirmed` (bestätigt) und `--rejected`
+(nicht bestätigt):
+
+```sh
+python -m bewerbung bestaetigen 0001 --confirmed 1,3 --rejected 2
+```
+
+Die bestätigten Aussagen gehen mit allen Feldern nach
+`DATENORDNER/confirmed/untersuchung-NNNN.yaml`; wie alles unter
+`confirmed/` kopiert `start` sie in jede neue Bewerbung, dort gelten sie
+als belegt. Deine Antwort steht danach in `angaben/NNNN-antwort.yaml`.
+
+- Fehlt eine Nummer, steht sie doppelt oder gibt es sie nicht, schreibt
+  der Befehl nichts und nennt die Nummer.
+- Gibt es `angaben/NNNN-antwort.yaml` schon, schreibt der Befehl nichts und
+  nennt diese Datei.
+- Fehlt `angaben/NNNN.yaml`, hält der Befehl mit dem Pfad.
+- Eine Aussage zählt über ihren Text. Steht derselbe Text schon unter
+  `confirmed/` oder bei einer kleineren Nummer derselben Antwort, legt der
+  Befehl sie nicht ab und meldet je Nummer „gleicher Text schon bestätigt,
+  nicht abgelegt“; am Ende zählt er abgelegte und nicht abgelegte getrennt.
 
 ## Lebenslauf als Markdown
 

@@ -1,5 +1,5 @@
 """Befehle: ``python -m bewerbung`` mit ``start``, ``revise``, ``stand``,
-``probe``, ``untersuchen``, ``pfad`` oder ``markdown``."""
+``probe``, ``untersuchen``, ``bestaetigen``, ``pfad`` oder ``markdown``."""
 
 import argparse
 import sys
@@ -23,6 +23,8 @@ def main(argumente=None):
             return _probe(orte, optionen.cases)
         if optionen.befehl == "untersuchen":
             return _untersuchen(orte, optionen.frage)
+        if optionen.befehl == "bestaetigen":
+            return _bestaetigen(orte, optionen)
         return _starten(orte, optionen)
     except (StartFehler, OSError) as fehler:
         print(f"Fehler: {fehler}", file=sys.stderr)
@@ -102,6 +104,14 @@ def _untersuchen(orte, frage):
     return investigate(orte, frage)
 
 
+def _bestaetigen(orte, optionen):
+    from .confirm import confirm
+
+    return confirm(
+        orte, optionen.nummer, optionen.confirmed, optionen.rejected,
+    )
+
+
 def _parser():
     parser = argparse.ArgumentParser(prog="python -m bewerbung")
     befehle = parser.add_subparsers(dest="befehl", required=True)
@@ -170,6 +180,19 @@ def _parser():
     untersuchen.add_argument(
         "frage", metavar="FRAGE", help="Was untersucht werden soll",
     )
+    bestaetigen = befehle.add_parser(
+        "bestaetigen",
+        help="Aussagen aus angaben/NNNN.yaml nach Nummer bestätigen; die "
+             "bestätigten gelten in jeder neuen Bewerbung",
+    )
+    bestaetigen.add_argument(
+        "nummer", metavar="NNNN", help="Nummer der Untersuchung",
+    )
+    for liste, text in (("confirmed", "bestätigt"), ("rejected", "nicht bestätigt")):
+        bestaetigen.add_argument(
+            f"--{liste}", metavar="N,N", type=_nummern, default=[],
+            help=f"Nummern der Aussagen, {text}, ab 1 mit Komma getrennt",
+        )
     markdown = befehle.add_parser(
         "markdown", help="Lebenslauf-YAML als Markdown nach stdout"
     )
@@ -189,6 +212,11 @@ def _positiv(text):
     if zahl < 1:
         raise ValueError(text)
     return zahl
+
+
+def _nummern(text):
+    """``1,3`` als Liste; Wiederholungen bleiben für die Prüfung stehen."""
+    return [int(teil) for teil in text.split(",")] if text.strip() else []
 
 
 def _markdown(datei, sprache):

@@ -196,6 +196,11 @@ _MISSING = (
     "offen sind: Jede Nummer steht in genau einer der beiden Listen, "
     "confirmed für bestätigt, rejected für nicht bestätigt; [] nennt keine."
 )
+_MISSING_HINT = (
+    "Bei freigeben steht jede unbelegte Aussage in confirmed oder in "
+    "rejected. Nicht genannt heißt nicht nein; gestrichen wird nur, was in "
+    "rejected steht."
+)
 _REJECTED_ON_CHANGE = (
     "rejected gilt nur bei freigeben: aendern und brief_aendern streichen "
     "nichts, nicht bestätigte Aussagen bleiben dort offen."
@@ -246,17 +251,31 @@ def _release_problem(confirmed, rejected, count):
     """
     if count and (confirmed is None or rejected is None):
         return _MISSING
-    confirmed, rejected = confirmed or [], rejected or []
-    problem = check_numbers(confirmed, count, SUBJECT) or check_numbers(
-        rejected, count, SUBJECT,
+    return answer_problem(
+        confirmed or [], rejected or [], count, subject=SUBJECT,
+        names=("confirmed", "rejected"), missing_hint=_MISSING_HINT,
+    )
+
+
+def answer_problem(confirmed, rejected, count, *, subject, names,
+                   missing_hint):
+    """Meldung, wenn nicht jede der ``count`` Nummern genau eine Antwort hat.
+
+    Reihenfolge: ungültig, unbekannt oder doppelt in einer Liste
+    (``check_numbers``), in beiden Listen, fehlt. ``names`` benennt die
+    beiden Listen in der Meldung, ``missing_hint`` sagt nach fehlenden
+    Nummern, wohin jede gehört.
+    """
+    problem = check_numbers(confirmed, count, subject) or check_numbers(
+        rejected, count, subject,
     )
     if problem:
         return problem
     both = sorted(set(confirmed) & set(rejected))
     if both:
-        return _both_message(both)
+        return _both_message(both, names)
     missing = sorted(set(range(1, count + 1)) - set(confirmed) - set(rejected))
-    return _missing_message(missing) if missing else None
+    return _missing_message(missing, missing_hint) if missing else None
 
 
 def _change_problem(confirmed, rejected, count):
@@ -315,22 +334,19 @@ def _repeated_message(repeated):
     )
 
 
-def _both_message(both):
+def _both_message(both, names):
     word = "Nummer" if len(both) == 1 else "Nummern"
+    first, second = names
     return (
-        f"Die {word} {', '.join(map(str, both))} steht in confirmed und in "
-        "rejected: Jede Nummer steht in genau einer der beiden Listen."
+        f"Die {word} {', '.join(map(str, both))} steht in {first} und in "
+        f"{second}: Jede Nummer steht in genau einer der beiden Listen."
     )
 
 
-def _missing_message(missing):
+def _missing_message(missing, hint):
     word = "Die Nummer" if len(missing) == 1 else "Die Nummern"
     verb = "fehlt" if len(missing) == 1 else "fehlen"
-    return (
-        f"{word} {', '.join(map(str, missing))} {verb}: Bei freigeben steht "
-        "jede unbelegte Aussage in confirmed oder in rejected. Nicht "
-        "genannt heißt nicht nein; gestrichen wird nur, was in rejected steht."
-    )
+    return f"{word} {', '.join(map(str, missing))} {verb}: {hint}"
 
 
 def _strike_finding(claim, sources):

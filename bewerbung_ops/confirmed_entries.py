@@ -40,16 +40,25 @@ CONFIRMED_SCHEMA = {
 
 
 def append_confirmed(path, texts):
-    """Noch nicht enthaltene ``texts`` an die Datei ``path`` anhängen.
+    """Noch nicht enthaltene ``texts`` an die Datei ``path`` anhängen."""
+    append_confirmed_entries(path, [{"text": t} for t in texts])
 
-    Liest die vorhandene Datei und prüft sie gegen ``CONFIRMED_SCHEMA``,
-    bevor etwas geschrieben wird (``write_entries``).
+
+def append_confirmed_entries(path, entries):
+    """Einträge mit noch nicht enthaltenem Text an ``path`` anhängen.
+
+    Jeder Eintrag behält seine Felder; von mehreren mit demselben Text
+    zählt der erste. Liest die vorhandene Datei und prüft sie gegen
+    ``CONFIRMED_SCHEMA``, bevor etwas geschrieben wird (``write_entries``).
     """
     existing = read_entries(path, CONFIRMED_SCHEMA, "confirmed")
     known = {entry["text"] for entry in existing}
-    new = [t for t in dict.fromkeys(texts) if t not in known]
+    new = {}
+    for entry in entries:
+        if entry["text"] not in known:
+            new.setdefault(entry["text"], entry)
     if new:
-        write_entries(path, [*existing, *({"text": t} for t in new)])
+        write_entries(path, [*existing, *new.values()])
 
 
 def read_confirmed_dir(folder, label):

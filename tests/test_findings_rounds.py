@@ -97,7 +97,7 @@ def test_a_rejected_reading_after_the_strike_keeps_the_open_objection(fall):
 
 
 def _objection(text, kind):
-    return {"text": text, "quote": f"Zitat {text}", "kind": kind}
+    return {"text": text, "quotes": [f"Zitat {text}"], "kind": kind}
 
 
 def test_earlier_objections_follow_the_alarms_and_doubt_comes_before_weight():

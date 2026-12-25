@@ -72,7 +72,7 @@ def test_revise_legt_neue_nummer_an_und_haelt_an_der_freigabe(frueher):
         n: previous[n] for n in previous if n not in ("hinweis", "sprache")
     } == {
         n: alt[n] for n in ("vorschlag", "bogen", "lebenslauf", "plaetze",
-                            "email")
+                            "email", "pre_answers")
     }
     arbeit = frueher.daten / "bewerbungen" / "0002"
     assert (arbeit / "stelle.md").read_bytes() == frueher.stelle.read_bytes()

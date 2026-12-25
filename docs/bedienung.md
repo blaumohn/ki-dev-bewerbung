@@ -433,6 +433,12 @@ und ruft ki-dev für den alten Lauf nicht auf.
   E-Mail aus `laeufe/NUMMER/record.json`. Zusammen mit dem Hinweis steht
   das in `eingabe/previous.json` der neuen Bewerbung; der Hinweis kommt
   wie bei `aendern` nach `ausgabe/hinweise.yaml`.
+- Auch deine Antworten auf die Vorabfragen kommen aus `record.json` mit, im
+  Wortlaut am Ende des früheren Laufs, auch bei `--nur-pruefen` und
+  `--brief`; `revise` fragt sie darum nicht erneut (nur bei `--hinweis` zu
+  einer älteren Bewerbung ohne solche Antworten). Sagt eine ältere
+  Bewerbung nicht, ob eine Antwort bestätigter Wortlaut ist, gilt sie nur als
+  Angabe; ihr Satz im Brief ist dann nicht geschützt.
 - Die Sprache steht ebenfalls in `eingabe/previous.json`: `--sprache`
   geht vor, sonst gilt `sprache` aus `eingabe/bewerbung.json` der
   früheren Bewerbung, sonst `sprache` aus ihrem Datensatz. Hat keine

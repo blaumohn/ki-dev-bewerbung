@@ -39,7 +39,9 @@ sieht nur, was sie braucht;
   Freigabe. Bestätigte Angaben gelten ihm als belegt. Nach einer
   Streichung an der Freigabe sieht er die nicht bestätigten Aussagen mit
   derselben Quelle wie der Mensch und meldet einen Befund, wenn Brief oder
-  Belege mehr sagen als der belegte Wert.
+  Belege mehr sagen als der belegte Wert. Hat eine Korrektur einen
+  [bestätigten Satz](#bestätigter-text-und-hinweise) geändert, sieht er alten
+  und neuen Wortlaut und meldet, was im neuen fehlt.
 - `korrektor`: dasselbe wie der Schreiber in einer Korrekturrunde. Er
   übernimmt nach `korrekturrunden` Runden die Befunde des Prüfers (auch
   Floskeln und Streichungen) und darf ein günstiges Modell sein. Alarme der
@@ -169,10 +171,20 @@ die Antwort mit Meldung ab. Stehen
 alle Einwände in `kept`, gilt die Antwort ohne Ersetzung; für Befunde
 anderer Kontrollen gilt `kept` nicht.
 
+**Stolperstellen.** Steht mindestens ein Zitat der Antwort auf `stumbles`
+wörtlich im Brief, geht sie als letzter Einwand, gekennzeichnet mit
+„(Stolperstellen)“ und mit allen Zitaten aus dem Brief, in dieselbe
+Korrekturrunde, auch wenn es sonst keinen offenen Einwand gibt. Zitate nur aus
+Lebenslauf oder Stelle lösen nichts aus. Der Schreiber formuliert jede zitierte
+Stelle so um, dass ein Laie sie versteht, statt sie nur zu streichen; `kept`
+und der Schutz bestätigter Sätze gelten für jedes Zitat wie bei Einwänden. In der
+Korrektur ist sie kein offener Fund mehr; ohne freie Runde steht sie an der
+Freigabe.
+
 Die Freigabe zeigt die Eindrücke im Abschnitt „Eindruck eines Lesers ohne
 Vorwissen“ nach den offenen Funden, mit dem Satz, dass sie keine Befunde
 sind; die Antwort auf die Frage `stumbles` steht dort nicht, sondern bei den
-offenen Funden. Die Eindrücke lösen keine Korrektur aus und zählen keine Runde; was du davon
+offenen Funden, wenn sie an keine Korrektur ging. Die übrigen Eindrücke lösen keine Korrektur aus und zählen keine Runde; was du davon
 ändern willst, gibst du mit `brief_aendern` an den Schreiber. Danach (und
 nach `aendern`) liest eine frische Sitzung die neue Fassung; die Eindrücke
 der früheren sind weg.
@@ -191,6 +203,12 @@ einer bekannten Abkürzung („Dr.“) beendet keinen Satz.
 - Einwände des HR-Lesers und Alarme der Fragenliste zu bestätigtem Text
   gehen wie die übrigen in die Korrektur, mit dem Vermerk „bestätigter Satz:
   nur umformulieren, Aussage behalten“.
+- Ein bestätigter Satz behält alle seine Aussagen: Kürzen darf ihn die
+  Korrektur nur, wenn keine Tatsache und kein Grund wegfällt, auch nach einem
+  `weight`-Einwand. Das prüft kein Programm, sondern der Prüfer in seinem
+  nächsten Aufruf: Er sieht den bestätigten und den jetzigen Wortlaut (mehrere
+  Änderungen an einem Satz als eine, auch wenn sich später nur ein
+  Nachbarsatz ändert) und meldet eine fehlende Aussage als Befund zum Brief. Ohne solche Änderung fehlt der Abschnitt.
 - Eine Ersetzung darf einen bestätigten Satz ändern, wenn ein Befund der
   Runde ihn zitiert und der Platz danach nicht weniger Sätze hat. Lässt sie
   nur einen Satz weg, ohne etwas neu zu formulieren, gilt das auch nach
@@ -198,7 +216,7 @@ einer bekannten Abkürzung („Dr.“) beendet keinen Satz.
   wendet das Programm sie nicht an; sie steht als offener Fund mit dem
   Vermerk „vom Bewerber bestätigt“. Die übrigen Ersetzungen gelten.
 - Der neue Wortlaut tritt im Lauf an die Stelle des alten: Er ist ebenso
-  geschützt und gilt nicht als fehlend. Die Dateien unter `antworten/` und
+  geschützt und gilt nicht als fehlend; auch `revise` übernimmt ihn. Die Dateien unter `antworten/` und
   `confirmed/` behalten den alten.
 - Nach `brief_aendern` laufen Fragenliste und HR-Leser wie sonst, auch mit
   Korrektur. Bis zur nächsten Auswahl darf eine solche Runde aber jeden Satz
@@ -228,12 +246,13 @@ Text von Rollen eingerückt. Es sind, in dieser Reihenfolge:
 1. die übrigen Alarme der Fragenliste mit Zitat,
 2. die offenen Einwände des HR-Lesers (`doubt`, dann `weight`),
 3. die Einwände, die die Korrektur mit Grund stehen lässt (`kept`),
-4. die Antwort auf die Frage `stumbles` mit allen Zitaten,
+4. die Antwort auf die Frage `stumbles` mit allen Zitaten, wenn sie an keine
+   Korrektur ging,
 5. Einwände mit `decided`, mit dem Zusatz „schon entschieden: ID“; sie lösen
    keine Korrektur aus.
 
 Funde früherer Lesungen (übrige Alarme, offene Einwände, die an keine
-Korrektur gingen, `stumbles`, Einwände mit `decided`) sammelt der Lauf, bis
+Korrektur gingen, ebenso `stumbles`, Einwände mit `decided`) sammelt der Lauf, bis
 eine neue Auswahl oder ein neuer Hinweis die Liste neu beginnt. Steht
 mindestens ein Zitat eines solchen Funds noch wörtlich (Leerraum
 vereinheitlicht) im Brief, in der gebauten Fassung oder in der Stelle, oder hat
@@ -298,7 +317,7 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
   Prüfer, zweiter Aufruf des Brief-Lesers); der Leser ohne
   Vorwissen liest erst danach, einmal; danach keine weitere Korrektur, je
   Auswahl und je Hinweis mit `brief_aendern` höchstens diese eine;
-- offene Einwände des Lesers ohne Vorwissen: je Korrektur 4 mehr
+- offene Einwände und Stolperstellen des Lesers ohne Vorwissen: je Korrektur 4 mehr
   (Schreiber, Prüfer, Brief-Leser, Leser), je Auswahl und je Hinweis mit
   `brief_aendern` höchstens `reader_rounds` Korrekturen;
 - jeder Befund zur Auswahl: 3 (Auswahl, Schreiber, Prüfer);

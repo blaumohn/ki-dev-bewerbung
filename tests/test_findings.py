@@ -36,6 +36,7 @@ ALARM = "same_facts"
 FINDING = {f["id"]: f["finding"] for f in read_letter_questions()}[ALARM]
 ZITAT = "Ich mag Python."
 ERSATZ = "Ich arbeite mit Python."
+IM_LEBENSLAUF = "Webdienste in Python entwickelt"
 FELDER = {"kind", "text", "refs", "suggestions", "free_text"}
 
 BEHALTEN = [{"number": 1, "reason": "Dazu gibt es keine Tatsache."}]
@@ -278,7 +279,7 @@ def test_op_collects_without_a_reader_answer(tmp_path):
 
 
 def test_an_empty_quote_gives_no_ref_and_nothing_is_merged():
-    doppelt = {"text": "Gleich.", "quote": "", "kind": "doubt"}
+    doppelt = {"text": "Gleich.", "quotes": [""], "kind": "doubt"}
 
     eintraege = open_entries([], [doppelt, doppelt], [], [], [])
 
@@ -292,7 +293,7 @@ def _lauf_mit_zwischenrunde(fall):
     ein entschiedener Einwand mit Zitat, das die Korrektur ändert; die
     zweite Lesung hat nur einen neuen Eindruck."""
     erste = _blind_read(
-        zitate={"stumbles": ["Ich baute Dienste.", "Ich prüfe gern."]},
+        zitate={"stumbles": [IM_LEBENSLAUF]},
         stumbles="Stolpern 1.",
         einwaende=[
             _einwand("Entschieden E.", "Ich prüfe gern.",
@@ -323,8 +324,7 @@ def test_findings_of_an_earlier_reading_stay_open_while_their_quote_stands(fall)
         f"Stolpern 1.{FRUEHER}",
     ]
     assert funde[2]["refs"] == [
-        {"origin": "blind_reader", "value": "Ich baute Dienste."},
-        {"origin": "blind_reader", "value": "Ich prüfe gern."},
+        {"origin": "blind_reader", "value": IM_LEBENSLAUF},
     ]
     meldung = freigabe_meldung(fall)
     assert meldung.count(f"Stolpern 1.{FRUEHER}") == 1

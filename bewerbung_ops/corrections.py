@@ -37,8 +37,9 @@ def anwenden(context):
     nur, solange die Befunde die des Lesers sind (``reader_findings``);
     sonst ist es ein Befund. Nennt ``kept`` alle Einwände, ist auch eine
     Runde ohne Änderung gültig. Mit ``done`` kommen die Einwände (Text,
-    Zitat, Art) samt Grund in ``kept_objections``, und ``reader_findings``
-    wird leer.
+    Zitate, Art) samt Grund in ``kept_objections``, und ``reader_findings``
+    wird leer. Die Antwort auf ``stumbles`` zählt in ihrer Runde als
+    letzter Einwand.
 
     Sind alle Befunde ``weight``-Einwände des Lesers, dürfen die
     Ersetzungen die Plätze zusammen nicht verlängern.
@@ -144,12 +145,12 @@ def _guarded(plaetze, daten):
 def _correction_round(daten):
     """Die Befunde der Runde mit Zitaten und was sie ändern darf.
 
-    Einwände und Alarme bringen ihr Zitat mit; bei den übrigen zählen der
+    Einwände und Alarme bringen ihre Zitate mit; bei den übrigen zählen der
     Befund selbst und jedes Zitat in Anführungszeichen.
     """
     findings, after_hint = daten["brief_befunde"], daten["after_letter_hint"]
     if _is_reader_round(daten):
-        quotes = [[o["quote"]] for o in daten["blind_objections"]]
+        quotes = [o["quotes"] for o in daten["blind_objections"]]
     elif _is_checker_round(daten):
         quotes = [[f["quote"]] for f in daten["checker_findings"]]
     else:

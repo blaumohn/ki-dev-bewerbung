@@ -27,6 +27,7 @@ from bewerbung_ops.letter_check import read_letter_questions
 
 UEBERSCHRIFT = "## Eindruck eines Lesers ohne Vorwissen"
 ZITAT = "Ich mag Python."
+IM_LEBENSLAUF = "Webdienste in Python entwickelt"
 ERSATZ = "Ich arbeite mit Python."
 BELEG = "Belegsatz Nordlicht 4711"
 HINWEIS = "Hinweis zum Ton 8472"
@@ -158,7 +159,7 @@ def test_uebergabe_zeigt_nichts_von_belegen_bestaetigtem_hinweisen_und_alarmen(
 def test_kritischer_eindruck_loest_keine_korrektur_und_keine_runde_aus(fall):
     kritisch = _blind_read(
         invite="Nein, der Brief ist leer.", stumbles="Alles klingt seltsam.",
-        zitate={"stumbles": [ZITAT]},
+        zitate={"invite": [ZITAT], "stumbles": [IM_LEBENSLAUF]},
     )
 
     status = fall.starte(

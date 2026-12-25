@@ -18,7 +18,8 @@ ein Leser ohne Vorwissen Stelle, Anschreiben und Lebenslauf gelesen,
 offene Fragen beantwortet und Einwände genannt; ein offener Einwand führte,
 solange der Ablauf dafür noch Runden vorsah, zu einer Korrektur. Seine
 Eindrücke stehen unter „Eindruck eines Lesers ohne Vorwissen“ (falls
-vorhanden); sie sind keine Befunde und lösen keine Korrektur aus. Ein Zitat
+vorhanden); sie sind keine Befunde und lösen keine Korrektur aus. Nur wo er
+stockt und dabei den Brief zitiert, zählt das wie ein Einwand. Ein Zitat
 ohne Fundstelle ist als „Zitat nicht
 gefunden“ vermerkt.
 
@@ -33,8 +34,8 @@ Kein Fund einer prüfenden Rolle geht verloren. Alles, was der Brief nicht
 aufgenommen hat, steht unter „Offene Funde“ als „Fund 1“, „Fund 2“ und so
 weiter, mit den Zitaten der Rolle: übrige Alarme der Fragenliste, offene
 Einwände des HR-Lesers, Einwände, die die Korrektur stehen lässt (mit
-Grund), die Antwort auf die Frage nach dem Stocken und Einwände zu schon
-Entschiedenem (mit der Nummer des Punkts). Funde früherer Lesungen
+Grund), die Antwort auf die Frage nach dem Stocken (wenn sie an keine
+Korrektur ging) und Einwände zu schon Entschiedenem (mit der Nummer des Punkts). Funde früherer Lesungen
 bleiben bis zu einer neuen Auswahl oder einem neuen Hinweis erhalten: Steht
 ihr Zitat noch im Brief, im Lebenslauf oder in der Stelle, oder haben sie
 keines, folgen sie am Ende mit dem Zusatz „(aus einer früheren Lesung)“;

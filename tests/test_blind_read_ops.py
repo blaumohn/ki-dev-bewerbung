@@ -130,10 +130,10 @@ def test_zitat_in_brief_lebenslauf_oder_stelle_gilt_als_gefunden(
 def test_zitat_ohne_fundstelle_ist_nicht_gefunden_und_hat_kein_urteil(
     tmp_path, zitat,
 ):
-    ergebnis = _lauf(tmp_path, _antworten(stumbles=[zitat, "Guten Tag"]))
+    ergebnis = _lauf(tmp_path, _antworten(invite=[zitat, "Guten Tag"]))
 
     assert ergebnis["event"] == "done"
-    assert ergebnis["blind_notes"][1]["quotes"] == [
+    assert ergebnis["blind_notes"][2]["quotes"] == [
         {"quote": zitat, "found": False},
         {"quote": "Guten Tag", "found": True},
     ]
@@ -252,7 +252,7 @@ def test_meldung_der_freigabe_steht_nur_ohne_eindruecke_mit_befund():
 def test_a_new_answer_archives_the_notes_and_decided_of_the_last_one(tmp_path):
     erste = _lauf(tmp_path, _antworten(stumbles=["Zitat S."]))
     entschieden = [{
-        "text": "E.", "quote": "Zitat E.", "kind": "doubt",
+        "text": "E.", "quotes": ["Zitat E."], "kind": "doubt",
         "decided": "kontakt_platzhalter",
     }]
 

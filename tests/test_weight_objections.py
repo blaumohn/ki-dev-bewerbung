@@ -19,7 +19,7 @@ KURZ = "Ich nutze Git."
 LANG = "Ich arbeite seit Jahren sehr gern mit Python."
 GEWICHT = _einwand("Der Satz könnte fehlen.", ZITAT, kind="weight")
 GEWICHT_DATEN = {
-    "text": "Der Satz könnte fehlen.", "quote": ZITAT, "kind": "weight",
+    "text": "Der Satz könnte fehlen.", "quotes": [ZITAT], "kind": "weight",
 }
 BEFUND = (
     "Einwand 1 (Gewicht) eines HR-Lesers: Der Satz könnte fehlen. "

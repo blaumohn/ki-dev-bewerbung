@@ -22,7 +22,7 @@ BEFUND = (
     f"Einwand 1 eines HR-Lesers: Zur KI steht nichts da. Zitat: „{ZITAT}“"
 )
 OFFEN = "## Offene Funde"
-EINWAND_DATEN = {"text": "Zur KI steht nichts da.", "quote": ZITAT,
+EINWAND_DATEN = {"text": "Zur KI steht nichts da.", "quotes": [ZITAT],
                  "kind": "doubt"}
 BEHALTEN = [{"number": 1, "reason": "Dazu gibt es keine Tatsache."}]
 

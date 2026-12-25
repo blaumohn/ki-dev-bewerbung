@@ -3,19 +3,26 @@
 Die Datei hat die Form der Antworten von Auswahl und Brief (``vorschlag``,
 ``bogen``, ``lebenslauf``, ``sprache``, ``plaetze``, ``email``) und dazu den
 ``hinweis`` des Menschen; ``select`` schickt sie zuerst an den Auswähler.
+``pre_answers`` sind die Antworten auf die Vorabfragen im Wortlaut am Ende
+des früheren Laufs; ältere Bewerbungen haben keine.
 Mit ``entry`` gibt es weder Hinweis noch neuen Entwurf: Der Lauf prüft nur.
 ``entry.number`` ist die Nummer der früheren Bewerbung. ``entry.letter`` ist
 der von Hand geänderte Brief aus ``entry.file``; der Startbefehl hat seine
 Plätze schon nach ``plaetze`` übernommen.
 Die Teilschemata der Antworten stehen einmal in ``bewerbung.toml`` und werden
 von dort gelesen; hier kommen nur ``bogen`` (ohne Anschreiben gibt es nichts
-zu überarbeiten), ``hinweis`` und ``entry`` dazu.
+zu überarbeiten), ``hinweis`` und ``entry`` dazu, die Form von
+``pre_answers`` aus ``pre_questions``.
 """
 
 import tomllib
 from functools import cache
 from pathlib import Path
 
+from .confirmation import extend_claims
+from .pre_questions import PRE_ANSWERS_SCHEMA
+from .quotes import normalized
+from .resume_changes import CONFIRMED
 from .store import hinweise_lesen, hinweise_merken
 from .validierung import pruefen
 
@@ -80,9 +87,29 @@ def load_previous(context):
     Das Ereignis ist ``select`` mit ``select`` in der Datei, sonst ``done``.
     Mit ``entry`` ist es ``check_only``; der vorhandene Brief bleibt
     (``keeps_letter``).
+
+    ``pre_answers`` sind die der früheren Bewerbung, ohne welche leer; ein
+    Eintrag ohne ``confirmed`` gilt als nicht bestätigter Wortlaut. Wie
+    nach den Vorabfragen gelten sie als bestätigte Angaben
+    (``confirmed_claims``), dazu der alte Wortlaut, den die Auswahl noch
+    belegt (``_cited_old_wordings``).
     """
-    previous = context.inputs["previous"]
-    antworten = {name: previous[name] for name in _ANTWORTFELDER}
+    data = context.inputs
+    previous = data["previous"]
+    pre_answers = [
+        {"confirmed": False, **entry}
+        for entry in previous.get("pre_answers", [])
+    ]
+    antworten = {
+        **{name: previous[name] for name in _ANTWORTFELDER},
+        "pre_answers": pre_answers,
+        "confirmed_claims": extend_claims(data["confirmed_claims"], [
+            *(e["answer"] for e in pre_answers if e["answer"] is not None),
+            *_cited_old_wordings(
+                previous["lebenslauf"], pre_answers, data["earlier_answers"]
+            ),
+        ]),
+    }
     if "entry" not in previous:
         return {
             **antworten,
@@ -94,6 +121,27 @@ def load_previous(context):
         "hinweise": hinweise_lesen(context.workdir),
         "event": "check_only",
     }
+
+
+def _cited_old_wordings(lebenslauf, pre_answers, earlier_answers):
+    """Der abgelegte Wortlaut der ``pre_answers``, den ``lebenslauf`` belegt.
+
+    Hat eine Korrektur einen bestätigten Satz geändert, nennt
+    ``pre_answers`` den neuen Wortlaut, ein Beleg ``bestaetigt`` der Auswahl
+    aber noch den alten. Er gilt nur, wenn er unter ``antworten/`` als
+    Antwort auf dieselbe Frage steht.
+    """
+    asked = {(entry["kind"], entry["question"]) for entry in pre_answers}
+    cited = {
+        normalized(str(evidence["wert"]))
+        for change in lebenslauf.get("aenderungen") or []
+        for evidence in change["belege"] if evidence["beleg"] == CONFIRMED
+    }
+    stored = [
+        entry.get("wording", entry["answer"]) for entry in earlier_answers
+        if (entry["kind"], entry["question"]) in asked
+    ]
+    return [text for text in stored if normalized(text) in cited]
 
 
 def keeps_letter(previous, hinweise):
@@ -163,6 +211,7 @@ def _vertrag():
     freiwillig = {
         "select": {"type": "boolean", "description": "true oder false erwartet"},
         "entry": _ENTRY,
+        "pre_answers": PRE_ANSWERS_SCHEMA,
     }
     return {
         "type": "object", "description": "Objekt erwartet",

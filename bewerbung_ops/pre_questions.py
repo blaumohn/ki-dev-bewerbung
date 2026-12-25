@@ -45,6 +45,34 @@ ANSWERS_SCHEMA = {
     },
 }
 
+# Die Antworten im Lauf (``pre_answers``), wie ``store_drafts`` sie festhält.
+# Ältere Bewerbungen kennen ``confirmed`` nicht; ``load_previous`` ergänzt es.
+PRE_ANSWERS_SCHEMA = {
+    "type": "array", "description": "Liste erwartet",
+    "items": {
+        "type": "object", "description": "Objekt erwartet",
+        "required": ["kind", "question", "answer"],
+        "additionalProperties": False,
+        "properties": {
+            "kind": ANSWERS_SCHEMA["items"]["properties"]["kind"],
+            "question": _TEXT,
+            "answer": {
+                "type": ["string", "null"], "minLength": 1,
+                "description": "nicht leerer Text oder null erwartet",
+            },
+            "confirmed": {
+                "type": "boolean", "description": "true oder false erwartet",
+            },
+        },
+        # Weggelassenes hat keinen bestätigten Wortlaut.
+        "if": {
+            "required": ["confirmed"],
+            "properties": {"confirmed": {"const": True}},
+        },
+        "then": {"properties": {"answer": _TEXT}},
+    },
+}
+
 
 def read_answers_dir(folder, label):
     """Die Antworten früherer Bewerbungen, nach Dateinamen sortiert."""
@@ -54,9 +82,10 @@ def read_answers_dir(folder, label):
 def question_gate(context):
     """Vorab fragen (``ask_first``) oder direkt zum Brief.
 
-    ``skip_questions``, wenn der Lauf schon vorab gefragt hat (dann steht
-    mindestens die Motivation in ``pre_answers``) oder nur eine frühere
-    Bewerbung prüft (``entry`` in ``previous``).
+    ``skip_questions``, wenn der Lauf schon vorab gefragt oder die Antworten
+    einer früheren Bewerbung übernommen hat (dann steht mindestens die
+    Motivation in ``pre_answers``) oder nur eine frühere Bewerbung prüft
+    (``entry`` in ``previous``).
     """
     data = context.inputs
     previous = data["previous"]

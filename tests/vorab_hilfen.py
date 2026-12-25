@@ -78,7 +78,8 @@ def mit_vorab(anwender, argumente, lauf):
 
     Am Halt der Vorabfragen wird alles weggelassen; die Ausgabe endet dann
     mit dem Stand danach. Bei ``revise --hinweis`` ohne ``--lebenslauf``
-    ist der Frage-Aufruf der erste an den Auswähler.
+    wäre der Frage-Aufruf der erste an den Auswähler; es gibt ihn nur zu
+    einem Datensatz ohne ``pre_answers``.
     """
     profil = anwender.config / "profil.toml"
     vorher = profil.read_text("utf-8") if profil.is_file() else None

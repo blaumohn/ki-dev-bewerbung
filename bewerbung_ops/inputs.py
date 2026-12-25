@@ -70,7 +70,8 @@ def lesen(context):
 
     ``earlier_answers`` sind die Antworten auf Vorabfragen aus
     ``eingabe/antworten/*.yaml``, ``answers_file`` (aus ``ablauf.json``) die
-    Datei für die dieser Bewerbung; ``pre_answers`` beginnt leer.
+    Datei für die dieser Bewerbung; ``pre_answers`` beginnt leer, die einer
+    früheren Bewerbung übernimmt ``load_previous``.
 
     ``questions_asked`` (0) und ``answered_questions`` (leer) beginnen
     jeden Lauf neu; ``check_questions`` und ``answer_questions``

@@ -15,6 +15,7 @@ import re
 from typing import NamedTuple
 
 from .quotes import normalized
+from .sentences import SENTENCE_ENDS, sentences
 
 CONFIRMED_KIND = "confirmed"
 HINT_KIND = "after_letter_hint"
@@ -27,15 +28,6 @@ NO_DELETION = (
     "streichen)"
 )
 
-# Wörter, nach deren Punkt kein Satz endet (ohne Punkt, klein geschrieben).
-_ABBREVIATIONS = frozenset({
-    "bzw", "ca", "dr", "etc", "evtl", "ggf", "inkl", "max", "min", "nr",
-    "prof", "sog", "usw", "vgl", "zb", "zzgl", "eg", "ie", "vs", "mr", "mrs",
-    "ms", "st", "jr", "sr", "abs", "abt", "bspw", "hr", "fr", "tel", "co",
-})
-_ENDS = (".", "!", "?")
-_NO_END = re.compile(r"(?:\w|\d{1,2})", re.UNICODE)
-
 
 def confirmed_texts(pre_answers):
     """Die bestätigten Texte aus ``pre_answers``, Leerraum vereinheitlicht."""
@@ -43,42 +35,6 @@ def confirmed_texts(pre_answers):
         normalized(entry["answer"]) for entry in pre_answers
         if entry["confirmed"]
     ]
-
-
-def sentences(text):
-    """Die Sätze eines Texts, Leerraum vereinheitlicht, ohne leere.
-
-    Ein Satz endet an einem Wort mit ``.``, ``!`` oder ``?`` am Ende, auf
-    das Leerraum folgt. Ein Punkt nach einem einzelnen Buchstaben
-    („z. B.“), nach einer Zahl mit ein oder zwei Ziffern („3. Platz“, aber
-    nicht „seit 2019.“), in einem Wort mit Punkt im
-    Wort („u.a.“, „i.d.R.“) oder nach einer bekannten Abkürzung („Dr.“,
-    „bzw.“) beendet keinen Satz.
-    """
-    found, current = [], []
-    for word in normalized(text).split(" "):
-        if not word:
-            continue
-        current.append(word)
-        if _ends_sentence(word):
-            found.append(" ".join(current))
-            current = []
-    if current:
-        found.append(" ".join(current))
-    return found
-
-
-def _ends_sentence(word):
-    """Beendet ``word`` einen Satz?"""
-    if word.endswith(("!", "?")):
-        return True
-    if not word.endswith("."):
-        return False
-    stem = word.rstrip(".").lstrip("(„\"'")
-    # Ein Punkt im Wort („u.a.“, „i.d.R.“) macht es zur Abkürzung.
-    if _NO_END.fullmatch(stem) or "." in stem:
-        return False
-    return stem.replace(".", "").lower() not in _ABBREVIATIONS
 
 
 def hits_confirmed(quote, texts):
@@ -111,9 +67,12 @@ def cited_sentences(quote, text):
     return cited
 
 
-def marked_finding(finding, quote, texts, after_letter_hint):
-    """``finding`` mit dem Vermerk, was die Korrektur an seinem Satz darf."""
-    if hits_confirmed(quote, texts):
+def marked_finding(finding, quotes, texts, after_letter_hint):
+    """``finding`` mit dem Vermerk, was die Korrektur an seinen Sätzen darf.
+
+    Es genügt, dass eines der ``quotes`` einen bestätigten Text trifft.
+    """
+    if any(hits_confirmed(quote, texts) for quote in quotes):
         return f"{finding}{REWORD_ONLY}"
     return f"{finding}{NO_DELETION}" if after_letter_hint else finding
 
@@ -158,9 +117,10 @@ def guard_replacements(plaetze, ersetzungen, pre_answers, correction):
 
     ``changes`` nennt jede angewandte Änderung an einem bestätigten Satz
     (mit ``report_all`` jede angewandte) mit altem und neuem Wortlaut und
-    Befund. In ``pre_answers`` steht danach der neue Wortlaut an der Stelle
-    des alten. Jedes ``alt`` steht genau einmal in den Plätzen; das prüft
-    ``corrections.ersetzen`` vorher.
+    Befund; ``sentences`` darin sind die bestätigten Sätze für sich, je
+    ``old`` und ``new``. In ``pre_answers`` steht danach der neue Wortlaut an
+    der Stelle des alten. Jedes ``alt`` steht genau einmal in den Plätzen;
+    das prüft ``corrections.ersetzen`` vorher.
     """
     allowed, blocked, changes, current = [], [], [], dict(plaetze)
     cited = _cited(pre_answers, correction.findings)
@@ -192,7 +152,7 @@ def guard_replacements(plaetze, ersetzungen, pre_answers, correction):
             cited.update(new)
         if old != new and (lost or correction.report_all):
             changes.append(
-                _change(ersetzung, old, new, correction.findings, bool(lost))
+                _change(ersetzung, old, new, correction.findings, lost)
             )
     return Guarded(allowed, blocked, changes, pre_answers)
 
@@ -271,7 +231,7 @@ def _possible_sentences(text):
         if ended and not (parts and word.lstrip("(„\"'")[:1].islower()):
             parts.append([])
         parts[-1].append(word)
-        ended = word.endswith(_ENDS)
+        ended = word.endswith(SENTENCE_ENDS)
     return parts
 
 
@@ -295,8 +255,8 @@ def _place_sentences(text, known):
     text = normalized(text)
     for sentence in known:
         before, found, after = text.partition(sentence)
-        whole = sentence.endswith(_ENDS) and (
-            not before or before.rstrip().endswith(_ENDS)
+        whole = sentence.endswith(SENTENCE_ENDS) and (
+            not before or before.rstrip().endswith(SENTENCE_ENDS)
         )
         if found and whole:
             return [
@@ -348,15 +308,30 @@ def _with_new_wording(entry, lost, old, new):
     for sentence in parts:
         if sentence not in lost:
             renewed.append(sentence)
-        elif len(old) == len(new):
-            renewed += [n for o, n in zip(old, new) if sentence in o]
-        elif not placed:
-            renewed += new
+        elif len(old) == len(new) or not placed:
+            renewed += _new_wording(sentence, old, new)
             placed = True
     return {**entry, "answer": " ".join(renewed)}
 
 
-def _change(ersetzung, old, new, findings, confirmed):
+def _new_wording(sentence, old, new):
+    """Die neuen Sätze zu ``sentence``: der an seiner Stelle, sonst alle."""
+    if len(old) != len(new):
+        return new
+    return [n for o, n in zip(old, new) if sentence in o] or new
+
+
+def _sentence_changes(lost, old, new):
+    """Je Satz aus ``lost`` alt und neu; ohne Zuordnung alle zusammen."""
+    lost = list(dict.fromkeys(lost))
+    groups = [[s] for s in lost] if len(old) == len(new) else [lost]
+    return [
+        {"old": " ".join(g), "new": " ".join(_new_wording(g[0], old, new))}
+        for g in groups if g
+    ]
+
+
+def _change(ersetzung, old, new, findings, lost):
     """Eine angewandte Änderung für ``letter_changes``.
 
     Kommen nur Sätze hinzu oder fallen nur welche weg, steht der Wortlaut
@@ -371,7 +346,8 @@ def _change(ersetzung, old, new, findings, confirmed):
         if any(cited_sentences(quote, before) for quote in f["quotes"])
     ]
     return {
-        "old": before, "new": after, "confirmed": confirmed,
+        "old": before, "new": after, "confirmed": bool(lost),
+        "sentences": _sentence_changes(lost, old, new),
         "findings": citing or [f["text"] for f in findings],
     }
 

@@ -186,7 +186,7 @@ def _marked(alarms, data):
     texts = confirmed_texts(data["pre_answers"])
     return [
         {**alarm, "text": marked_finding(
-            alarm["text"], alarm["quote"], texts, data["after_letter_hint"],
+            alarm["text"], [alarm["quote"]], texts, data["after_letter_hint"],
         )}
         for alarm in alarms
     ]

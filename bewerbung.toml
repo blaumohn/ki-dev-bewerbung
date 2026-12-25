@@ -26,9 +26,9 @@
 # vier Logikfragen aus letter_questions.yaml; ein Alarm führt je Auswahl
 # höchstens einmal zur Korrektur, danach stehen übrige
 # Alarme als offene Funde in der Freigabe. Ohne Anschreiben entfällt die Fragenliste. Liegt
-# eingabe/previous.json vor (Auswahl, Brief und E-Mail einer früheren
-# Bewerbung samt Hinweis), beginnt der Lauf ohne Auswahl: previous legt sie
-# als letzte Antworten ab, die Ablage prüft sie gegen die jetzigen
+# eingabe/previous.json vor (Auswahl, Brief, E-Mail und Antworten auf die
+# Vorabfragen einer früheren Bewerbung samt Hinweis), beginnt der Lauf ohne
+# Auswahl: previous legt sie als letzte Antworten ab, die Ablage prüft sie gegen die jetzigen
 # Lebenslauf-Daten, dann schreibt der Schreiber mit dem Hinweis neu. Ohne
 # Hinweis (revise --nur-pruefen oder --brief) bleibt der vorhandene Brief: Zum
 # gleichen Bogen geht er nach der Ablage der Auswahl ohne Schreiber an die
@@ -38,7 +38,8 @@
 # Fragenliste liest eine frische Sitzung (blind_reader) Stelle, fertiges
 # Anschreiben und Lebenslauf ohne Vorwissen und beantwortet die offenen
 # Fragen (höchstens vier, HR-Lesart) aus blind_questions.yaml; ihre
-# Eindrücke stehen nur in der Freigabe, ohne Korrektur und ohne Runde.
+# Eindrücke stehen nur in der Freigabe, ohne Korrektur und ohne Runde; nur
+# die Antwort auf stumbles zählt mit Zitat aus dem Brief als offener Einwand.
 # Daneben nennt der Leser Einwände (kind doubt: zögert beim Einladen;
 # weight: entbehrlicher Satz): Ein offener geht, höchstens
 # reader_rounds mal je Auswahl, in die Korrekturrunde;
@@ -54,14 +55,16 @@
 # Alarmen oder Einwänden keinen Satz ersatzlos. Vor allen Funden nennt die
 # Freigabe alten und neuen Wortlaut jeder Änderung an einem bestätigten
 # Satz, nach brief_aendern jeder Ersetzung (letter_changes), und bestätigte
-# Texte, die nicht wörtlich im Anschreiben stehen (missing_confirmed). Kein Fund einer prüfenden Rolle geht
-# verloren: Vor der Freigabe bildet der Zustand open_findings ohne KI die
+# Texte, die nicht wörtlich im Anschreiben stehen (missing_confirmed). Der
+# Prüfer sieht zu jedem geänderten bestätigten Satz beide Wortlaute und
+# meldet, was im neuen fehlt (confirmed_changes). Kein Fund einer prüfenden
+# Rolle geht verloren: Vor der Freigabe bildet der Zustand open_findings ohne KI die
 # offenen Funde (übrige Alarme, offene und stehen gelassene Einwände, die
-# Antwort auf stumbles, Einwände mit decided), die die Freigabe
+# Antwort auf stumbles ohne Korrektur, Einwände mit decided), die die Freigabe
 # nummeriert zeigt; ausgabe/restliste.yaml nennt sie mit state open und die
 # an eine Korrektur gegebenen Befunde mit sent_to_correction. Funde früherer
 # Lesungen (earlier_findings: übrige Alarme, offene Einwände, die an keine
-# Korrektur gingen, stumbles, Einwände mit decided) bleiben bis zum
+# Korrektur gingen, ebenso stumbles, Einwände mit decided) bleiben bis zum
 # Neubeginn: Steht ihr Zitat noch im Brief, in der Fassung oder in der
 # Stelle, folgen sie den Funden der letzten Runde,
 # sonst nennt sie nur die Restliste mit state text_changed.
@@ -110,7 +113,7 @@ context = [
   "hint_findings", "letter_questions",
   "blind_letter", "blind_questions", "blind_findings", "blind_notes",
   "blind_notice", "decided_points", "open_findings", "missing_confirmed",
-  "letter_changes", "language", "resume_changes",
+  "letter_changes", "confirmed_changes", "language", "resume_changes",
   "job_title", "leitlinien", "earlier_answers", "suggestion_findings",
   "proposed_questions", "pre_answer_findings", "pre_answers",
   "answers_to_tune", "wording_findings", "wording_proposals",
@@ -258,10 +261,13 @@ events = ["eingelesen", "revise"]
 # select: Der Auswähler passt zuerst den Lebenslauf neu an die Stelle an.
 # check_only (entry in der Datei): kein Hinweis und kein neuer Entwurf; die
 # plaetze sind die alten oder die aus entry.letter, die der Startbefehl über
-# den Bogen zugeordnet hat.
+# den Bogen zugeordnet hat. pre_answers sind die Antworten der früheren
+# Bewerbung im letzten Wortlaut, ohne welche leer; sie gelten wie nach den
+# Vorabfragen als bestätigte Angaben, dazu aus earlier_answers der alte
+# Wortlaut, den die übernommene Auswahl noch als Beleg nennt.
 [op.load_previous]
 do = "load_previous"
-input = ["previous"]
+input = ["previous", "confirmed_claims", "earlier_answers"]
 output.vorschlag = ["vorschlag"]
 output.bogen = ["bogen"]
 output.lebenslauf = ["lebenslauf"]
@@ -269,6 +275,8 @@ output.sprache = ["sprache"]
 output.plaetze = ["plaetze"]
 output.email = ["email"]
 output.hinweise = ["hinweise"]
+output.pre_answers = ["pre_answers"]
+output.confirmed_claims = ["confirmed_claims"]
 events = ["done", "select", "check_only"]
 
 # Prüft Belege, Auswahl, Schema und Bogen, baut die Fassung und legt
@@ -339,8 +347,9 @@ output.translation_findings = ["translation_findings"]
 output.translation_rejections = ["translation_rejections"]
 events = ["done", "rejected"]
 
-# Ohne KI: skip_questions, wenn der Lauf schon vorab gefragt hat oder nur
-# eine frühere Bewerbung prüft, sonst ask_first.
+# Ohne KI: skip_questions, wenn der Lauf schon vorab gefragt oder Antworten
+# einer früheren Bewerbung übernommen hat oder nur eine prüft, sonst
+# ask_first.
 [op.question_gate]
 do = "question_gate"
 input = ["previous", "pre_answers"]
@@ -622,7 +631,9 @@ events = ["ok", "ueberarbeiten"]
 # keine Befunde: keine Korrektur, keine Runde. Ein Einwand mit decided null
 # dagegen geht, solange reader_rounds_used unter reader_rounds liegt, als
 # Befund zum Brief an den Schreiber (ueberarbeiten, zählt eine Runde,
-# unabhängig von korrekturrunden).
+# unabhängig von korrekturrunden). Die Antwort auf stumbles geht als letzter
+# Einwand mit, auch allein, wenn sie das Anschreiben zitiert; dann fehlt sie
+# in blind_notes und ist kein offener Fund.
 [op.evaluate_blind_read]
 do = "evaluate_blind_read"
 input = [
@@ -1166,7 +1177,7 @@ confirmed_claims = "einlesen"
 confirmed_details = "einlesen"
 questions_asked = "einlesen"
 answered_questions = { from = "answering", optional = true }
-pre_answers = { from = ["einlesen", "pre_answering", "wording_answering"], optional = true }
+pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answering"], optional = true }
 question_findings = { from = "question_check", optional = true }
 previous = { from = "einlesen", optional = true }
 bogen = ["auswahl", "previous"]
@@ -1303,8 +1314,8 @@ session = "fresh"
 template = "pruefer"
 context = [
   { use = "stelle" }, { use = "fassung" }, { use = "confirmed_claims" },
-  { use = "struck_claims" }, { use = "resume_changes" }, { use = "ergebnis" },
-  { use = "translations" },
+  { use = "struck_claims" }, { use = "resume_changes" },
+  { use = "confirmed_changes" }, { use = "ergebnis" }, { use = "translations" },
 ]
 [state.operation.input]
 stelle = "einlesen"
@@ -1315,6 +1326,8 @@ confirmed_details = "einlesen"
 # derselben Quellangabe; der Prüfer prüft, dass nichts mehr sagt als der
 # belegte Wert.
 struck_claims = "einlesen"
+# Nur die Änderungen an bestätigten Sätzen, die im Brief noch gelten.
+letter_changes = { from = "anwenden", optional = true }
 fassung = "auswahl_ablage"
 resume_changes = "auswahl_ablage"
 # Quelle und Übersetzung je übersetztem Verweis; null ohne Übersetzung.
@@ -1511,7 +1524,7 @@ context = [
   { use = "job_title" }, { use = "pre_answers" },
 ]
 [state.operation.input]
-pre_answers = { from = ["einlesen", "pre_answering", "wording_answering"], optional = true }
+pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answering"], optional = true }
 stelle = "einlesen"
 confirmed_claims = "einlesen"
 confirmed_details = "einlesen"
@@ -1604,7 +1617,7 @@ context = [
   { use = "job_title" }, { use = "pre_answers" },
 ]
 [state.operation.input]
-pre_answers = { from = ["einlesen", "pre_answering", "wording_answering"], optional = true }
+pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answering"], optional = true }
 stelle = "einlesen"
 confirmed_claims = "einlesen"
 confirmed_details = "einlesen"

@@ -7,7 +7,8 @@ Reihenfolge, ohne etwas zusammenzufassen, zu kürzen oder zu entdoppeln.
 ``restliste`` fügt beide Listen für ``ausgabe/restliste.yaml`` zusammen.
 
 Funde, die eine spätere Runde überschreibt (übrige Alarme, offene Einwände
-ohne Korrektur, die Antwort auf ``stumbles``, Einwände mit ``decided``), legt
+ohne Korrektur, die Antwort auf ``stumbles``, wenn sie an keine Korrektur
+ging, Einwände mit ``decided``), legt
 ``archive`` bis zum Neubeginn ab. ``earlier_split`` trennt sie an der
 Freigabe: Steht ein Zitat noch im Brief, in der gebauten Fassung oder in der
 Stelle oder fehlt es, bleibt der Fund offen, sonst steht er nur in der
@@ -72,8 +73,9 @@ def open_entries(letter_alarms, objections, kept, notes, decided):
 
     Reihenfolge: übrige Alarme der Fragenliste, offene Einwände des
     HR-Lesers (``doubt``, dann ``weight``), Einwände, die die Korrektur
-    stehen lässt, die Antwort auf ``stumbles`` mit allen Zitaten, zuletzt
-    Einwände mit ``decided``. Jeder Eintrag ist ``{"origin", "finding"}``.
+    stehen lässt, die Antwort auf ``stumbles`` mit allen Zitaten (fehlt in
+    ``notes``, wenn sie an eine Korrektur ging), zuletzt Einwände mit
+    ``decided``. Jeder Eintrag ist ``{"origin", "finding"}``.
     """
     ordered = sorted(objections, key=lambda o: o["kind"] != "doubt")
     entries = [
@@ -81,11 +83,11 @@ def open_entries(letter_alarms, objections, kept, notes, decided):
         for item in _alarm_items(letter_alarms)
     ]
     entries += [
-        _entry(BLIND_READER, o["text"], [o["quote"]]) for o in ordered
+        _entry(BLIND_READER, o["text"], o["quotes"]) for o in ordered
     ]
     entries += [
         _entry(
-            BLIND_READER, f"{k['text']} Grund: {k['reason']}", [k["quote"]]
+            BLIND_READER, f"{k['text']} Grund: {k['reason']}", k["quotes"]
         )
         for k in kept
     ]
@@ -155,7 +157,7 @@ def _alarm_items(letter_alarms):
 
 def _objection_items(objections):
     return [
-        _item(o["kind"], BLIND_READER, o["text"], [o["quote"]])
+        _item(o["kind"], BLIND_READER, o["text"], o["quotes"])
         for o in objections
     ]
 
@@ -174,7 +176,7 @@ def _decided_items(decided):
     return [
         _item(
             DECIDED, BLIND_READER,
-            f"{d['text']} (schon entschieden: {d['decided']})", [d["quote"]],
+            f"{d['text']} (schon entschieden: {d['decided']})", d["quotes"],
         )
         for d in decided
     ]

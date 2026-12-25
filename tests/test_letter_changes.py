@@ -20,7 +20,8 @@ BESTAETIGT = [
      "confirmed": True},
 ]
 PLAETZE = {"a": f"{GRUND} Ich mag Python.", "b": "Ich prüfe gern."}
-EINWAND = {"text": "Unverständlich.", "quote": "Er trägt mich.", "kind": "doubt"}
+EINWAND = {"text": "Unverständlich.", "quotes": ["Er trägt mich."],
+           "kind": "doubt"}
 BEFUND = "Einwand 1 eines HR-Lesers: Unverständlich. Zitat: „Er trägt mich.“"
 ALARM = "Unklar. Fundstelle im Brief: „Er trägt mich.“"
 
@@ -78,6 +79,7 @@ def test_cited_confirmed_sentence_is_reworded_and_reported(runde):
     assert aenderung == {
         "old": "Er trägt mich.", "new": "Er ist mir wichtig.",
         "findings": [befund], "confirmed": True,
+        "sentences": [{"old": "Er trägt mich.", "new": "Er ist mir wichtig."}],
     }
     assert ergebnis["protected_findings"] == []
     assert missing_confirmed(
@@ -130,7 +132,7 @@ def test_confirmed_sentence_ending_in_a_number_stands_for_itself(satz):
     daten = {
         "plaetze": {"a": f"{satz} Ich mag Python."},
         "pre_answers": [{**BESTAETIGT[0], "answer": satz}],
-        "einwand": {**EINWAND, "quote": satz},
+        "einwand": {**EINWAND, "quotes": [satz]},
     }
 
     gestrichen = _leser([(f"{satz} ", "")], **daten)
@@ -149,7 +151,7 @@ NUMMER = "Ich wurde Nummer 1. Ich mag Python."
 
 def _bestaetigt(text, zitat, ersetzung):
     return _leser(
-        [ersetzung], einwand={**EINWAND, "quote": zitat},
+        [ersetzung], einwand={**EINWAND, "quotes": [zitat]},
         plaetze={"a": text, "b": "Ich prüfe gern."},
         pre_answers=[{**BESTAETIGT[0], "answer": text}],
     )
@@ -255,9 +257,9 @@ def test_after_a_hint_every_applied_replacement_is_reported():
     alle = ["„Ich mag Python.“ ist unbelegt."]
     assert ergebnis["letter_changes"] == [
         {"old": "Ich prüfe gern.", "new": "Ich prüfe genau.",
-         "findings": alle, "confirmed": False},
+         "findings": alle, "confirmed": False, "sentences": []},
         {"old": "Ich mag Python.", "new": "Ich nutze Python.",
-         "findings": alle, "confirmed": False},
+         "findings": alle, "confirmed": False, "sentences": []},
     ]
 
 

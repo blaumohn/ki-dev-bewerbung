@@ -21,6 +21,8 @@ from .laufsprache import sprache_pruefen
 
 # Die fünf Antwortfelder von Auswahl und Brief, wie sie in ``data`` stehen.
 FELDER = ("vorschlag", "bogen", "lebenslauf", "plaetze", "email")
+# Aus ``data``, wenn vorhanden; die Form prüft ``previous_pruefen``.
+OPTIONAL_FIELDS = ("pre_answers",)
 
 _RECORD = {
     "type": "object", "description": "Objekt erwartet",
@@ -71,6 +73,8 @@ def frueher_lesen(
 
     Ohne ``hinweis`` prüft der neue Lauf nur (``--nur-pruefen``), mit
     ``brief`` (``--brief``) den Text dieser Datei; er muss zum Bogen passen.
+    Die Antworten auf die Vorabfragen (``pre_answers``) kommen immer mit; ein
+    älterer Datensatz hat keine.
 
     Prüft alles, bevor der Aufrufer etwas anlegt; ein Fehler nennt die
     Datei oder den Feldpfad, nie einen Wert.
@@ -93,6 +97,7 @@ def frueher_lesen(
     text = None if brief is None else _brief_lesen(Path(brief))
     previous = {
         **{name: daten[name] for name in FELDER},
+        **{name: daten[name] for name in OPTIONAL_FIELDS if name in daten},
         "sprache": sprache,
         **_einstieg(nummer, hinweis, select, brief, text),
     }

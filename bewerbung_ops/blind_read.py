@@ -3,8 +3,9 @@
 Die Rolle ``blind_reader`` liest Stelle, fertiges Anschreiben und
 Lebenslauf und beantwortet die offenen Fragen aus ``blind_questions.yaml``
 mit Text und Zitaten. ``evaluate_blind_read`` prüft die Antwort und macht
-die Eindrücke für die Freigabe; sie sind keine Befunde. Daneben nennt der
-Leser Einwände (``objections``), je mit ``kind``: ``doubt`` lässt beim
+die Eindrücke für die Freigabe; sie sind keine Befunde, außer der Antwort
+auf ``stumbles``: Zitiert sie den Brief, zählt sie als weiterer offener
+Einwand (``_stumbles_objections``). Daneben nennt der Leser Einwände (``objections``), je mit ``kind``: ``doubt`` lässt beim
 Einladen zögern, ``weight`` nennt einen entbehrlichen Satz, braucht ein
 Zitat und kommt höchstens ``MAX_WEIGHT_OBJECTIONS``-mal je Antwort vor.
 Ein offener Einwand (``decided`` null) geht, solange ``reader_rounds`` eine
@@ -18,7 +19,7 @@ from pathlib import Path
 import yaml
 
 from .confirmed_text import confirmed_texts, marked_finding
-from .findings import BLIND_READER, archive, sent
+from .findings import BLIND_READER, STUMBLES, archive, sent
 from .quotes import fassung_texts, normalized
 from .reader_limits import QUESTION_LIMIT_SCHEMA
 from .routing import route
@@ -47,6 +48,8 @@ WEIGHT = "weight"
 MAX_WEIGHT_OBJECTIONS = 3
 # Kennzeichen im Befund zu ``weight``; korrektur.txt erklärt es.
 _WEIGHT_MARK = "(Gewicht)"
+# Ebenso im Befund aus der Antwort auf ``stumbles``.
+_STUMBLES_MARK = "(Stolperstellen)"
 _WEIGHT_FINDING = re.compile(rf"Einwand \d+ {re.escape(_WEIGHT_MARK)} ")
 
 _IS_WEIGHT = {"required": ["kind"], "properties": {"kind": {"const": WEIGHT}}}
@@ -136,12 +139,15 @@ def evaluate_blind_read(context):
     ``reader_rounds_used`` kleiner als ``reader_rounds``, gehen sie als
     ``brief_befunde`` (auch ``reader_findings``) in die Korrektur: Das
     Ereignis ist ``ueberarbeiten`` (immer der Schreiber), und beide Zähler
-    wachsen; die Befunde kommen an ``sent_to_correction``. Eindrücke und
+    wachsen; die Befunde kommen an ``sent_to_correction``. Die Antwort auf
+    ``stumbles`` geht mit, auch allein, wenn mindestens eines ihrer Zitate
+    im Anschreiben steht: als letzter Einwand mit allen Zitaten von dort.
+    Dann fehlt sie in ``blind_notes`` und ist kein offener Fund. Eindrücke und
     Einwände mit ``decided`` der vorigen Runde, die diese ersetzt, und die
     offenen Einwände, die an keine Korrektur gehen, legt
     ``earlier_findings`` ab.
 
-    Trifft das Zitat eines Einwands einen bestätigten Text aus
+    Trifft ein Zitat eines Einwands einen bestätigten Text aus
     ``pre_answers`` oder folgt die Lesung einem Hinweis
     (``after_letter_hint``), sagt ein Vermerk am Befund, was die Korrektur
     darf (``confirmed_text.marked_finding``).
@@ -155,15 +161,15 @@ def evaluate_blind_read(context):
     ]
     if problems:
         return _rejected(problems, data)
+    letter = normalized(read_letter_text(context.workdir))
     texts = [
-        normalized(read_letter_text(context.workdir)),
-        *fassung_texts(data["fassung"]), normalized(data["stelle"]),
+        letter, *fassung_texts(data["fassung"]), normalized(data["stelle"]),
     ]
-    routed = _route_objections(data)
+    notes = _notes(questions, data["blind_answers"], texts)
+    routed = _route_objections(data, notes, letter)
     return {
         **routed, "blind_findings": [],
         "blind_rejections": data["blind_rejections"],
-        "blind_notes": _notes(questions, data["blind_answers"], texts),
         "earlier_findings": _archived(data, _unsent(routed)),
     }
 
@@ -220,8 +226,8 @@ def _weight_problems(objections):
     return []
 
 
-def _route_objections(data):
-    """Ereignis, Befunde und Zähler zu den offenen Einwänden."""
+def _route_objections(data, notes, letter):
+    """Ereignis, Befunde, Zähler und Eindrücke zu den offenen Einwänden."""
     offen = [
         _objection(o) for o in data["objections"] if o["decided"] is None
     ]
@@ -236,16 +242,19 @@ def _route_objections(data):
         "reader_findings": [], "runde": data["runde"],
         "reader_rounds_used": used,
         "sent_to_correction": data["sent_to_correction"],
+        "blind_notes": notes,
     }
-    if not offen or used >= data["reader_rounds"]:
+    stumbles = _stumbles_objections(notes, letter)
+    gesendet = [*offen, *stumbles]
+    if not gesendet or used >= data["reader_rounds"]:
         return result
     texts = confirmed_texts(data["pre_answers"])
     findings = [
         marked_finding(
-            _objection_finding(n, o), o["quote"], texts,
+            _objection_finding(n, o), o["quotes"], texts,
             data["after_letter_hint"],
         )
-        for n, o in enumerate(offen, 1)
+        for n, o in enumerate(gesendet, 1)
     ]
     routing = route(
         [{"ziel": "brief", "befund": f} for f in findings],
@@ -259,23 +268,43 @@ def _route_objections(data):
         "sent_to_correction": sent(
             data["sent_to_correction"], BLIND_READER, findings
         ),
+        "blind_objections": gesendet,
+        "blind_notes": [
+            n for n in notes if not (stumbles and n["id"] == STUMBLES)
+        ],
     }
 
 
 def _objection(objection):
+    quote = objection["quote"]
     return {
-        "text": objection["text"], "quote": objection["quote"],
+        "text": objection["text"], "quotes": [quote] if quote.strip() else [],
         "kind": objection["kind"],
     }
 
 
+def _stumbles_objections(notes, letter):
+    """Die Antwort auf ``stumbles`` als Einwand, wenn sie den Brief zitiert.
+
+    Ohne Zitat aus ``letter`` leer. Zitate nur aus Lebenslauf oder Stelle
+    lässt der Einwand weg: Die Korrektur ändert nur den Brief.
+    """
+    return [
+        {"text": note["text"], "quotes": quotes, "kind": STUMBLES}
+        for note in notes if note["id"] == STUMBLES
+        if (quotes := [
+            q["quote"] for q in note["quotes"] if _found(q["quote"], [letter])
+        ])
+    ]
+
+
 def _objection_finding(number, objection):
-    """Befund zum Brief mit Nummer für ``kept`` und, falls da, Zitat."""
-    mark = f" {_WEIGHT_MARK}" if objection["kind"] == WEIGHT else ""
+    """Befund zum Brief mit Nummer für ``kept`` und jedem Zitat."""
+    marks = {WEIGHT: f" {_WEIGHT_MARK}", STUMBLES: f" {_STUMBLES_MARK}"}
+    mark = marks.get(objection["kind"], "")
     text = normalized(objection["text"])
-    finding = f"Einwand {number}{mark} eines HR-Lesers: {text}"
-    quote = normalized(objection["quote"])
-    return f"{finding} Zitat: „{quote}“" if quote else finding
+    quotes = [f" Zitat: „{normalized(q)}“" for q in objection["quotes"]]
+    return f"Einwand {number}{mark} eines HR-Lesers: {text}{''.join(quotes)}"
 
 
 def is_weight_finding(finding):

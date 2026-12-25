@@ -222,9 +222,8 @@ def test_limit_counts_over_all_rounds_of_the_run(fall):
         ([(3, ANTWORT)], "- Die Nummer 3 gibt es nicht"),
         ([(1, ANTWORT), (3, "Noch.")], "- Die Nummer 3 gibt es nicht"),
         ([(1, ANTWORT), (1, "Anders.")], "- Die Nummer 1 steht mehrfach"),
-        ([(1.0, ANTWORT)], "- Die Nummern müssen ganze Zahlen"),
     ],
-    ids=["unbekannt", "mit-gültiger", "doppelt", "ganzzahliger-float"],
+    ids=["unbekannt", "mit-gültiger", "doppelt"],
 )
 def test_invalid_number_writes_nothing_and_asks_again(
     fall, antworten, meldung,
@@ -242,13 +241,30 @@ def test_invalid_number_writes_nothing_and_asks_again(
     assert _entries(fall) == [{"text": ANTWORT}]
 
 
-def _reject(fall, antwort):
-    ergebnis = subprocess.run(
+def _resume(fall, antwort):
+    """``resume`` mit beliebigem Exitcode."""
+    return subprocess.run(
         ["ki-dev", "-f", str(ABLAUF), "resume", "lauf",
          "--answer", json.dumps(antwort), "--runs-dir", str(fall.laeufe)],
         cwd=fall.ordner, env=fall.env, capture_output=True, text=True,
         check=False, timeout=120,
     )
+
+
+def test_integral_float_number_writes_nothing_and_run_stays(fall):
+    _ask(fall, _frage(FRAGE), _brief(ERSTER_BRIEF))
+
+    # Je nach Stand weist schon ki-dev die Nummer ab oder erst das Paket.
+    _resume(fall, _gut(number=1.0))
+
+    assert _state(fall.rufe("status", "lauf")) == ("awaiting_input", "question")
+    assert not fall.confirmed_file.parent.exists()
+    assert _answer(fall, (1, ANTWORT))["state"] == "freigabe"
+    assert _entries(fall) == [{"text": ANTWORT}]
+
+
+def _reject(fall, antwort):
+    ergebnis = _resume(fall, antwort)
     assert ergebnis.returncode != 0
     assert "answers" in ergebnis.stdout + ergebnis.stderr
 

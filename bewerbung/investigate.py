@@ -13,6 +13,7 @@ schon gestarteten Lauf, etwa nach ``ki-dev resume``.
 import json
 import os
 import shlex
+import tomllib
 from pathlib import Path
 
 from bewerbung_ops.entry_files import write_entries
@@ -38,6 +39,8 @@ FINISHED = "finished"
 # für Abläufe, deren Rollen Beads lesen.
 FIELD_LIMIT = 8000
 LIMITED_FIELDS = ("description", "design", "acceptance_criteria", "notes")
+# Inhalt von .ki-dev/config.toml im Basis-Repo: keine Leitlinien.
+GUIDELINES_CONFIG = "[guidelines]\nsources = []\n"
 GOAL = (
     "Ziel: Aussagen über den eigenen Beitrag des Bewerbers (was er selbst "
     "entworfen, entschieden oder geprüft hat), jede mit Fundstelle und "
@@ -208,7 +211,12 @@ def next_number(orte):
 
 
 def _prepare_base(programs, base):
-    """Hauptzweig, Feldgrenzen und Leitlinien, die ki-dev beim Start prüft."""
+    """Hauptzweig, Feldgrenzen und Leitlinien, die ki-dev beim Start prüft.
+
+    Ab dem ki-dev-Stand 254dc98 setzt ``workdir init`` das alles selbst.
+    Ist nur noch dieser Stand im Einsatz, kann die Funktion samt
+    ``_ensure_guidelines_config`` und den Konstanten dafür entfallen.
+    """
     programs.rufe(
         "git", "-c", "core.hooksPath=/dev/null", "-C", str(base),
         "branch", "-M", ZWEIG.removeprefix("refs/heads/"),
@@ -221,9 +229,24 @@ def _prepare_base(programs, base):
         )
     programs.rufe("bd", "config", "set", "validation.max-chars", "error",
                   **beads)
-    config = base / ".ki-dev" / "config.toml"
-    config.parent.mkdir()
-    config.write_text("[guidelines]\nsources = []\n", "utf-8")
+    _ensure_guidelines_config(base / ".ki-dev" / "config.toml")
+
+
+def _ensure_guidelines_config(config):
+    """``config`` anlegen; eine vorhandene muss dasselbe sagen und bleibt."""
+    config.parent.mkdir(exist_ok=True)
+    if not os.path.lexists(config):
+        config.write_text(GUIDELINES_CONFIG, "utf-8")
+        return
+    try:
+        found = tomllib.loads(config.read_text("utf-8"))
+    except ValueError as error:
+        raise StartFehler(f"{config}: kein gültiges TOML") from error
+    if found != tomllib.loads(GUIDELINES_CONFIG):
+        raise StartFehler(
+            f"{config}: anderer Inhalt als erwartet (nur [guidelines] mit "
+            "sources = []); nichts überschrieben"
+        )
 
 
 def _describe(programs, base, bead, question, sources):

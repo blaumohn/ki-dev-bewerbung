@@ -20,7 +20,7 @@ from bewerbung_ops.confirmed_entries import CONFIRMED_SCHEMA
 from bewerbung_ops.validierung import pruefen
 
 ERSATZ = '''\
-import json, os, sys, tomllib
+import json, os, shutil, subprocess, sys, tomllib
 from pathlib import Path
 
 args = sys.argv[1:]
@@ -52,6 +52,15 @@ elif args[:1] == ["-f"] and args[2:3] == ["resume"]:
     stelle = args.index("--profile") + 1
     (ablage / "resume-profil").write_text(args[stelle], "utf-8")
     args[stelle] = str(ablage / "mock.toml")
+elif args[:2] == ["workdir", "init"] and "ERSATZ_CONFIG" in os.environ:
+    # Wie der alte (leer) oder der neue ki-dev-Stand, gleich welcher da ist.
+    subprocess.run([os.environ["ERSATZ_KI_DEV"], *args], check=True)
+    ordner = Path(args[2], ".ki-dev")
+    shutil.rmtree(ordner, ignore_errors=True)
+    if os.environ["ERSATZ_CONFIG"]:
+        ordner.mkdir()
+        (ordner / "config.toml").write_text(os.environ["ERSATZ_CONFIG"])
+    sys.exit()
 os.execv(os.environ["ERSATZ_KI_DEV"], ["ki-dev", *args])
 '''
 
@@ -104,11 +113,11 @@ class Untersucher(Anwender):
         zeilen = [f'q{n} = "{o}"' for n, o in enumerate(ordner)]
         self.schreibe("config.toml", "\n".join([text, "[quellen]", *zeilen, ""]))
 
-    def untersuche(self, worker, review=(PASS,)):
+    def untersuche(self, worker, review=(PASS,), **env):
         return self.rufe(
             "untersuchen", "Was hat er selbst entworfen?",
             ERSATZ_WORKER=json.dumps([json.dumps(a) for a in worker]),
-            ERSATZ_REVIEW=json.dumps([json.dumps(a) for a in review]),
+            ERSATZ_REVIEW=json.dumps([json.dumps(a) for a in review]), **env,
         )
 
     def weiter(self, nummer):

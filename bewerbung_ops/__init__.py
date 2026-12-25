@@ -156,7 +156,8 @@ def auswahl_ablegen(context):
             "event": "korrektur" if gefunden else "translate",
             "auswahl_befunde": gefunden,
             "fassung": None, "runde": 0, "sprache": sprache,
-            "resume_changes": [], "job_title": None, **letter_check_reset(),
+            "resume_changes": [], "job_title": None,
+            **letter_check_reset(daten["letter_changes"]),
             **_uebersetzung_aus(None, anfrage),
             "language_quote": None if gefunden else daten["language_quote"],
         }
@@ -166,7 +167,8 @@ def auswahl_ablegen(context):
         "fassung": gebaut,
         "runde": 0, "sprache": sprache, "resume_changes": bericht,
         "job_title": given_title(daten["bewerbung"]),
-        **letter_check_reset(), **_uebersetzung_aus(uebersetzung, None),
+        **letter_check_reset(daten["letter_changes"]),
+        **_uebersetzung_aus(uebersetzung, None),
         "language_quote": daten["language_quote"],
     }
 
@@ -310,9 +312,9 @@ def remember_letter_hint(context):
     Mit Bogen legt es den Hinweis wie ``merken`` ab, gibt alle Hinweise
     weiter und setzt den Zähler der Korrekturrunden auf 0: Er beginnt
     sonst nur mit einer Auswahl neu, ebenso der Zähler der Fragenliste
-    zum Brief (Ereignis ``gemerkt``). Bis zur nächsten Auswahl gehen
-    Einwände und Alarme dann an die Freigabe statt in die Korrektur
-    (``after_letter_hint``). Ohne Bogen
+    zum Brief (Ereignis ``gemerkt``). Bis zur nächsten Auswahl streicht
+    eine Korrektur nach Einwänden und Alarmen dann keinen Satz ersatzlos,
+    und die Freigabe nennt jede Ersetzung (``after_letter_hint``). Ohne Bogen
     gibt es keinen Brief zu ändern: Es legt nichts ab, lässt ``runde``
     und ``hinweise`` unverändert (die Hinweise stehen in der Datei, auch
     wenn die Laufdaten noch keine haben) und meldet in ``hint_findings``
@@ -323,12 +325,13 @@ def remember_letter_hint(context):
         return {
             "event": "no_letter", "hinweise": hinweise_lesen(context.workdir),
             "runde": daten["runde"], "hint_findings": [KEIN_BRIEF_HINWEIS],
-            **letter_check_reset(),
+            **letter_check_reset(daten["letter_changes"]),
         }
     gesammelt = hinweise_merken(context.workdir, daten["hinweis"])
     return {
         "event": "gemerkt", "hinweise": gesammelt, "runde": 0,
-        "hint_findings": [], **letter_check_reset(), "after_letter_hint": True,
+        "hint_findings": [], **letter_check_reset(daten["letter_changes"]),
+        "after_letter_hint": True,
     }
 
 

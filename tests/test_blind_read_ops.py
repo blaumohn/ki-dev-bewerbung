@@ -28,7 +28,6 @@ _OHNE_RUNDE = {
     "blind_objections": [], "brief_befunde": [], "reader_findings": [],
     "runde": 0, "reader_rounds_used": 0, "decided_objections": [],
     "sent_to_correction": [], "earlier_findings": [],
-    "protected_findings": [],
 }
 
 
@@ -52,8 +51,7 @@ def _lauf(tmp_path, antworten, rejections=0, **eingaben):
             "korrekturrunden": 1, "reader_rounds": 1, "reader_rounds_used": 0,
             "sent_to_correction": [], "blind_notes": [],
             "decided_objections": [], "earlier_findings": [],
-            "pre_answers": [], "protected_findings": [],
-            "after_letter_hint": False, **eingaben,
+            "pre_answers": [], "after_letter_hint": False, **eingaben,
         },
     ))
 
@@ -267,3 +265,12 @@ def test_a_new_answer_archives_the_notes_and_decided_of_the_last_one(tmp_path):
         "stumbles", "decided",
     ]
     assert zweite["earlier_findings"][0]["quotes"] == ["Zitat S."]
+
+
+def test_objection_after_correction_rounds_goes_to_the_writer(tmp_path):
+    einwand = {"text": "Unklar.", "quote": "", "kind": "doubt", "decided": None}
+
+    ergebnis = _lauf(tmp_path, _antworten(), objections=[einwand], runde=3)
+
+    assert (ergebnis["event"], ergebnis["runde"]) == ("ueberarbeiten", 4)
+    assert ergebnis["brief_befunde"] == ["Einwand 1 eines HR-Lesers: Unklar."]

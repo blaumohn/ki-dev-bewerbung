@@ -1,7 +1,9 @@
-"""Kontextblöcke zur Freigabe: fehlende bestätigte Texte, offene Funde ab 1.
+"""Kontextblöcke zur Freigabe: Änderungen der Korrektur, fehlende Texte, Funde.
 
 Wie ``blocks`` importiert dieses Modul kein ki_dev.
 """
+
+from .confirmed_text import CONFIRMED_MARK
 
 HEADING = "## Offene Funde"
 REMARK = (
@@ -15,8 +17,38 @@ REMARK = (
 MISSING_HEADING = "## Bestätigte Texte, die nicht im Brief stehen"
 MISSING_REMARK = (
     "Diese Antworten hast du vor dem Schreiben bestätigt; der Brief enthält "
-    "sie nicht wörtlich."
+    "sie nicht wörtlich. Hat die Korrektur einen Satz geändert, steht hier "
+    "sein neuer Wortlaut."
 )
+
+CHANGES_HEADING = "## Von der Korrektur geänderte Sätze"
+CHANGES_REMARK = (
+    "Die Korrektur hat diese Sätze nach einem Befund umformuliert. Bei "
+    "„vom Bewerber bestätigt“ hattest du den alten Wortlaut bestätigt; in "
+    "diesem Lauf gilt jetzt der neue. Deine abgelegten Antworten behalten den "
+    "alten."
+)
+
+
+def letter_changes(turn):
+    """Je Änderung der Korrektur alter und neuer Wortlaut und der Befund dazu.
+
+    Ohne Änderung fehlt der Abschnitt.
+    """
+    changes = turn.data.get("letter_changes")
+    if not changes:
+        return []
+    zeilen = ["", CHANGES_HEADING, "", CHANGES_REMARK]
+    for number, change in enumerate(changes, 1):
+        mark = CONFIRMED_MARK if change["confirmed"] else ""
+        zeilen += [
+            "", f"Änderung {number}{mark}:",
+            "Alt:", *_indented(change["old"]),
+            "Neu:", *_indented(change["new"] or "(gestrichen)"),
+        ]
+        for finding in change["findings"]:
+            zeilen += ["Befund:", *_indented(finding)]
+    return zeilen
 
 
 def missing_confirmed(turn):

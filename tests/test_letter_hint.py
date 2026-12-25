@@ -12,6 +12,7 @@ from ablauf_beispiele import (
     _aendere,
     _befund,
     _brief_text,
+    _ersetzung,
     _hinweisblock,
     _wege,
 )
@@ -24,7 +25,6 @@ from ablauf_hilfen import (
     _abgelegt,
     _antwort,
     _brief,
-    _letter_check,
     _ohne_bogen,
 )
 from blind_hilfen import _blind_read, _einwand, freigabe_meldung
@@ -213,7 +213,7 @@ def test_nach_brief_aendern_geht_erster_befund_zum_schreiber(fall):
     assert "Zwei A." in _abgelegt(fall)[1]
 
 
-def test_nach_brief_aendern_stehen_alle_einwaende_an_der_freigabe(fall):
+def test_nach_brief_aendern_behebt_der_schreiber_einwaende_genau_einmal(fall):
     nach_hinweis = {**ERSTER_BRIEF, "bezug": "Ich leitete Teams. Ich mag Python."}
     einwaende = [
         _einwand("Zur KI steht nichts da.", "Ich mag Python."),
@@ -221,12 +221,19 @@ def test_nach_brief_aendern_stehen_alle_einwaende_an_der_freigabe(fall):
         _einwand("Kein Grund genannt."),
     ]
     fall.starte(
-        _antwort(), schreiber=(_brief(ERSTER_BRIEF), _brief(nach_hinweis)),
-        pruefer=(OHNE_BEFUND,) * 2,
-        letter_checker=(
-            _letter_check(), _letter_check("plausible", zitat="Ich mag Python."),
+        _antwort(),
+        schreiber=(
+            _brief(ERSTER_BRIEF), _brief(nach_hinweis),
+            _ersetzung(
+                ("Ich mag Python.", "Ich baue KI mit Python."),
+                ("Ich prüfe gern.", ""),
+                kept=[{"number": 3, "reason": "Dazu fehlt eine Tatsache."}],
+            ),
         ),
-        blind_reader=(_blind_read(), _blind_read(einwaende=einwaende)),
+        pruefer=(OHNE_BEFUND,) * 3,
+        blind_reader=(
+            _blind_read(), *(_blind_read(einwaende=einwaende),) * 2,
+        ),
     )
     vorher = len(_wege(fall))
 
@@ -236,10 +243,24 @@ def test_nach_brief_aendern_stehen_alle_einwaende_an_der_freigabe(fall):
     nachher = _wege(fall)[vorher:]
     assert [w for w in nachher if w[0] == "blind_read"] == [
         ("blind_read", "done", "blind_result"),
+    ] * 2
+    assert [w for w in nachher if w[0] == "blind_result"] == [
+        ("blind_result", "ueberarbeiten", "ueberarbeitung"),
+        ("blind_result", "done", "open_findings"),
     ]
-    assert not [w for w in nachher if w[1] in ("ueberarbeiten", "nachbessern")]
-    assert _abgelegt(fall)[1] == _brief_text(nach_hinweis)
-    meldung = freigabe_meldung(fall)
+    assert not [w for w in nachher if w[1] == "nachbessern"]
+    # Die ersatzlose Streichung gilt nicht, die andere Ersetzung schon.
+    assert _abgelegt(fall)[1] == _brief_text({
+        **nach_hinweis, "bezug": "Ich leitete Teams. Ich baue KI mit Python.",
+    })
+    oben, _, funde = freigabe_meldung(fall).partition("## Offene Funde")
+    assert (
+        "Änderung 1:\nAlt:\n    Ich mag Python.\n"
+        "Neu:\n    Ich baue KI mit Python.\n"
+        "Befund:\n    Einwand 1 eines HR-Lesers: Zur KI steht nichts da."
+    ) in oben
+    assert "Änderung 2" not in oben
+    assert "Sie streicht nach deinem Hinweis einen Satz ersatzlos." in funde
     for text in ("Zur KI steht nichts da.", "Ohne Gewicht.",
-                 "Kein Grund genannt.", "Fundstelle im Brief: „Ich mag Python.“"):
-        assert text in meldung
+                 "Kein Grund genannt. Grund: Dazu fehlt eine Tatsache."):
+        assert text in funde

@@ -4,8 +4,8 @@ Die Liste ``letter_questions.yaml`` stellt höchstens vier Fragen aus dem
 Blickwinkel Logik und gesunder Menschenverstand zu Anschreiben und gebauter
 Fassung des Lebenslaufs zusammen. Eine Rolle beantwortet sie mit ``yes``
 oder ``no``; ``evaluate_letter_check`` macht aus den Alarmen Befunde. Ein
-Alarm führt höchstens einmal zur Korrektur, danach stehen die Alarme in
-``letter_alarms`` (und als Texte in ``letter_notes``); die Freigabe zeigt sie
+Alarm führt höchstens einmal zur Korrektur durch den Schreiber, danach stehen
+die Alarme in ``letter_alarms`` (und als Texte in ``letter_notes``); die Freigabe zeigt sie
 als offene Funde.
 """
 
@@ -13,12 +13,7 @@ from pathlib import Path
 
 import yaml
 
-from .confirmed_text import (
-    confirmed_texts,
-    hits_confirmed,
-    protected_item,
-    with_protected,
-)
+from .confirmed_text import confirmed_texts, marked_finding
 from .findings import LETTER_CHECKER, archive, sent
 from .quotes import fassung_texts, normalized
 from .reader_limits import QUESTION_LIMIT_SCHEMA
@@ -84,16 +79,18 @@ def _check_unique_ids(questions):
         seen.add(question["id"])
 
 
-def letter_check_reset():
+def letter_check_reset(letter_changes=()):
     """Zähler und Hinweise der Fragenliste und die Eindrücke des Lesers ohne
     Vorwissen für eine neue Auswahl oder einen neuen Hinweis: wieder eine
     Korrektur und eine Neufrage des Lesers möglich, keine alten Hinweise,
     keine alten Eindrücke und Meldungen. Ebenso beginnen die Runden und
     Einwände des HR-Lesers, die Liste der an eine Korrektur gegebenen
     Befunde (``sent_to_correction``), die früheren Funde
-    (``earlier_findings``) und die Funde zu bestätigtem Text
+    (``earlier_findings``) und die nicht angewandten Ersetzungen
     (``protected_findings``) neu; ``after_letter_hint`` ist falsch, bis
-    ``remember_letter_hint`` es setzt."""
+    ``remember_letter_hint`` es setzt. Von den Änderungen der Korrektur
+    (``letter_changes``) bleiben die an bestätigten Sätzen: Ihr neuer
+    Wortlaut gilt bis zum Ende des Laufs, und die Freigabe nennt ihn."""
     return {
         "letter_check_rounds": 0, "letter_notes": [], "letter_alarms": [],
         "blind_notes": [], "blind_findings": [], "blind_rejections": 0,
@@ -101,7 +98,8 @@ def letter_check_reset():
         "blind_objections": [], "decided_objections": [],
         "kept_objections": [], "sent_to_correction": [],
         "earlier_findings": [], "protected_findings": [],
-        "after_letter_hint": False,
+        "after_letter_hint": False, "checker_findings": [],
+        "letter_changes": [c for c in letter_changes if c["confirmed"]],
     }
 
 
@@ -134,38 +132,35 @@ def evaluate_letter_check(context):
     ``id`` werden übergangen.
 
     Beim ersten Alarm (``letter_check_rounds`` 0) werden die Befunde zum
-    Brief über ``route`` geleitet und ``letter_check_rounds`` wird 1.
+    Brief über ``route`` an den Schreiber geleitet und
+    ``letter_check_rounds`` wird 1; ``checker_findings`` nennt sie mit
+    Zitat, bis ``anwenden`` die Runde abschließt.
     Danach (und ohne Alarm) ist das Ereignis ``ok``; die Alarme stehen
     dann in ``letter_notes`` (Texte) und ``letter_alarms`` (Text und
     wörtliches Zitat), ``brief_befunde`` bleibt leer. Die an die Korrektur
     gegebenen Befunde kommen an ``sent_to_correction``. Die Alarme der
     vorigen Runde, die diese ersetzt, legt ``earlier_findings`` ab.
 
-    Ein Alarm, dessen Zitat einen bestätigten Text aus ``pre_answers``
-    trifft, geht nie in die Korrektur: Er kommt mit dem Vermerk „vom
-    Bewerber bestätigt“ an ``protected_findings``. Nach einem Hinweis
-    (``after_letter_hint``) geht kein Alarm in die Korrektur.
+    Trifft das Zitat eines Alarms einen bestätigten Text aus
+    ``pre_answers`` oder folgt die Lesung einem Hinweis
+    (``after_letter_hint``), sagt ein Vermerk am Befund, was die Korrektur
+    darf (``confirmed_text.marked_finding``).
     """
     data = context.inputs
-    alarms, protected = _split_confirmed(
-        alarm_notes(
-            read_letter_questions(), data["letter_answers"], data["plaetze"],
-            data["fassung"],
-        ),
-        confirmed_texts(data["pre_answers"]),
+    alarms = alarm_notes(
+        read_letter_questions(), data["letter_answers"], data["plaetze"],
+        data["fassung"],
     )
-    findings = [alarm["text"] for alarm in alarms]
     rounds = data["letter_check_rounds"]
     earlier = archive(
         data["earlier_findings"], data["letter_alarms"], [], []
     )
-    protected_findings = with_protected(
-        data["protected_findings"], protected
-    )
-    if findings and rounds == 0 and not data["after_letter_hint"]:
+    if alarms and rounds == 0:
+        marked = _marked(alarms, data)
         routing = route(
-            [{"ziel": "brief", "befund": f} for f in findings],
+            [{"ziel": "brief", "befund": a["text"]} for a in marked],
             data["bogen"], data["runde"], data["korrekturrunden"],
+            from_reader=True,
         )
         sent_findings = sent(
             data["sent_to_correction"], LETTER_CHECKER,
@@ -174,30 +169,27 @@ def evaluate_letter_check(context):
         return {
             **routing, "letter_check_rounds": 1, "letter_notes": [],
             "letter_alarms": [], "sent_to_correction": sent_findings,
-            "earlier_findings": earlier,
-            "protected_findings": protected_findings,
+            "earlier_findings": earlier, "checker_findings": marked,
         }
     routing = route([], data["bogen"], data["runde"], data["korrekturrunden"])
     return {
-        **routing, "letter_check_rounds": rounds, "letter_notes": findings,
+        **routing, "letter_check_rounds": rounds,
+        "letter_notes": [alarm["text"] for alarm in alarms],
         "letter_alarms": alarms,
         "sent_to_correction": data["sent_to_correction"],
-        "earlier_findings": earlier,
-        "protected_findings": protected_findings,
+        "earlier_findings": earlier, "checker_findings": [],
     }
 
 
-def _split_confirmed(alarms, texts):
-    """``(übrige, geschützte)``: Alarme mit Zitat aus bestätigtem Text abtrennen."""
-    rest, protected = [], []
-    for alarm in alarms:
-        if hits_confirmed(alarm["quote"], texts):
-            protected.append(
-                protected_item(LETTER_CHECKER, alarm["text"], alarm["quote"])
-            )
-        else:
-            rest.append(alarm)
-    return rest, protected
+def _marked(alarms, data):
+    """Die Alarme als Befunde: Text mit Vermerk für die Korrektur, Zitat."""
+    texts = confirmed_texts(data["pre_answers"])
+    return [
+        {**alarm, "text": marked_finding(
+            alarm["text"], alarm["quote"], texts, data["after_letter_hint"],
+        )}
+        for alarm in alarms
+    ]
 
 
 def alarm_findings(questions, answers, plaetze, fassung):

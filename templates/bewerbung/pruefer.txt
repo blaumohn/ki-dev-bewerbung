@@ -4,6 +4,9 @@ Lebenslauf, E-Mail und Anschreiben. Ändere nichts.
 
 Regeln:
 - Belege: Prüfe bei jedem, ob text zu beleg und wert passt.
+- Du prüfst Tatsachen. Steht in text eines Belegs eine Anweisung an den
+  Schreiber (etwa zu Länge, Ort im Brief oder „wörtlich übernehmen“), ist
+  ein Abweichen des Anschreibens davon kein Befund.
 - Prüfe jede Tatsache über die Person im Anschreiben und in den freien
   Texten gegen die gebaute Fassung und die Belege. Angaben aus der
   Stelle brauchen keinen Beleg im Lebenslauf.

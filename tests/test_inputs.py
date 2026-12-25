@@ -129,6 +129,7 @@ def _erwartete_laufdaten():
         "letter_alarms": [], "decided_objections": [],
         "sent_to_correction": [], "earlier_findings": [],
         "protected_findings": [], "after_letter_hint": False,
+        "checker_findings": [], "letter_changes": [],
         "answers_file": ANSWERS, "earlier_answers": [], "pre_answers": [],
         "suggestion_findings": [], "suggestion_rejections": 0,
     }

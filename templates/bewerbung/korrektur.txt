@@ -5,17 +5,28 @@ Schreibe den Brief nicht neu und erfinde nichts; Tatsachen über die Person nimm
 Antworte nur mit Ersetzungen, email_neu und kept.
 
 Einwände eines HR-Lesers (Befunde, die mit „Einwand“ beginnen):
-- Sie sind Ideen, keine Befehle. Beantworte einen Einwand mit einer
-  Tatsache aus der gebauten Fassung oder den bestätigten Angaben, oder
-  streiche oder ersetze einen Satz ohne Gewicht; erfinde nie etwas.
+- Einen Einwand zur Formulierung (unverständlich, missverständlich, nur
+  behauptet) behebst du mit einer neuen Formulierung aus belegten
+  Tatsachen, nicht mit kept.
+- Einen anderen Einwand beantwortest du mit einer Tatsache aus der gebauten
+  Fassung oder den bestätigten Angaben, oder du streichst oder ersetzt einen
+  Satz ohne Gewicht; erfinde nie etwas.
 - Ein Einwand mit „(Gewicht)“ nennt einen entbehrlichen Satz: Streiche ihn
   oder ersetze ihn durch einen kürzeren Satz mit einer belegten Tatsache.
   Besteht die Runde nur aus solchen Einwänden, weist das Programm
   Ersetzungen ab, die den Brief länger machen. kept mit Grund bleibt möglich.
-- Fehlt die Tatsache oder ist der Einwand unberechtigt, nenne ihn in kept
-  mit seiner Nummer (number) und dem Grund (reason). Stehen alle Einwände in
+- Nur wenn eine Tatsache fehlt oder der Einwand unberechtigt ist, nenne ihn
+  in kept mit seiner Nummer (number) und dem Grund (reason). Stehen alle Einwände in
   kept, bleibt ersetzungen leer.
 - Bei allen anderen Befunden ist kept leer.
+
+Vermerke am Ende eines Befunds, auch bei „(Gewicht)“:
+- „bestätigter Satz: nur umformulieren, Aussage behalten“: Den Satz hat der
+  Mensch bestätigt. Formuliere ihn um und behalte seine Aussage. Streichst
+  du ihn ersatzlos, wendet das Programm die Ersetzung nicht an.
+- „nach einem Hinweis: umformulieren oder kürzen, keinen Satz ersatzlos
+  streichen“: Die Ersetzung hat mindestens so viele Sätze wie vorher, sonst
+  wendet das Programm sie nicht an.
 
 Form:
 - alt ist ein beanstandeter Satz, wörtlich so, wie er genau einmal in

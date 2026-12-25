@@ -71,6 +71,8 @@ def test_change_after_abbreviation_or_ordinal_is_blocked(text, ersetzung):
         "brief_befunde": ["Unbelegt."], "reader_findings": [],
         "kept_objections": [], "blind_objections": [],
         "pre_answers": pre_answers, "protected_findings": [],
+        "checker_findings": [], "letter_changes": [],
+        "after_letter_hint": False,
     }))
 
     assert ergebnis["plaetze"] == plaetze
@@ -86,6 +88,8 @@ def _anwenden(ersetzungen, pre_answers=BESTAETIGT):
         "brief_befunde": ["Unbelegt."], "reader_findings": [],
         "kept_objections": [], "blind_objections": [],
         "pre_answers": pre_answers, "protected_findings": [],
+        "checker_findings": [], "letter_changes": [],
+        "after_letter_hint": False,
     }))
 
 

@@ -49,7 +49,8 @@ gekürzt; Wiederholungen sind Runden):
    `letter_check`, `ueberarbeitung` (Schreiber, nach Alarm des Brief-Lesers),
    `pruefung`, `letter_check`, `blind_read`, `nachbesserung` (Korrektor, nach
    Einwand des Lesers ohne Vorwissen), `pruefung`, `letter_check`,
-   `blind_read`, `open_findings`, `freigabe`.
+   `blind_read`, `open_findings`, `freigabe`. Den Einwand behebt inzwischen
+   der Schreiber (`ueberarbeitung`), siehe [Rollen](rollen.md#rollen-und-kosten).
 3. `freigeben` führt über `release` zum Ende (`status` `finished`).
 
 Der Prüfer meldete in allen drei Prüfungen keinen Befund (`auswertung --ok`).

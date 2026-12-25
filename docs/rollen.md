@@ -41,8 +41,9 @@ sieht nur, was sie braucht;
   derselben Quelle wie der Mensch und meldet einen Befund, wenn Brief oder
   Belege mehr sagen als der belegte Wert.
 - `korrektor`: dasselbe wie der Schreiber in einer Korrekturrunde. Er
-  übernimmt nach `korrekturrunden` Runden des Schreibers und darf ein
-  günstiges Modell sein.
+  übernimmt nach `korrekturrunden` Runden die Befunde des Prüfers (auch
+  Floskeln und Streichungen) und darf ein günstiges Modell sein. Alarme der
+  Fragenliste und Einwände des HR-Lesers behebt immer der Schreiber.
 - `uebersetzer`: nur bei Bedarf und in frischer Sitzung die Texte, die
   der Sprache der Bewerbung fehlen, je mit Verweis und Quelle:
   Sprachkarten der Fassung ohne Text der Sprache und ohne `default`, den
@@ -105,11 +106,9 @@ bei einer Fundstelle im Lebenslauf ändert der Schreiber den Brief, nicht
 den Lebenslauf. Ohne Anschreiben entfällt die Fragenliste, und der Lauf
 geht wie bisher zur Freigabe.
 
-Ein Alarm führt je Auswahl (`aendern`) **höchstens einmal** zu einer
-Korrektur, nach `brief_aendern` nie (siehe „Bestätigter Text und
-Hinweise“): Der Schreiber, nach
-`korrekturrunden` Runden der Korrektor, bekommt den Befund mit Zitat und
-ersetzt gezielt Sätze. Der Brief geht danach durch Ablage und Prüfer und
+Ein Alarm führt je Auswahl (`aendern`) und je Hinweis mit `brief_aendern`
+**höchstens einmal** zu einer Korrektur: Der Schreiber bekommt den Befund
+mit Zitat, auch nach `korrekturrunden` Runden, und ersetzt gezielt Sätze. Der Brief geht danach durch Ablage und Prüfer und
 noch einmal zur Fragenliste. Bleibt ein Alarm, korrigiert niemand weiter:
 Die Freigabe nennt ihn unter „Offene Funde“ mit Zitat, und du
 entscheidest.
@@ -155,11 +154,15 @@ hält den Lauf beim Einlesen mit Datei und Feldpfad an. Nennt der Leser eine
 unbekannte `id`, ist die Antwort abgewiesen.
 
 Ein offener Einwand (`decided` null) geht mit Zitat als Befund zum Brief in
-die Korrekturrunde, höchstens `reader_rounds` mal je Auswahl, nach
-`brief_aendern` nie; danach laufen die Kontrollen erneut. Die Korrektur beantwortet
-ihn mit einer Tatsache aus Fassung oder bestätigten Angaben, streicht oder
-ersetzt einen Satz ohne Gewicht, oder nennt ihn in `kept` mit Grund. Einen
-`weight`-Einwand beantwortet sie durch Streichen oder durch einen kürzeren
+die Korrekturrunde beim Schreiber, höchstens `reader_rounds` mal je Auswahl
+und je Hinweis mit `brief_aendern`; danach laufen die Kontrollen erneut.
+Einen Einwand zur Formulierung (unverständlich, missverständlich, nur
+behauptet) behebt der Schreiber mit einer neuen Formulierung aus belegten
+Tatsachen. Einen anderen beantwortet er mit einer Tatsache aus Fassung oder
+bestätigten Angaben, oder er streicht oder ersetzt einen Satz ohne Gewicht.
+In `kept` mit Grund kommt ein Einwand nur, wenn eine Tatsache fehlt oder er
+unberechtigt ist. Einen
+`weight`-Einwand beantwortet er durch Streichen oder durch einen kürzeren
 Satz mit einer belegten Tatsache; besteht die Runde nur aus solchen
 Einwänden und wird der Brief durch die Ersetzungen länger, weist das Programm
 die Antwort mit Meldung ab. Stehen
@@ -177,26 +180,38 @@ der früheren sind weg.
 ### Bestätigter Text und Hinweise
 
 Was du vor dem Schreiben bestätigt hast (eine bestätigte Fassung zu eigenem
-Text oder ein gewählter Vorschlag der Vorabfragen), nimmt keine Korrektur
-zurück. Eine freie Antwort ohne bestätigte Fassung ist nur eine Angabe und
+Text oder ein gewählter Vorschlag der Vorabfragen), verschwindet nicht ohne
+Meldung. Eine freie Antwort ohne bestätigte Fassung ist nur eine Angabe und
 zählt hier nicht. Verglichen wird satzweise mit vereinheitlichtem Leerraum:
 Ein Zitat trifft einen bestätigten Text, wenn es in ihm steht oder einen
 seiner Sätze enthält. Ein Punkt nach einem einzelnen Buchstaben („z. B.“),
-einer Zahl („1. März“), in einem Wort mit Punkt im Wort („u.a.“) oder nach
+einer Zahl mit höchstens zwei Ziffern („1. März“), in einem Wort mit Punkt im Wort („u.a.“) oder nach
 einer bekannten Abkürzung („Dr.“) beendet keinen Satz.
 
 - Einwände des HR-Lesers und Alarme der Fragenliste zu bestätigtem Text
-  gehen nicht in die Korrektur; sie stehen unter „Offene Funde“ mit dem
-  Vermerk „vom Bewerber bestätigt“. Die übrigen gehen wie sonst.
-- Eine Ersetzung einer Korrekturrunde, die einen bestätigten Satz ändert
-  oder entfernt, wendet das Programm nicht an; sie steht als offener Fund
-  mit demselben Vermerk. Die übrigen Ersetzungen gelten.
-- Nach `brief_aendern` laufen Fragenliste und HR-Leser bis zur nächsten
-  Auswahl wie sonst, ihre Alarme und Einwände stehen aber an der Freigabe
-  statt in einer Korrektur; der Brief bleibt so, wie der Schreiber ihn
-  nach dem Hinweis geschrieben hat. Befunde des Prüfers und die
-  Programmprüfungen gehen wie sonst in die Korrektur.
-- Vor allen Funden nennt die Freigabe jeden bestätigten Text, der nicht
+  gehen wie die übrigen in die Korrektur, mit dem Vermerk „bestätigter Satz:
+  nur umformulieren, Aussage behalten“.
+- Eine Ersetzung darf einen bestätigten Satz ändern, wenn ein Befund der
+  Runde ihn zitiert und der Platz danach nicht weniger Sätze hat. Lässt sie
+  nur einen Satz weg, ohne etwas neu zu formulieren, gilt das auch nach
+  „usw.“ oder „Nummer 1.“ als Streichung. Sonst
+  wendet das Programm sie nicht an; sie steht als offener Fund mit dem
+  Vermerk „vom Bewerber bestätigt“. Die übrigen Ersetzungen gelten.
+- Der neue Wortlaut tritt im Lauf an die Stelle des alten: Er ist ebenso
+  geschützt und gilt nicht als fehlend. Die Dateien unter `antworten/` und
+  `confirmed/` behalten den alten.
+- Nach `brief_aendern` laufen Fragenliste und HR-Leser wie sonst, auch mit
+  Korrektur. Bis zur nächsten Auswahl darf eine solche Runde aber jeden Satz
+  nur umformulieren oder kürzen: Eine Ersetzung, die einen Satz ersatzlos
+  streicht, gilt nicht und steht als offener Fund.
+- Die Freigabe nennt oben unter „Von der Korrektur geänderte Sätze“ jede
+  Änderung an einem bestätigten Satz und, nach `brief_aendern`, jede
+  angewandte Ersetzung, auch nach einem Befund des Prüfers: alter Wortlaut,
+  neuer Wortlaut und Befund. Zitiert kein Befund den Satz, stehen alle
+  Befunde der Runde da. Änderungen an bestätigten Sätzen bleiben dort bis
+  zum Ende des Laufs, die übrigen bis zu einer neuen Auswahl oder einem
+  neuen Hinweis.
+- Ebenfalls vor allen Funden nennt die Freigabe jeden bestätigten Text, der nicht
   wörtlich im Anschreiben steht, mit Frage und Wortlaut („Bestätigte Texte,
   die nicht im Brief stehen“); stehen alle drin, fehlt der Abschnitt.
 
@@ -261,8 +276,9 @@ der Ablage, und es wird nichts geschrieben.
 
 Mit Befund zum Brief zählt der Lauf eine Korrekturrunde. Solange ihre
 Zahl höchstens `korrekturrunden` aus `config.toml` ist, ersetzt der
-Schreiber die beanstandeten Sätze, danach der Korrektor; jede neue
-Auswahl beginnt wieder bei 0. Das Programm ersetzt nur die Sätze aus
+Schreiber die beanstandeten Sätze, danach bei Befunden des Prüfers, Floskeln
+und Streichungen der Korrektor; Alarme und Einwände der Leser zählen mit, gehen aber immer an den
+Schreiber. Jede neue Auswahl beginnt wieder bei 0. Das Programm ersetzt nur die Sätze aus
 `alt`; alles andere bleibt wortgleich. Jedes `alt` muss genau einmal
 wörtlich in genau einem Platz stehen, und kein `neu` enthält doppelte
 geschweifte Klammern. Sonst bleiben die Plätze unverändert, und die
@@ -278,13 +294,13 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
   Fundstelle 2;
 - jede Korrekturrunde des Prüfers: 2 (Schreiber oder Korrektor, Prüfer);
   die beiden Leser ruft erst die Prüfung ohne Befund;
-- ein Alarm der Fragenliste: eine Korrektur, also 3 mehr (Schreiber oder
-  Korrektor, Prüfer, zweiter Aufruf des Brief-Lesers); der Leser ohne
+- ein Alarm der Fragenliste: eine Korrektur, also 3 mehr (Schreiber,
+  Prüfer, zweiter Aufruf des Brief-Lesers); der Leser ohne
   Vorwissen liest erst danach, einmal; danach keine weitere Korrektur, je
-  Auswahl höchstens diese eine, nach `brief_aendern` keine;
+  Auswahl und je Hinweis mit `brief_aendern` höchstens diese eine;
 - offene Einwände des Lesers ohne Vorwissen: je Korrektur 4 mehr
-  (Schreiber oder Korrektor, Prüfer, Brief-Leser, Leser), je Auswahl
-  höchstens `reader_rounds` Korrekturen, nach `brief_aendern` keine;
+  (Schreiber, Prüfer, Brief-Leser, Leser), je Auswahl und je Hinweis mit
+  `brief_aendern` höchstens `reader_rounds` Korrekturen;
 - jeder Befund zur Auswahl: 3 (Auswahl, Schreiber, Prüfer);
 - jeder Hinweis mit `aendern`: wieder 5, dazu seine Korrekturrunden;
 - jeder Hinweis mit `brief_aendern`: 4 (Schreiber, Prüfer, Brief-Leser,

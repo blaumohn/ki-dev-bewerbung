@@ -60,8 +60,11 @@ def _alarm(zitat):
 def _lauf_mit_allen_funden(fall):
     """Alarm, behaltener, offener und entschiedener Einwand, Stolpern."""
     return fall.starte(
-        _antwort(), schreiber=(_brief(ERSTER_BRIEF), _ersetzung((ZITAT, ERSATZ))),
-        korrektor=(_ersetzung(kept=BEHALTEN),),
+        _antwort(),
+        schreiber=(
+            _brief(ERSTER_BRIEF), _ersetzung((ZITAT, ERSATZ)),
+            _ersetzung(kept=BEHALTEN),
+        ),
         pruefer=(OHNE_BEFUND,) * 4,
         letter_checker=(_alarm(ZITAT), _alarm(ERSATZ), _alarm(ERSATZ)),
         blind_reader=(_blind_read(einwaende=[KEPT]), EINDRUCK),
@@ -179,9 +182,8 @@ def test_a_new_hint_starts_the_list_anew(fall, ereignis):
         _antwort(), _antwort("Zweiter."),
         schreiber=(
             _brief(ERSTER_BRIEF), _ersetzung((ZITAT, ERSATZ)),
-            _brief(ERSTER_BRIEF),
+            _ersetzung(kept=BEHALTEN), _brief(ERSTER_BRIEF),
         ),
-        korrektor=(_ersetzung(kept=BEHALTEN),),
         pruefer=(OHNE_BEFUND,) * 6,
         letter_checker=(
             _alarm(ZITAT), _alarm(ERSATZ), _alarm(ERSATZ), _letter_check(),
@@ -299,8 +301,11 @@ def _lauf_mit_zwischenrunde(fall):
         ],
     )
     return fall.starte(
-        _antwort(), schreiber=(_brief(ERSTER_BRIEF), _ersetzung((ZITAT, ERSATZ))),
-        korrektor=(_ersetzung(("Ich prüfe gern.", "Ich teste gern.")),),
+        _antwort(),
+        schreiber=(
+            _brief(ERSTER_BRIEF), _ersetzung((ZITAT, ERSATZ)),
+            _ersetzung(("Ich prüfe gern.", "Ich teste gern.")),
+        ),
         pruefer=(OHNE_BEFUND,) * 4,
         letter_checker=(_alarm(ZITAT), _alarm(ERSATZ), _letter_check()),
         blind_reader=(erste, _blind_read(stumbles="Stolpern 2.")),

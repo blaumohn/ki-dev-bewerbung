@@ -107,11 +107,13 @@ sonst unter `~/.config/ki-dev-bewerbung/`:
   `max_zeichen = 220000` ist die Vorgabe für `--max-zeichen`, ohne
   Angabe 60000; viele Lebenslauf-Fassungen brauchen mehr.
   `korrekturrunden = 1` legt fest, wie viele Korrekturrunden der
-  Schreiber übernimmt, bevor der Korrektor folgt; eine ganze Zahl ab 0,
+  Schreiber übernimmt, bevor bei Befunden des Prüfers der Korrektor folgt
+  (Einwände und Alarme der Leser behebt immer der Schreiber); eine ganze Zahl ab 0,
   ohne Angabe 1, siehe [Rollen und Kosten](rollen.md#rollen-und-kosten). Ein
   anderer Wert bricht den Befehl ab, bevor er etwas anlegt.
   `reader_rounds = 1` legt fest, wie oft der HR-Leser mit offenen
-  Einwänden eine Korrekturrunde auslösen darf; Regel wie bei
+  Einwänden eine Korrekturrunde auslösen darf, je Auswahl und ebenso je
+  Hinweis mit `brief_aendern`; Regel wie bei
   `korrekturrunden`, ohne Angabe 1, siehe
   [Leser ohne Vorwissen](rollen.md#leser-ohne-vorwissen-und-einwände).
   Der Befehl prüft `config.toml` mit einem JSON Schema (jsonschema); die
@@ -205,8 +207,10 @@ zeigt ihn auch der Auswahl), geht aber ohne neue Auswahl direkt an den
 Schreiber: Der Lebenslauf bleibt unverändert, und es kostet einen Aufruf
 der KI weniger. Danach prüfen Programm und Prüfer wie sonst, und der Lauf
 hält wieder zur Freigabe; Alarme der Fragenliste und Einwände des
-HR-Lesers lösen bis zur nächsten Auswahl keine Korrektur aus, sondern
-stehen an der Freigabe. Der Zähler der Korrekturrunden beginnt wieder
+HR-Lesers behebt der Schreiber vorher in je einer Korrekturrunde
+(Einwände: `reader_rounds`), und die Freigabe zeigt jede Ersetzung mit altem
+und neuem Wortlaut, siehe
+[Bestätigter Text und Hinweise](rollen.md#bestätigter-text-und-hinweise). Der Zähler der Korrekturrunden beginnt wieder
 bei 0. Dieselben Grenzen gelten für den Hinweis. Gibt es kein
 Anschreiben, legt `brief_aendern` nichts ab, ruft keine KI und hält mit
 einer Meldung erneut zur Freigabe; dann hilft nur `aendern`.

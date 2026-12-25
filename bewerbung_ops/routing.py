@@ -5,14 +5,15 @@ importiert nichts aus dem Paket und kennt nur seine Eingaben.
 """
 
 
-def route(befunde, bogen, runde, korrekturrunden):
+def route(befunde, bogen, runde, korrekturrunden, from_reader=False):
     """Ereignis, Befunde je Rolle und Rundenzähler zu den ``befunde``.
 
     Ein Befund zur Auswahl geht an die Auswahl, ohne Bogen jeder Befund.
     Sonst zählen Befunde zum Brief eine Runde hoch: Solange ``runde``
     höchstens ``korrekturrunden`` ist, ändert der Schreiber gezielt
-    (``ueberarbeiten``), danach der Korrektor (``nachbessern``). Ohne
-    Befund ist das Ereignis ``ok``.
+    (``ueberarbeiten``), danach der Korrektor (``nachbessern``). Befunde
+    aus Fragenliste und HR-Lesung (``from_reader``) zählen auch eine Runde,
+    gehen aber immer an den Schreiber. Ohne Befund ist das Ereignis ``ok``.
     """
     ohne_bogen = bogen is None
     zur_auswahl = [
@@ -26,7 +27,7 @@ def route(befunde, bogen, runde, korrekturrunden):
         ereignis = "zur_auswahl"
     elif zum_brief:
         runde += 1
-        ereignis = korrekturrolle(runde, korrekturrunden)
+        ereignis = korrekturrolle(runde, korrekturrunden, from_reader)
     else:
         ereignis = "ok"
     return {
@@ -35,6 +36,11 @@ def route(befunde, bogen, runde, korrekturrunden):
     }
 
 
-def korrekturrolle(runde, korrekturrunden):
-    """Ereignis zur Rolle der Runde: Schreiber oder Korrektor."""
-    return "ueberarbeiten" if runde <= korrekturrunden else "nachbessern"
+def korrekturrolle(runde, korrekturrunden, from_reader=False):
+    """Ereignis zur Rolle der Runde: Schreiber oder Korrektor.
+
+    Einwände und Alarme (``from_reader``) behebt immer der Schreiber.
+    """
+    if from_reader or runde <= korrekturrunden:
+        return "ueberarbeiten"
+    return "nachbessern"

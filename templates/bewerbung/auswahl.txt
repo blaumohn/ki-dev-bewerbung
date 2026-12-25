@@ -8,7 +8,8 @@ gewählten Bogen.
 Regeln:
 - Nenne in vorschlag.aussagen höchstens fünf Belege: die stärksten zu
   den wichtigsten Anforderungen der Stelle. Je Beleg:
-  - text: die Aussage in einem Satz,
+  - text: die Aussage in einem Satz; nur die Aussage, keine Anweisung an
+    den Schreiber (etwa zu Länge, Ort im Brief oder „wörtlich übernehmen“),
   - beleg: Datei und Weg zum Eintrag in den Lebenslauf-Daten, wie ein
     Verweis; Listen zählen ab 0, etwa lebenslauf:liste.0.feld,
   - wert: genau den Wert dieses Eintrags. Erlaubt ist nur ein einzelner

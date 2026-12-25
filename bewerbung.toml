@@ -6,7 +6,8 @@
 # Plätze. Ein Prüfer liest das Ergebnis gegen Fassung und Belege. Seine
 # Befunde zum Brief behebt eine Korrekturrunde mit gezielten Ersetzungen:
 # erst der Schreiber, nach korrekturrunden Runden der günstigere
-# Korrektor. Auch eine Floskel aus anschreiben/<sprache>/floskeln.txt in
+# Korrektor; Alarme und Einwände der beiden Leser behebt immer der
+# Schreiber. Auch eine Floskel aus anschreiben/<sprache>/floskeln.txt in
 # einem gefüllten Platz erkennt schon die Ablage des Briefs ohne KI und
 # schickt sie in diese Runde. Eine unbelegte Aussage ersetzt niemand
 # still: Die Freigabe nennt sie, der Mensch bestätigt mit ihrer Nummer;
@@ -41,15 +42,19 @@
 # Daneben nennt der Leser Einwände (kind doubt: zögert beim Einladen;
 # weight: entbehrlicher Satz): Ein offener geht, höchstens
 # reader_rounds mal je Auswahl, in die Korrekturrunde;
-# danach steht er in der Freigabe. Nach brief_aendern (after_letter_hint)
-# bis zur nächsten Auswahl gehen Alarme und Einwände nie in die Korrektur,
-# sondern an die Freigabe. Bestätigter Text aus pre_answers (bestätigte
-# Fassung oder gewählter Vorschlag, confirmed) bleibt im Brief: Einwände
-# und Alarme, deren Zitat ihn trifft, und Ersetzungen, die einen seiner
-# Sätze ändern oder entfernen, gehen als protected_findings mit dem Vermerk
-# „vom Bewerber bestätigt“ an die Freigabe; die übrigen Ersetzungen gelten.
-# Vor allen Funden nennt die Freigabe bestätigte Texte, die nicht wörtlich
-# im Anschreiben stehen (missing_confirmed). Kein Fund einer prüfenden Rolle geht
+# danach steht er in der Freigabe. Beides gilt auch nach brief_aendern.
+# Bestätigter Text aus pre_answers (bestätigte Fassung oder gewählter
+# Vorschlag, confirmed) verschwindet nicht ohne Meldung: Eine Ersetzung darf
+# einen seiner Sätze umformulieren, wenn ein Befund der Runde ihn zitiert;
+# der neue Wortlaut tritt dann in pre_answers an die Stelle des alten. Ohne
+# Befund oder ersatzlos gestrichen gilt sie nicht und geht als
+# protected_findings mit dem Vermerk „vom Bewerber bestätigt“ an die
+# Freigabe; die übrigen Ersetzungen gelten. Nach brief_aendern
+# (after_letter_hint) bis zur nächsten Auswahl streicht eine Runde aus
+# Alarmen oder Einwänden keinen Satz ersatzlos. Vor allen Funden nennt die
+# Freigabe alten und neuen Wortlaut jeder Änderung an einem bestätigten
+# Satz, nach brief_aendern jeder Ersetzung (letter_changes), und bestätigte
+# Texte, die nicht wörtlich im Anschreiben stehen (missing_confirmed). Kein Fund einer prüfenden Rolle geht
 # verloren: Vor der Freigabe bildet der Zustand open_findings ohne KI die
 # offenen Funde (übrige Alarme, offene und stehen gelassene Einwände, die
 # Antwort auf stumbles, Einwände mit decided), die die Freigabe
@@ -105,7 +110,7 @@ context = [
   "hint_findings", "letter_questions",
   "blind_letter", "blind_questions", "blind_findings", "blind_notes",
   "blind_notice", "decided_points", "open_findings", "missing_confirmed",
-  "language", "resume_changes",
+  "letter_changes", "language", "resume_changes",
   "job_title", "leitlinien", "earlier_answers", "suggestion_findings",
   "proposed_questions", "pre_answer_findings", "pre_answers",
   "answers_to_tune", "wording_findings", "wording_proposals",
@@ -222,6 +227,8 @@ output.sent_to_correction = ["sent_to_correction"]
 output.earlier_findings = ["earlier_findings"]
 output.protected_findings = ["protected_findings"]
 output.after_letter_hint = ["after_letter_hint"]
+output.checker_findings = ["checker_findings"]
+output.letter_changes = ["letter_changes"]
 # Die geprüfte frühere Bewerbung aus eingabe/previous.json, sonst null. Mit
 # ihr ist das Ereignis revise: Der Lauf geht über previous an die Ablage,
 # ohne die Auswahl zu rufen.
@@ -286,7 +293,7 @@ input = [
   "lebenslauf_daten", "vorlage", "lebenslauf_schema", "sprache",
   "bewerbung", "sprachen", "confirmed_claims", "previous", "hinweise",
   "brief_bogen", "brief_befunde", "bausteine", "translation",
-  "language_quote", "stelle",
+  "language_quote", "stelle", "letter_changes",
 ]
 output.translation = ["translation"]
 output.language_quote = ["language_quote"]
@@ -315,6 +322,8 @@ output.sent_to_correction = ["sent_to_correction"]
 output.earlier_findings = ["earlier_findings"]
 output.protected_findings = ["protected_findings"]
 output.after_letter_hint = ["after_letter_hint"]
+output.checker_findings = ["checker_findings"]
+output.letter_changes = ["letter_changes"]
 events = ["done", "keep_letter", "korrektur", "ohne_brief", "translate"]
 
 # Prüft die Antwort des Übersetzers: genau die verlangten Verweise, je mit
@@ -435,11 +444,12 @@ success = "gemerkt"
 # (Auswahl ohne Anschreiben) legt es nichts ab, lässt runde und hinweise
 # unverändert und meldet in hint_findings (no_letter). Der Zähler der
 # Fragenliste zum Brief beginnt in beiden Fällen bei 0, letter_notes wird
-# geleert. Mit Bogen gilt after_letter_hint bis zur nächsten Auswahl:
-# Alarme und Einwände gehen dann an die Freigabe statt in die Korrektur.
+# geleert. Mit Bogen gilt after_letter_hint bis zur nächsten Auswahl: Eine
+# Korrektur nach Alarmen oder Einwänden streicht dann keinen Satz ersatzlos,
+# und die Freigabe nennt jede Ersetzung.
 [op.remember_letter_hint]
 do = "remember_letter_hint"
-input = ["hinweis", "bogen", "runde"]
+input = ["hinweis", "bogen", "runde", "letter_changes"]
 output.hinweise = ["hinweise"]
 output.runde = ["runde"]
 output.hint_findings = ["hint_findings"]
@@ -458,6 +468,8 @@ output.sent_to_correction = ["sent_to_correction"]
 output.earlier_findings = ["earlier_findings"]
 output.protected_findings = ["protected_findings"]
 output.after_letter_hint = ["after_letter_hint"]
+output.checker_findings = ["checker_findings"]
+output.letter_changes = ["letter_changes"]
 events = ["gemerkt", "no_letter"]
 
 # Wohin es nach der Prüfung geht, folgt aus den Befunden, ihrem Ziel und
@@ -570,9 +582,9 @@ output = {}
 events = ["with_letter", "no_letter"]
 
 # Wertet die Antworten der Fragenliste aus. Beim ersten Alarm je Auswahl
-# (letter_check_rounds 0, nicht nach einem Hinweis) gehen die Befunde mit Zitat wie die
-# der Prüfung an den Schreiber oder Korrektor (ueberarbeiten oder
-# nachbessern, zählt eine Runde); die Korrektur läuft über anwenden,
+# oder Hinweis zum Brief (letter_check_rounds 0) gehen die Befunde mit Zitat
+# an den Schreiber (ueberarbeiten, zählt eine Runde, unabhängig von
+# korrekturrunden); die Korrektur läuft über anwenden,
 # brief_ablage und pruefung zurück zur Fragenliste. Danach ist das
 # Ereignis ok, und die Alarme stehen in letter_notes. Ein Alarm braucht
 # bei yes ein wörtliches Zitat aus den Plätzen oder aus der gebauten
@@ -583,8 +595,7 @@ do = "evaluate_letter_check"
 input = [
   "letter_answers", "plaetze", "fassung", "bogen", "runde",
   "korrekturrunden", "letter_check_rounds", "sent_to_correction",
-  "letter_alarms", "earlier_findings", "pre_answers", "protected_findings",
-  "after_letter_hint",
+  "letter_alarms", "earlier_findings", "pre_answers", "after_letter_hint",
 ]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.brief_befunde = ["brief_befunde"]
@@ -597,9 +608,9 @@ output.letter_alarms = ["letter_alarms"]
 output.sent_to_correction = ["sent_to_correction"]
 # Die Alarme der vorigen Runde, die diese ersetzt, bleiben bis zum Neubeginn.
 output.earlier_findings = ["earlier_findings"]
-# Einwände und Alarme zu bestätigtem Text; sie gehen an die Freigabe.
-output.protected_findings = ["protected_findings"]
-events = ["ok", "ueberarbeiten", "nachbessern"]
+# Je Alarm der laufenden Korrektur Befund und Zitat; anwenden leert sie.
+output.checker_findings = ["checker_findings"]
+events = ["ok", "ueberarbeiten"]
 
 # Prüft die Antwort des Lesers ohne Vorwissen: Jede Frage genau einmal, nur
 # bekannte ids, jeder weight-Einwand mit Zitat und höchstens drei davon.
@@ -610,8 +621,8 @@ events = ["ok", "ueberarbeiten", "nachbessern"]
 # als nicht gefunden stehen und hält den Lauf nicht an. Die Eindrücke sind
 # keine Befunde: keine Korrektur, keine Runde. Ein Einwand mit decided null
 # dagegen geht, solange reader_rounds_used unter reader_rounds liegt, als
-# Befund zum Brief an den Schreiber oder Korrektor (ueberarbeiten oder
-# nachbessern, zählt eine Runde).
+# Befund zum Brief an den Schreiber (ueberarbeiten, zählt eine Runde,
+# unabhängig von korrekturrunden).
 [op.evaluate_blind_read]
 do = "evaluate_blind_read"
 input = [
@@ -619,7 +630,7 @@ input = [
   "blind_rejections", "bogen", "runde", "korrekturrunden", "reader_rounds",
   "reader_rounds_used", "sent_to_correction", "blind_notes",
   "decided_objections", "earlier_findings", "pre_answers",
-  "protected_findings", "after_letter_hint",
+  "after_letter_hint",
 ]
 output.blind_notes = ["blind_notes"]
 output.blind_findings = ["blind_findings"]
@@ -630,13 +641,11 @@ output.decided_objections = ["decided_objections"]
 output.sent_to_correction = ["sent_to_correction"]
 # Eindrücke und Einwände mit decided der vorigen Runde, die diese ersetzt.
 output.earlier_findings = ["earlier_findings"]
-# Einwände und Alarme zu bestätigtem Text; sie gehen an die Freigabe.
-output.protected_findings = ["protected_findings"]
 output.brief_befunde = ["brief_befunde"]
 output.reader_findings = ["reader_findings"]
 output.runde = ["runde"]
 output.reader_rounds_used = ["reader_rounds_used"]
-events = ["done", "rejected", "gave_up", "ueberarbeiten", "nachbessern"]
+events = ["done", "rejected", "gave_up", "ueberarbeiten"]
 
 # Bildet vor der Freigabe die offenen Funde (open_findings) und schreibt
 # ausgabe/restliste.yaml: die offenen mit state open, die an eine Korrektur
@@ -668,7 +677,8 @@ events = ["done"]
 # jeder Runde Pflicht, ein älteres überschreibt also nie die E-Mail
 # eines späteren Briefs. Ein Fehler oder eine Runde ohne Ersetzung und
 # ohne email_neu ist ein Befund: Plätze und E-Mail bleiben unverändert,
-# und es geht ohne neue Runde an die Rolle der Runde zurück. kept nennt
+# und es geht ohne neue Runde an die Rolle der Runde zurück (Alarme und
+# Einwände an den Schreiber). kept nennt
 # Einwände des HR-Lesers mit Grund, die der Brief nicht aufnimmt; nennt es
 # alle, ist eine Runde ohne Änderung gültig. Bei Befunden anderer
 # Kontrollen ist kept ein Befund. Sind alle Befunde weight-Einwände, ist
@@ -679,15 +689,23 @@ input = [
   "plaetze", "ersetzungen", "email", "email_neu", "runde",
   "korrekturrunden", "kept", "brief_befunde", "reader_findings",
   "kept_objections", "blind_objections", "pre_answers", "protected_findings",
+  "checker_findings", "after_letter_hint", "letter_changes",
 ]
 output.plaetze = ["plaetze"]
 output.email = ["email"]
 output.ersetzung_befunde = ["ersetzung_befunde"]
 output.reader_findings = ["reader_findings"]
 output.kept_objections = ["kept_objections"]
-# Ersetzungen, die einen bestätigten Satz ändern oder entfernen; sie gelten
-# nicht und stehen an der Freigabe.
+# Ersetzungen, die einen bestätigten Satz ohne Befund ändern oder ersatzlos
+# streichen; sie gelten nicht und stehen an der Freigabe.
 output.protected_findings = ["protected_findings"]
+output.checker_findings = ["checker_findings"]
+# Je angewandter Änderung an einem bestätigten Satz, nach brief_aendern je
+# angewandter Ersetzung: alter und neuer Wortlaut und Befund.
+output.letter_changes = ["letter_changes"]
+# Bestätigte Sätze im neuen Wortlaut; answers_file und confirmed_file
+# behalten den alten.
+output.pre_answers = ["pre_answers"]
 events = ["done", "ueberarbeiten", "nachbessern"]
 
 [[state]]
@@ -1571,7 +1589,8 @@ id = "nachbesserung"
 kind = "work"
 actor = "Korrektor"
 
-# Nach korrekturrunden Runden: der Korrektor, ebenso gezielt.
+# Nach korrekturrunden Runden behebt der Korrektor Befunde des Prüfers,
+# Floskeln und Streichungen, ebenso gezielt; Einwände und Alarme nie.
 [[state.operation]]
 do = "turn"
 role = "korrektor"
@@ -1596,7 +1615,7 @@ sprache = "auswahl_ablage"
 job_title = { from = "auswahl_ablage", optional = true }
 plaetze = ["brief", "previous"]
 email = ["brief", "previous"]
-brief_befunde = ["auswertung", "brief_ablage", "blind_result", "release"]
+brief_befunde = ["auswertung", "brief_ablage", "release"]
 brief_bogen = "brief_ablage"
 ersetzung_befunde = { from = "anwenden", optional = true }
 leitlinien = "einlesen"
@@ -1682,7 +1701,7 @@ actor = "Mensch"
 do = "ask"
 template = "freigabe"
 context = [
-  { use = "missing_confirmed" },
+  { use = "letter_changes" }, { use = "missing_confirmed" },
   { use = "confirmation_findings" }, { use = "hint_findings" },
   { use = "unsupported_claims" }, { use = "resume_changes" },
   { use = "freigabe_anschreiben" }, { use = "open_findings" },
@@ -1710,6 +1729,8 @@ resume_changes = { from = "auswahl_ablage", optional = true }
 # Freigabe führt über open_findings, nach unclear bleibt die Liste gleich.
 open_findings = "open_findings"
 missing_confirmed = "open_findings"
+# Was die Korrektur an bestätigten Sätzen und nach einem Hinweis geändert hat.
+letter_changes = { from = "anwenden", optional = true }
 # Die Eindrücke des Lesers ohne Vorwissen; auch hier der letzte Wert, den
 # auswahl_ablage und letter_hint leeren.
 blind_notes = { from = "blind_result", optional = true }
@@ -2095,24 +2116,12 @@ event = "ueberarbeiten"
 target = "ueberarbeitung"
 hint = "Einwände des HR-Lesers an den Schreiber, nur Ersetzungen"
 
-[[transition]]
-source = "blind_result"
-event = "nachbessern"
-target = "nachbesserung"
-hint = "Einwände des HR-Lesers an den Korrektor, nur Ersetzungen"
-
 # Ein Alarm führt höchstens einmal zur Korrektur, danach zur Freigabe.
 [[transition]]
 source = "letter_check_result"
 event = "ueberarbeiten"
 target = "ueberarbeitung"
 hint = "Alarm der Fragenliste mit Zitat an den Schreiber, nur Ersetzungen"
-
-[[transition]]
-source = "letter_check_result"
-event = "nachbessern"
-target = "nachbesserung"
-hint = "Alarm der Fragenliste mit Zitat an den Korrektor, nur Ersetzungen"
 
 [[transition]]
 source = "ueberarbeitung"

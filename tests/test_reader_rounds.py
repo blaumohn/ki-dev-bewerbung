@@ -75,15 +75,18 @@ _BESTAETIGUNG = {
 
 
 @pytest.mark.parametrize("art", list(_BESTAETIGUNG))
-def test_objection_to_a_confirmed_sentence_stays_at_the_release(fall, art):
+def test_objection_to_a_confirmed_sentence_is_corrected_and_reported(fall, art):
     urteile, antworten, entscheidung = _BESTAETIGUNG[art]
-    grund = _GRUND
+    grund, neu = _GRUND, "Ich nenne einen klaren Grund."
     brief = {**ERSTER_BRIEF, "bezug": f"{grund} {ZITAT}"}
     leser = _blind_read(einwaende=[
         _einwand("Der Grund trägt nicht.", grund), EINWAND,
     ])
     status = fall.starte(
-        _antwort(), schreiber=(_brief(brief), _ersetzung((ZITAT, ERSATZ))),
+        _antwort(),
+        schreiber=(
+            _brief(brief), _ersetzung((grund, neu), (ZITAT, ERSATZ)),
+        ),
         pruefer=(OHNE_BEFUND,) * 2, letter_checker=(_letter_check(),) * 2,
         blind_reader=(leser, _blind_read()),
         vorab=[_vorab_antwort(fall.ordner), *urteile],
@@ -101,12 +104,23 @@ def test_objection_to_a_confirmed_sentence_stays_at_the_release(fall, art):
     (korrektur,) = [
         t for t in _uebergaben(fall) if t.startswith("Rolle: Korrektur")
     ]
-    assert BEFUND in korrektur
-    assert "Der Grund trägt nicht." not in korrektur
+    einwand = (
+        "Einwand 1 eines HR-Lesers: Der Grund trägt nicht. "
+        f"Zitat: „{grund}“ (bestätigter Satz: nur umformulieren, Aussage "
+        "behalten)"
+    )
+    assert f"- {einwand}\n" in korrektur
+    assert f"- {BEFUND.replace('Einwand 1', 'Einwand 2')}\n" in korrektur
     meldung = freigabe_meldung(fall)
-    assert "    Der Grund trägt nicht. (vom Bewerber bestätigt)" in meldung
-    assert f"    Zitat: {grund}" in meldung
+    assert (
+        "Änderung 1 (vom Bewerber bestätigt):\n"
+        f"Alt:\n    {grund}\nNeu:\n    {neu}\nBefund:\n    {einwand}\n"
+    ) in meldung
+    # Ohne Hinweis nennt sie nur Änderungen an bestätigten Sätzen.
+    assert "Änderung 2" not in meldung
     assert "## Bestätigte Texte, die nicht im Brief stehen" not in meldung
+    abgelegt = (fall.ordner.parent / "antworten").rglob("*.yaml")
+    assert any(grund in p.read_text("utf-8") for p in abgelegt)
 
 
 def _uebergaben(fall):
@@ -175,6 +189,8 @@ def _anwenden(findings, reader, kept, ersetzungen=()):
         "korrekturrunden": 1, "brief_befunde": findings,
         "reader_findings": reader, "kept_objections": [],
         "pre_answers": [], "protected_findings": [],
+        "checker_findings": [], "letter_changes": [],
+        "after_letter_hint": False,
         "blind_objections": [EINWAND_DATEN],
     }))
 

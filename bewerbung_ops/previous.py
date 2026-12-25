@@ -5,6 +5,10 @@ Die Datei hat die Form der Antworten von Auswahl und Brief (``vorschlag``,
 ``hinweis`` des Menschen; ``select`` schickt sie zuerst an den Auswähler.
 ``pre_answers`` sind die Antworten auf die Vorabfragen im Wortlaut am Ende
 des früheren Laufs; ältere Bewerbungen haben keine.
+``earlier_hints`` sind die Hinweise des Menschen zur früheren Bewerbung samt
+denen, die sie selbst übernommen hat. Sie schützen nur Sätze, die noch im Brief
+stehen (``hint_text``): Sie sind weder Anweisung noch Beleg und lösen keinen
+neuen Entwurf aus. Darum stehen sie nicht in ``hinweise``.
 Mit ``entry`` gibt es weder Hinweis noch neuen Entwurf: Der Lauf prüft nur.
 ``entry.number`` ist die Nummer der früheren Bewerbung. ``entry.letter`` ist
 der von Hand geänderte Brief aus ``entry.file``; der Startbefehl hat seine
@@ -44,6 +48,10 @@ _HINWEIS = {
 _TEXT = {
     "type": "string", "pattern": r"\S",
     "description": "nicht leerer Text erwartet",
+}
+
+EARLIER_HINTS_SCHEMA = {
+    "type": "array", "description": "Liste erwartet", "items": _TEXT,
 }
 
 _ENTRY = {
@@ -92,7 +100,8 @@ def load_previous(context):
     Eintrag ohne ``confirmed`` gilt als nicht bestätigter Wortlaut. Wie
     nach den Vorabfragen gelten sie als bestätigte Angaben
     (``confirmed_claims``), dazu der alte Wortlaut, den die Auswahl noch
-    belegt (``_cited_old_wordings``).
+    belegt (``_cited_old_wordings``). ``earlier_hints`` sind die Hinweise zur
+    früheren Bewerbung, ohne welche leer.
     """
     data = context.inputs
     previous = data["previous"]
@@ -103,6 +112,7 @@ def load_previous(context):
     antworten = {
         **{name: previous[name] for name in _ANTWORTFELDER},
         "pre_answers": pre_answers,
+        "earlier_hints": previous.get("earlier_hints", []),
         "confirmed_claims": extend_claims(data["confirmed_claims"], [
             *(e["answer"] for e in pre_answers if e["answer"] is not None),
             *_cited_old_wordings(
@@ -212,6 +222,7 @@ def _vertrag():
         "select": {"type": "boolean", "description": "true oder false erwartet"},
         "entry": _ENTRY,
         "pre_answers": PRE_ANSWERS_SCHEMA,
+        "earlier_hints": EARLIER_HINTS_SCHEMA,
     }
     return {
         "type": "object", "description": "Objekt erwartet",

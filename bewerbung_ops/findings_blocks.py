@@ -5,8 +5,8 @@
 Wie ``blocks`` importiert dieses Modul kein ki_dev.
 """
 
-from .confirmed_changes import net_changes
-from .confirmed_text import CONFIRMED_MARK
+from .confirmed_changes import merged_changes, net_changes
+from .confirmed_text import protection_mark
 
 HEADING = "## Offene Funde"
 REMARK = (
@@ -26,16 +26,19 @@ MISSING_REMARK = (
 
 CHANGES_HEADING = "## Von der Korrektur geänderte Sätze"
 CHANGES_REMARK = (
-    "Die Korrektur hat diese Sätze nach einem Befund umformuliert. Bei "
-    "„vom Bewerber bestätigt“ hattest du den alten Wortlaut bestätigt; in "
-    "diesem Lauf gilt jetzt der neue. Deine abgelegten Antworten behalten den "
-    "alten."
+    "Das sind alle Ersetzungen der Korrektur; mehrere an einem Satz stehen "
+    "als eine da, mit dem ersten alten und dem letzten neuen Wortlaut. Bei "
+    "„vom Bewerber bestätigt“ hattest du den alten Wortlaut bestätigt, bei "
+    "„aus deinem Hinweis“ stand er in einem deiner Hinweise; in diesem Lauf "
+    "gilt jetzt der neue. Deine abgelegten Antworten und Hinweise behalten "
+    "den alten."
 )
 
-CONFIRMED_CHANGES_HEADING = "## Geänderte bestätigte Sätze"
+CONFIRMED_CHANGES_HEADING = "## Geänderte bestätigte oder vorgegebene Sätze"
 CONFIRMED_CHANGES_RULES = """\
-Den alten Wortlaut hat der Mensch bestätigt, eine Korrektur hat ihn durch
-den neuen ersetzt. Vergleiche beide: Jede Tatsache und jeder Grund aus dem
+Den alten Wortlaut hat der Mensch bestätigt oder in einem Hinweis vorgegeben,
+eine Korrektur hat ihn durch den neuen ersetzt. Ein Hinweis ist kein Beleg.
+Vergleiche beide: Jede Tatsache und jeder Grund aus dem
 alten muss auch im neuen stehen, anders formuliert oder gekürzt genügt.
 Fehlt eine Aussage, ist das ein Befund mit ziel brief: Nenne, was fehlt,
 und zitiere den neuen Wortlaut wörtlich in „…“, sonst darf die Korrektur
@@ -44,7 +47,7 @@ Fassung oder hat der Mensch sie nicht bestätigt, ist ihr Fehlen kein Befund."""
 
 
 def confirmed_changes(turn):
-    """Alter und neuer Wortlaut der geänderten bestätigten Sätze.
+    """Alter und neuer Wortlaut der geänderten geschützten Sätze.
 
     Mehrere Änderungen an einem Satz stehen als eine da; nur was im Brief
     noch gilt (``net_changes``). Ohne Änderung oder Anschreiben fehlt der
@@ -69,14 +72,15 @@ def confirmed_changes(turn):
 def letter_changes(turn):
     """Je Änderung der Korrektur alter und neuer Wortlaut und der Befund dazu.
 
+    Mehrere Änderungen an einem Satz stehen als eine da (``merged_changes``).
     Ohne Änderung fehlt der Abschnitt.
     """
-    changes = turn.data.get("letter_changes")
+    changes = merged_changes(turn.data.get("letter_changes") or [])
     if not changes:
         return []
     zeilen = ["", CHANGES_HEADING, "", CHANGES_REMARK]
     for number, change in enumerate(changes, 1):
-        mark = CONFIRMED_MARK if change["confirmed"] else ""
+        mark = protection_mark(change["confirmed"], change["from_hint"])
         zeilen += [
             "", f"Änderung {number}{mark}:",
             "Alt:", *_indented(change["old"]),

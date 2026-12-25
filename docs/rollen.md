@@ -161,7 +161,10 @@ und je Hinweis mit `brief_aendern`; danach laufen die Kontrollen erneut.
 Einen Einwand zur Formulierung (unverständlich, missverständlich, nur
 behauptet) behebt der Schreiber mit einer neuen Formulierung aus belegten
 Tatsachen. Einen anderen beantwortet er mit einer Tatsache aus Fassung oder
-bestätigten Angaben, oder er streicht oder ersetzt einen Satz ohne Gewicht.
+bestätigten Angaben, oder er streicht oder ersetzt einen Satz ohne Gewicht;
+die Tatsache, auf die der Einwand zeigt (Dauer, Zeitraum, Lücke), lässt er nie
+weg. Eine Ersetzung, nach der eine Jahreszahl (19xx, 20xx) im Brief fehlt,
+wendet das Programm in dieser Runde nicht an; sie steht als offener Fund.
 In `kept` mit Grund kommt ein Einwand nur, wenn eine Tatsache fehlt oder er
 unberechtigt ist. Einen
 `weight`-Einwand beantwortet er durch Streichen oder durch einen kürzeren
@@ -200,6 +203,11 @@ seiner Sätze enthält. Ein Punkt nach einem einzelnen Buchstaben („z. B.“),
 einer Zahl mit höchstens zwei Ziffern („1. März“), in einem Wort mit Punkt im Wort („u.a.“) oder nach
 einer bekannten Abkürzung („Dr.“) beendet keinen Satz.
 
+- Ebenso geschützt ist jeder ganze Satz des Briefs, der wörtlich, samt
+  Satzzeichen, in einem deiner Hinweise steht, auch in einem zur früheren
+  Bewerbung (`revise`); die Freigabe vermerkt „aus deinem Hinweis“. Steht er
+  dort für sich in Anführungszeichen, zählt das Satzzeichen am Ende nicht. Als
+  Anweisung oder Beleg gilt ein übernommener Hinweis nicht.
 - Einwände des HR-Lesers und Alarme der Fragenliste zu bestätigtem Text
   gehen wie die übrigen in die Korrektur, mit dem Vermerk „bestätigter Satz:
   nur umformulieren, Aussage behalten“.
@@ -223,12 +231,11 @@ einer bekannten Abkürzung („Dr.“) beendet keinen Satz.
   nur umformulieren oder kürzen: Eine Ersetzung, die einen Satz ersatzlos
   streicht, gilt nicht und steht als offener Fund.
 - Die Freigabe nennt oben unter „Von der Korrektur geänderte Sätze“ jede
-  Änderung an einem bestätigten Satz und, nach `brief_aendern`, jede
-  angewandte Ersetzung, auch nach einem Befund des Prüfers: alter Wortlaut,
-  neuer Wortlaut und Befund. Zitiert kein Befund den Satz, stehen alle
-  Befunde der Runde da. Änderungen an bestätigten Sätzen bleiben dort bis
-  zum Ende des Laufs, die übrigen bis zu einer neuen Auswahl oder einem
-  neuen Hinweis.
+  angewandte Ersetzung jeder Korrekturrunde: alter Wortlaut, neuer Wortlaut
+  und Befund, mehrere an einem Satz als eine. Zitiert kein Befund den Satz,
+  stehen alle Befunde der Runde da. Änderungen an geschützten Sätzen bleiben
+  dort bis zum Ende des Laufs, die übrigen, bis eine neue Auswahl oder ein
+  neuer Hinweis einen neuen Brief verlangt.
 - Ebenfalls vor allen Funden nennt die Freigabe jeden bestätigten Text, der nicht
   wörtlich im Anschreiben steht, mit Frage und Wortlaut („Bestätigte Texte,
   die nicht im Brief stehen“); stehen alle drin, fehlt der Abschnitt.

@@ -1,11 +1,27 @@
 """Zitate vergleichen: Leerraum vereinheitlicht; ohne Ein- und Ausgabe."""
 
+import re
+
 import yaml
+
+# Zitate mit "…", »…«, «…» und “…”, der Reihe nach gepaart, ohne Schachtelung.
+_PAIRED_QUOTES = re.compile(r"""(["»«“])([^"»«“”]*)["»«”]""")
 
 
 def normalized(text):
     """Leerraum vereinheitlicht: jede Folge wird ein Leerzeichen."""
     return " ".join(text.split())
+
+
+def quoted_passages(text):
+    """Jeder Text in Anführungszeichen, bei „…“ auch über innere hinweg."""
+    ends = [i for i, char in enumerate(text) if char in "“”"]
+    nested = [
+        text[start + 1:end]
+        for start, char in enumerate(text) if char == "„"
+        for end in ends if start < end
+    ]
+    return nested + [match[2] for match in _PAIRED_QUOTES.finditer(text)]
 
 
 def resume_text(fassung):

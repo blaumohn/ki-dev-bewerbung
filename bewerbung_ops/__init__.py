@@ -157,17 +157,21 @@ def auswahl_ablegen(context):
             "auswahl_befunde": gefunden,
             "fassung": None, "runde": 0, "sprache": sprache,
             "resume_changes": [], "job_title": None,
-            **letter_check_reset(daten["letter_changes"]),
+            # Ob der Brief bleibt, entscheidet erst eine gültige Auswahl.
+            **letter_check_reset(daten["letter_changes"], keeps_letter=True),
             **_uebersetzung_aus(None, anfrage),
             "language_quote": None if gefunden else daten["language_quote"],
         }
     schreiben(context.workdir, daten["vorschlag"], None, gebaut)
+    ereignis = event_after_selection(daten)
     return {
-        "event": event_after_selection(daten), "auswahl_befunde": [],
+        "event": ereignis, "auswahl_befunde": [],
         "fassung": gebaut,
         "runde": 0, "sprache": sprache, "resume_changes": bericht,
         "job_title": given_title(daten["bewerbung"]),
-        **letter_check_reset(daten["letter_changes"]),
+        **letter_check_reset(
+            daten["letter_changes"], keeps_letter=ereignis == "keep_letter"
+        ),
         **_uebersetzung_aus(uebersetzung, None),
         "language_quote": daten["language_quote"],
     }
@@ -313,9 +317,8 @@ def remember_letter_hint(context):
     weiter und setzt den Zähler der Korrekturrunden auf 0: Er beginnt
     sonst nur mit einer Auswahl neu, ebenso der Zähler der Fragenliste
     zum Brief (Ereignis ``gemerkt``). Bis zur nächsten Auswahl streicht
-    eine Korrektur nach Einwänden und Alarmen dann keinen Satz ersatzlos,
-    und die Freigabe nennt jede Ersetzung (``after_letter_hint``). Ohne Bogen
-    gibt es keinen Brief zu ändern: Es legt nichts ab, lässt ``runde``
+    eine Korrektur nach Einwänden und Alarmen dann keinen Satz ersatzlos
+    (``after_letter_hint``). Ohne Bogen gibt es keinen Brief zu ändern: Es legt nichts ab, lässt ``runde``
     und ``hinweise`` unverändert (die Hinweise stehen in der Datei, auch
     wenn die Laufdaten noch keine haben) und meldet in ``hint_findings``
     (Ereignis ``no_letter``).

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-from .confirmed_text import confirmed_texts, marked_finding
+from .confirmed_text import marked_finding, protected_texts
 from .findings import LETTER_CHECKER, archive, sent
 from .quotes import fassung_texts, normalized
 from .reader_limits import QUESTION_LIMIT_SCHEMA
@@ -79,7 +79,7 @@ def _check_unique_ids(questions):
         seen.add(question["id"])
 
 
-def letter_check_reset(letter_changes=()):
+def letter_check_reset(letter_changes=(), keeps_letter=False):
     """Zähler und Hinweise der Fragenliste und die Eindrücke des Lesers ohne
     Vorwissen für eine neue Auswahl oder einen neuen Hinweis: wieder eine
     Korrektur und eine Neufrage des Lesers möglich, keine alten Hinweise,
@@ -89,8 +89,9 @@ def letter_check_reset(letter_changes=()):
     (``earlier_findings``) und die nicht angewandten Ersetzungen
     (``protected_findings``) neu; ``after_letter_hint`` ist falsch, bis
     ``remember_letter_hint`` es setzt. Von den Änderungen der Korrektur
-    (``letter_changes``) bleiben die an bestätigten Sätzen: Ihr neuer
-    Wortlaut gilt bis zum Ende des Laufs, und die Freigabe nennt ihn."""
+    (``letter_changes``) bleiben die an geschützten Sätzen: Ihr neuer
+    Wortlaut gilt bis zum Ende des Laufs, und die Freigabe nennt ihn. Mit
+    ``keeps_letter`` bleiben alle: Der Brief, den sie änderten, gilt weiter."""
     return {
         "letter_check_rounds": 0, "letter_notes": [], "letter_alarms": [],
         "blind_notes": [], "blind_findings": [], "blind_rejections": 0,
@@ -99,7 +100,10 @@ def letter_check_reset(letter_changes=()):
         "kept_objections": [], "sent_to_correction": [],
         "earlier_findings": [], "protected_findings": [],
         "after_letter_hint": False, "checker_findings": [],
-        "letter_changes": [c for c in letter_changes if c["confirmed"]],
+        "letter_changes": [
+            c for c in letter_changes
+            if keeps_letter or c["confirmed"] or c["from_hint"]
+        ],
     }
 
 
@@ -141,8 +145,8 @@ def evaluate_letter_check(context):
     gegebenen Befunde kommen an ``sent_to_correction``. Die Alarme der
     vorigen Runde, die diese ersetzt, legt ``earlier_findings`` ab.
 
-    Trifft das Zitat eines Alarms einen bestätigten Text aus
-    ``pre_answers`` oder folgt die Lesung einem Hinweis
+    Trifft das Zitat eines Alarms einen geschützten Text
+    (``confirmed_text.protected_texts``) oder folgt die Lesung einem Hinweis
     (``after_letter_hint``), sagt ein Vermerk am Befund, was die Korrektur
     darf (``confirmed_text.marked_finding``).
     """
@@ -183,7 +187,7 @@ def evaluate_letter_check(context):
 
 def _marked(alarms, data):
     """Die Alarme als Befunde: Text mit Vermerk für die Korrektur, Zitat."""
-    texts = confirmed_texts(data["pre_answers"])
+    texts = protected_texts(data)
     return [
         {**alarm, "text": marked_finding(
             alarm["text"], [alarm["quote"]], texts, data["after_letter_hint"],

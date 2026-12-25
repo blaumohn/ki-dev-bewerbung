@@ -46,3 +46,11 @@ def freigabe_meldung(fall):
     ]
     letzte = max(dateien, key=lambda p: int(re.search(r":(\d+)-", p.name)[1]))
     return letzte.read_text("utf-8")
+
+
+def offene_funde(fall):
+    """Der Teil der letzten Meldung ab den offenen Funden, sonst leer.
+
+    Davor stehen die Änderungen der Korrektur mit ihren Befunden.
+    """
+    return freigabe_meldung(fall).partition("## Offene Funde")[2]

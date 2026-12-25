@@ -24,11 +24,12 @@ ohne Fundstelle ist als „Zitat nicht
 gefunden“ vermerkt.
 
 Einwände und Alarme behebt der Schreiber, auch nach brief_aendern und an
-Sätzen, die du bestätigt hast. Jede Änderung an einem bestätigten Satz und,
-nach brief_aendern, jede Ersetzung steht mit altem und neuem Wortlaut und dem
-Befund unter „Von der Korrektur geänderte Sätze“ (falls vorhanden).
-Ersatzlos gestrichen oder ohne Befund geändert wird ein bestätigter Satz
-nicht: Eine solche Ersetzung ist nicht angewandt und steht als Fund da.
+Sätzen, die du bestätigt oder in einem Hinweis wörtlich vorgegeben hast.
+Jede angewandte Ersetzung jeder Korrektur steht mit altem und neuem Wortlaut
+und dem Befund unter „Von der Korrektur geänderte Sätze“ (falls vorhanden).
+Ersatzlos gestrichen oder ohne Befund geändert wird ein bestätigter oder
+vorgegebener Satz nicht, und nach einem Einwand fällt keine Jahreszahl weg:
+Eine solche Ersetzung ist nicht angewandt und steht als Fund da.
 
 Kein Fund einer prüfenden Rolle geht verloren. Alles, was der Brief nicht
 aufgenommen hat, steht unter „Offene Funde“ als „Fund 1“, „Fund 2“ und so

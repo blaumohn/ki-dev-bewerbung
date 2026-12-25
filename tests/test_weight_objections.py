@@ -53,6 +53,7 @@ def _anwenden(findings, kept=(), ersetzungen=()):
         "kept_objections": [], "blind_objections": [GEWICHT_DATEN],
         "pre_answers": [], "protected_findings": [],
         "checker_findings": [], "letter_changes": [],
+        "hinweise": [], "earlier_hints": [],
         "after_letter_hint": False,
     }))
 

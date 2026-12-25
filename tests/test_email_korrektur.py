@@ -46,6 +46,7 @@ EMAILBLOCK = "## E-Mail des Briefs: email"
 OHNE_EINWAND = {
     "kept": [], "brief_befunde": [], "reader_findings": [],
     "kept_objections": [], "pre_answers": [], "protected_findings": [],
+    "hinweise": [], "earlier_hints": [],
     "checker_findings": [], "letter_changes": [], "after_letter_hint": False,
 }
 
@@ -182,11 +183,12 @@ def test_anwenden_uebernimmt_email_neu_sonst_die_geltende(
         "ersetzungen": ersetzungen,
     }))
 
+    assert len(ergebnis.pop("letter_changes")) == len(ersetzungen)
     assert ergebnis == {
         "event": "done", "plaetze": plaetze, "email": email,
         "ersetzung_befunde": [], "reader_findings": [], "kept_objections": [],
         "protected_findings": [], "checker_findings": [],
-        "letter_changes": [], "pre_answers": [],
+        "pre_answers": [], "earlier_hints": [],
     }
 
 

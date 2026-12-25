@@ -208,8 +208,9 @@ Schreiber: Der Lebenslauf bleibt unverändert, und es kostet einen Aufruf
 der KI weniger. Danach prüfen Programm und Prüfer wie sonst, und der Lauf
 hält wieder zur Freigabe; Alarme der Fragenliste und Einwände des
 HR-Lesers behebt der Schreiber vorher in je einer Korrekturrunde
-(Einwände: `reader_rounds`), und die Freigabe zeigt jede Ersetzung mit altem
-und neuem Wortlaut, siehe
+(Einwände: `reader_rounds`), und die Freigabe zeigt wie immer jede Ersetzung
+mit altem und neuem Wortlaut. Ein ganzer Satz, den du im Hinweis wörtlich
+vorgibst und der im Brief steht, ist geschützt wie ein bestätigter, siehe
 [Bestätigter Text und Hinweise](rollen.md#bestätigter-text-und-hinweise). Der Zähler der Korrekturrunden beginnt wieder
 bei 0. Dieselben Grenzen gelten für den Hinweis. Gibt es kein
 Anschreiben, legt `brief_aendern` nichts ab, ruft keine KI und hält mit
@@ -439,6 +440,9 @@ und ruft ki-dev für den alten Lauf nicht auf.
   einer älteren Bewerbung ohne solche Antworten). Sagt eine ältere
   Bewerbung nicht, ob eine Antwort bestätigter Wortlaut ist, gilt sie nur als
   Angabe; ihr Satz im Brief ist dann nicht geschützt.
+- Deine früheren Hinweise kommen aus `ausgabe/hinweise.yaml` mit
+  (`earlier_hints`), auch über mehrere `revise`: Sie schützen ihre Sätze, die
+  noch im Brief stehen, gelten aber nicht als neue Anweisung.
 - Die Sprache steht ebenfalls in `eingabe/previous.json`: `--sprache`
   geht vor, sonst gilt `sprache` aus `eingabe/bewerbung.json` der
   früheren Bewerbung, sonst `sprache` aus ihrem Datensatz. Hat keine

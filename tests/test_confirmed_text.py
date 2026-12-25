@@ -72,6 +72,7 @@ def test_change_after_abbreviation_or_ordinal_is_blocked(text, ersetzung):
         "kept_objections": [], "blind_objections": [],
         "pre_answers": pre_answers, "protected_findings": [],
         "checker_findings": [], "letter_changes": [],
+        "hinweise": [], "earlier_hints": [],
         "after_letter_hint": False,
     }))
 
@@ -89,6 +90,7 @@ def _anwenden(ersetzungen, pre_answers=BESTAETIGT):
         "kept_objections": [], "blind_objections": [],
         "pre_answers": pre_answers, "protected_findings": [],
         "checker_findings": [], "letter_changes": [],
+        "hinweise": [], "earlier_hints": [],
         "after_letter_hint": False,
     }))
 

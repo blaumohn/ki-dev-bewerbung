@@ -36,6 +36,7 @@ def _runde(ersetzungen, befunde, **daten):
         "kept_objections": [], "blind_objections": [],
         "pre_answers": BESTAETIGT, "protected_findings": [],
         "checker_findings": [], "letter_changes": [],
+        "hinweise": [], "earlier_hints": [],
         "after_letter_hint": False, **daten,
     }
 
@@ -78,7 +79,7 @@ def test_cited_confirmed_sentence_is_reworded_and_reported(runde):
     befund = BEFUND if runde is _leser else ALARM
     assert aenderung == {
         "old": "Er trägt mich.", "new": "Er ist mir wichtig.",
-        "findings": [befund], "confirmed": True,
+        "findings": [befund], "confirmed": True, "from_hint": False,
         "sentences": [{"old": "Er trägt mich.", "new": "Er ist mir wichtig."}],
     }
     assert ergebnis["protected_findings"] == []
@@ -123,12 +124,17 @@ def test_deleted_or_uncited_confirmed_sentence_is_not_applied(ersetzung, grund):
     assert fund["text"].startswith("Ersetzung 1 ist nicht angewandt")
     assert grund in fund["text"]
     assert fund["text"].endswith(CONFIRMED_MARK)
-    assert ergebnis["letter_changes"] == []
+    assert [(c["old"], c["new"]) for c in ergebnis["letter_changes"]] == [
+        ("Ich prüfe gern.", "Ich prüfe genau."),
+    ]
     assert ergebnis["pre_answers"] == BESTAETIGT
 
 
-@pytest.mark.parametrize("satz", ["Ich kam 2019.", "Ich nenne Grund 1."])
-def test_confirmed_sentence_ending_in_a_number_stands_for_itself(satz):
+@pytest.mark.parametrize(("satz", "neu"), [
+    ("Ich kam 2019.", "Ich blieb ab 2019."),
+    ("Ich nenne Grund 1.", "Ich blieb."),
+])
+def test_confirmed_sentence_ending_in_a_number_stands_for_itself(satz, neu):
     daten = {
         "plaetze": {"a": f"{satz} Ich mag Python."},
         "pre_answers": [{**BESTAETIGT[0], "answer": satz}],
@@ -136,13 +142,13 @@ def test_confirmed_sentence_ending_in_a_number_stands_for_itself(satz):
     }
 
     gestrichen = _leser([(f"{satz} ", "")], **daten)
-    ergebnis = _leser([(satz, "Ich blieb.")], **daten)
+    ergebnis = _leser([(satz, neu)], **daten)
 
     assert gestrichen["plaetze"] == daten["plaetze"]
     assert len(gestrichen["protected_findings"]) == 1
     (aenderung,) = ergebnis["letter_changes"]
-    assert (aenderung["old"], aenderung["new"]) == (satz, "Ich blieb.")
-    assert ergebnis["pre_answers"][0]["answer"] == "Ich blieb."
+    assert (aenderung["old"], aenderung["new"]) == (satz, neu)
+    assert ergebnis["pre_answers"][0]["answer"] == neu
 
 
 USW = "Ich nutze Go usw. Er trägt mich."
@@ -248,18 +254,21 @@ def test_two_replacements_in_one_cited_sentence_both_apply():
     )
 
 
-def test_after_a_hint_every_applied_replacement_is_reported():
+@pytest.mark.parametrize("nach_hinweis", [True, False])
+def test_every_applied_replacement_is_reported(nach_hinweis):
     ergebnis = _anwenden(
         [("gern.", "genau."), ("Ich mag Python.", "Ich nutze Python.")],
-        ["„Ich mag Python.“ ist unbelegt."], after_letter_hint=True,
+        ["„Ich mag Python.“ ist unbelegt."], after_letter_hint=nach_hinweis,
     )
 
     alle = ["„Ich mag Python.“ ist unbelegt."]
     assert ergebnis["letter_changes"] == [
         {"old": "Ich prüfe gern.", "new": "Ich prüfe genau.",
-         "findings": alle, "confirmed": False, "sentences": []},
+         "findings": alle, "confirmed": False, "from_hint": False,
+         "sentences": []},
         {"old": "Ich mag Python.", "new": "Ich nutze Python.",
-         "findings": alle, "confirmed": False, "sentences": []},
+         "findings": alle, "confirmed": False, "from_hint": False,
+         "sentences": []},
     ]
 
 
@@ -309,13 +318,20 @@ def test_invalid_replacement_goes_back_to_the_role_of_the_round(
     assert ergebnis["letter_changes"] == []
 
 
-def test_restart_keeps_only_the_changes_of_confirmed_sentences():
+def test_restart_keeps_only_the_changes_of_protected_sentences():
     aenderungen = [
-        {"old": "A.", "new": "B.", "findings": ["x"], "confirmed": bestaetigt}
-        for bestaetigt in (True, False)
+        {"old": "A.", "new": "B.", "findings": ["x"], "confirmed": bestaetigt,
+         "from_hint": aus_hinweis}
+        for bestaetigt, aus_hinweis in (
+            (True, False), (False, True), (False, False),
+        )
     ]
 
-    assert letter_check_reset(aenderungen)["letter_changes"] == aenderungen[:1]
+    assert letter_check_reset(aenderungen)["letter_changes"] == aenderungen[:2]
+    # Bleibt der Brief, bleibt auch jede Änderung an ihm.
+    assert letter_check_reset(
+        aenderungen, keeps_letter=True
+    )["letter_changes"] == aenderungen
     assert letter_check_reset()["letter_changes"] == []
 
 

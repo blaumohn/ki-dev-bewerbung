@@ -12,7 +12,12 @@ from ablauf_hilfen import (
     _pruefung,
     _unsupported,
 )
-from blind_hilfen import _blind_read, _einwand, freigabe_meldung
+from blind_hilfen import (
+    _blind_read,
+    _einwand,
+    freigabe_meldung,
+    offene_funde,
+)
 
 from bewerbung_ops.findings import EARLIER_MARK, archive, earlier_split
 
@@ -61,7 +66,7 @@ def test_an_open_objection_survives_the_strike_and_a_sent_one_is_not_open(fall):
     zustaende = {e["state"] for e in eintraege if "Gesendet G." in e["text"]}
     assert zustaende == {"sent_to_correction"}
     assert f"Offen O.{EARLIER_MARK}" in freigabe_meldung(fall)
-    assert "Gesendet G." not in freigabe_meldung(fall)
+    assert "Gesendet G." not in offene_funde(fall)
     gesendet = [e for e in eintraege if e["state"] == "sent_to_correction"]
     assert any(
         e["origin"] == "blind_reader" and "Gesendet G." in e["text"]

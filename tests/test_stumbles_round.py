@@ -67,7 +67,10 @@ def test_stumbles_quoting_the_letter_goes_to_the_writer(fall, einwaende):
     )
     assert f"- {befund}\n" in korrektur
     assert ("- Einwand 1 eines HR-Lesers: Zur KI" in korrektur) == bool(einwaende)
-    assert STOLPERN not in freigabe_meldung(fall)
+    oben, _, offen = freigabe_meldung(fall).partition("## Offene Funde")
+    assert STOLPERN not in offen
+    # Als Befund steht sie nur bei den Änderungen, die sie auslöste.
+    assert f"Befund:\n    {befund}\n" in oben
     restliste = (fall.ausgabe / "restliste.yaml").read_text("utf-8")
     assert restliste.count("(Stolperstellen)") == 1
 
@@ -146,9 +149,10 @@ def test_the_reviewer_compares_both_wordings_and_its_finding_is_corrected(fall):
         korrektor=(_ersetzung((kurz, wieder)),),
     )
 
-    # Die Freigabe nennt jede Änderung, der Prüfer die geltende.
-    assert f"Alt:\n    {GRUND}\nNeu:\n    {kurz}\n" in meldung
-    assert f"Alt:\n    {kurz}\nNeu:\n    {wieder}\n" in meldung
+    # Freigabe und Prüfer nennen den ersten alten und den letzten neuen.
+    assert f"Alt:\n    {GRUND}\nNeu:\n    {wieder}\n" in meldung
+    assert f"Befund:\n    {befund}\n" in meldung
+    assert f"Alt:\n    {kurz}\n" not in meldung
     erste, zweite, dritte = fall.uebergaben(PRUEFER_TEXT)
     assert CONFIRMED_CHANGES_HEADING not in erste
     for uebergabe, neu in ((zweite, kurz), (dritte, wieder)):
@@ -181,6 +185,7 @@ def test_every_quote_of_the_finding_counts_for_the_protection():
             "answer": " ".join(saetze),
         }],
         "checker_findings": [], "letter_changes": [],
+        "hinweise": [], "earlier_hints": [],
         "after_letter_hint": False,
     }))
 
@@ -242,6 +247,7 @@ def _runde(stand, alt, neu, befund):
         "korrekturrunden": 1, "reader_findings": [], "kept_objections": [],
         "protected_findings": [], "blind_objections": [],
         "checker_findings": [], "letter_changes": [],
+        "hinweise": [], "earlier_hints": [],
         "after_letter_hint": False, **stand, "brief_befunde": [befund],
         "ersetzungen": [{"alt": alt, "neu": neu}],
     }))}

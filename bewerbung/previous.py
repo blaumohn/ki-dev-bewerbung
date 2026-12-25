@@ -10,10 +10,13 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+import yaml
+
 from bewerbung_ops.anschreiben import brief_zuordnen
-from bewerbung_ops.previous import previous_pruefen
+from bewerbung_ops.previous import EARLIER_HINTS_SCHEMA, previous_pruefen
 from bewerbung_ops.reading import boegen_lesen
 from bewerbung_ops.sprachen import SPRACHE_SCHEMA
+from bewerbung_ops.store import AUSGABE_ORDNER, HINWEISE_DATEI, hinweise_lesen
 from bewerbung_ops.validierung import pruefen
 
 from .daten import NUMMER, StartFehler
@@ -32,7 +35,10 @@ _RECORD = {
             "type": "object", "description": "Objekt erwartet",
             "required": list(FELDER),
             # Ältere Bewerbungen kennen keine Sprache.
-            "properties": {"sprache": SPRACHE_SCHEMA},
+            "properties": {
+                "sprache": SPRACHE_SCHEMA,
+                "earlier_hints": EARLIER_HINTS_SCHEMA,
+            },
         },
     },
 }
@@ -74,7 +80,8 @@ def frueher_lesen(
     Ohne ``hinweis`` prüft der neue Lauf nur (``--nur-pruefen``), mit
     ``brief`` (``--brief``) den Text dieser Datei; er muss zum Bogen passen.
     Die Antworten auf die Vorabfragen (``pre_answers``) kommen immer mit; ein
-    älterer Datensatz hat keine.
+    älterer Datensatz hat keine. Ebenso kommen die Hinweise des Menschen mit
+    (``earlier_hints``); ohne Hinweis fehlt das Feld.
 
     Prüft alles, bevor der Aufrufer etwas anlegt; ein Fehler nennt die
     Datei oder den Feldpfad, nie einen Wert.
@@ -93,11 +100,13 @@ def frueher_lesen(
         raise StartFehler(f"Bewerbung {nummer} gibt es nicht: {arbeit} fehlt")
     bewerbung = _bewerbung_lesen(arbeit / "eingabe" / "bewerbung.json")
     daten = _daten_lesen(orte.laeufe / nummer / "record.json")
+    hints = _earlier_hints(arbeit, daten)
     sprache = _geltende_sprache(sprache, bewerbung, daten)
     text = None if brief is None else _brief_lesen(Path(brief))
     previous = {
         **{name: daten[name] for name in FELDER},
         **{name: daten[name] for name in OPTIONAL_FIELDS if name in daten},
+        **({"earlier_hints": hints} if hints else {}),
         "sprache": sprache,
         **_einstieg(nummer, hinweis, select, brief, text),
     }
@@ -172,6 +181,30 @@ def _daten_lesen(pfad):
     inhalt = _json_lesen(pfad)
     _gueltig(pfad, _RECORD, inhalt)
     return inhalt["data"]
+
+
+def _earlier_hints(arbeit, daten):
+    """Die Hinweise, die die frühere Bewerbung übernahm, und ihre eigenen.
+
+    Die übernommenen und der neue Wortlaut umformulierter Sätze stehen in
+    ihrem Datensatz, ihre eigenen in ``ausgabe/hinweise.yaml``. Jeder Text
+    kommt einmal vor.
+    """
+    return list(dict.fromkeys(
+        [*daten.get("earlier_hints", []), *_own_hints(arbeit)]
+    ))
+
+
+def _own_hints(arbeit):
+    pfad = arbeit / AUSGABE_ORDNER / HINWEISE_DATEI
+    try:
+        hints = hinweise_lesen(arbeit)
+    except yaml.YAMLError as fehler:
+        raise StartFehler(f"{pfad} ist kein gültiges YAML") from fehler
+    except (OSError, ValueError) as fehler:
+        raise StartFehler(f"{pfad}: {fehler}") from fehler
+    _gueltig(pfad, EARLIER_HINTS_SCHEMA, hints)
+    return hints
 
 
 def _gueltig(pfad, schema, inhalt):

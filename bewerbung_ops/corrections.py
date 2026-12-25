@@ -1,18 +1,15 @@
 """Die Korrekturrunde anwenden: Ersetzungen, E-Mail und ``kept``; ohne KI."""
 
-import re
-
 from .blind_read import is_weight_finding
 from .confirmed_text import (
     CorrectionRound,
     Guarded,
     guard_replacements,
+    hints_of_run,
     with_protected,
 )
+from .quotes import quoted_passages
 from .routing import korrekturrolle
-
-# Zitate mit "…", »…«, «…» und “…”, der Reihe nach gepaart, ohne Schachtelung.
-_PAIRED_QUOTES = re.compile(r"""(["»«“])([^"»«“”]*)["»«”]""")
 
 KEINE_AENDERUNG = (
     "Die Runde ändert nichts: ersetzungen ist leer und email_neu null."
@@ -57,14 +54,15 @@ def anwenden(context):
     erst die Ablage des Briefs.
 
     Eine gültige Ersetzung, die einen bestätigten Satz aus ``pre_answers``
+    oder einen Satz aus einem Hinweis (``hinweise``, ``earlier_hints``)
     ohne Befund dazu ändert oder ersatzlos streicht, wird nicht angewandt;
     ihr Fund kommt an ``protected_findings``
     (``confirmed_text.guard_replacements``). Nach einem Hinweis
     (``after_letter_hint``) streicht eine Runde aus HR-Lesung oder
-    Fragenliste gar keinen Satz ersatzlos. Die übrigen Ersetzungen gelten.
-    ``letter_changes`` nennt jede angewandte Änderung an einem bestätigten
-    Satz, nach einem Hinweis jede angewandte Ersetzung, und
-    ``pre_answers`` hat danach den neuen Wortlaut.
+    Fragenliste gar keinen Satz ersatzlos, und nach der HR-Lesung fehlt nie
+    eine Jahreszahl. Die übrigen Ersetzungen gelten. ``letter_changes``
+    nennt jede angewandte Änderung; der neue Wortlaut geschützter Sätze
+    steht danach in ``pre_answers`` oder ``earlier_hints``.
 
     Einwände und Alarme gehen bei einem Befund an den Schreiber zurück,
     andere Befunde an die Rolle der Runde. ``checker_findings`` wird mit
@@ -75,7 +73,7 @@ def anwenden(context):
     email_neu, kept = daten["email_neu"], daten["kept"]
     findings = daten["brief_befunde"]
     gefunden = _kept_problems(kept, findings, daten["reader_findings"])
-    ersetzt, guarded = plaetze, Guarded([], [], [], daten["pre_answers"])
+    ersetzt, guarded = plaetze, _nothing_guarded(daten)
     if daten["ersetzungen"] or email_neu is not None:
         probleme, ersetzt, guarded = _guarded(plaetze, daten)
         gefunden += probleme
@@ -100,6 +98,7 @@ def anwenden(context):
             "checker_findings": daten["checker_findings"],
             "letter_changes": daten["letter_changes"],
             "pre_answers": daten["pre_answers"],
+            "earlier_hints": daten["earlier_hints"],
         }
     return {
         "event": "done", "plaetze": ersetzt,
@@ -119,7 +118,14 @@ def anwenden(context):
         "checker_findings": [],
         "letter_changes": [*daten["letter_changes"], *guarded.changes],
         "pre_answers": guarded.pre_answers,
+        "earlier_hints": list(dict.fromkeys(
+            [*daten["earlier_hints"], *guarded.hint_wordings]
+        )),
     }
+
+
+def _nothing_guarded(daten):
+    return Guarded([], [], [], daten["pre_answers"], [])
 
 
 def _guarded(plaetze, daten):
@@ -128,13 +134,13 @@ def _guarded(plaetze, daten):
     Erst gelten die Regeln von ``ersetzen`` für alle Ersetzungen; nur ohne
     Befund werden die gesperrten übersprungen.
     """
-    nichts = Guarded([], [], [], daten["pre_answers"])
+    nichts = _nothing_guarded(daten)
     probleme, ersetzt = ersetzen(plaetze, daten["ersetzungen"])
     if probleme:
         return probleme, plaetze, nichts
     guarded = guard_replacements(
         plaetze, daten["ersetzungen"], daten["pre_answers"],
-        _correction_round(daten),
+        hints_of_run(daten), _correction_round(daten),
     )
     if not guarded.blocked:
         return [], ersetzt, guarded
@@ -155,12 +161,12 @@ def _correction_round(daten):
         quotes = [[f["quote"]] for f in daten["checker_findings"]]
     else:
         return CorrectionRound(
-            [{"text": f, "quotes": [f, *_quoted(f)]} for f in findings],
-            keep_sentences=False, report_all=after_hint,
+            [{"text": f, "quotes": [f, *quoted_passages(f)]} for f in findings],
+            keep_sentences=False, keep_years=False,
         )
     return CorrectionRound(
         [{"text": f, "quotes": q} for f, q in zip(findings, quotes)],
-        keep_sentences=after_hint, report_all=after_hint,
+        keep_sentences=after_hint, keep_years=_is_reader_round(daten),
     )
 
 
@@ -174,17 +180,6 @@ def _is_checker_round(daten):
     """Sind die Befunde der Runde die Alarme der Fragenliste?"""
     checker = [finding["text"] for finding in daten["checker_findings"]]
     return bool(checker) and daten["brief_befunde"] == checker
-
-
-def _quoted(finding):
-    """Jeder Text in Anführungszeichen, bei „…“ auch über innere hinweg."""
-    ends = [i for i, char in enumerate(finding) if char in "“”"]
-    nested = [
-        finding[start + 1:end]
-        for start, char in enumerate(finding) if char == "„"
-        for end in ends if start < end
-    ]
-    return nested + [match[2] for match in _PAIRED_QUOTES.finditer(finding)]
 
 
 def _only_weight(findings, reader_findings):

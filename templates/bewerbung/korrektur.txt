@@ -8,11 +8,19 @@ Einwände eines HR-Lesers (Befunde, die mit „Einwand“ beginnen):
 - Einen Einwand zur Formulierung (unverständlich, missverständlich, nur
   behauptet) behebst du mit einer neuen Formulierung aus belegten
   Tatsachen, nicht mit kept.
+- Einen Einwand zu einer Tatsache (Dauer, Zeitraum, Lücke) beantwortest du
+  mit einer belegten Tatsache, oder du nennst ihn in kept. Lass nie die
+  Tatsache weg, auf die er zeigt, auch nicht, wenn ein Einwand mit
+  „(Gewicht)“ denselben Satz nennt: Dann kürzt du ihn und behältst den
+  Zeitraum. Fehlt nach einer Ersetzung eine Jahreszahl im Brief, wendet das
+  Programm sie nicht an; in einen anderen Satz verschieben darfst du sie.
 - Einen anderen Einwand beantwortest du mit einer Tatsache aus der gebauten
   Fassung oder den bestätigten Angaben, oder du streichst oder ersetzt einen
-  Satz ohne Gewicht; erfinde nie etwas.
+  Satz ohne Gewicht, wenn der Einwand auf keine Tatsache darin zeigt;
+  erfinde nie etwas.
 - Ein Einwand mit „(Gewicht)“ nennt einen entbehrlichen Satz: Streiche ihn
-  oder ersetze ihn durch einen kürzeren Satz mit einer belegten Tatsache.
+  oder ersetze ihn durch einen kürzeren Satz mit einer belegten Tatsache;
+  ein Zeitraum darin bleibt im Brief.
   Besteht die Runde nur aus solchen Einwänden, weist das Programm
   Ersetzungen ab, die den Brief länger machen. kept mit Grund bleibt möglich.
 - Ein Einwand mit „(Stolperstellen)“ nennt mit seinen Zitaten jede Stelle,
@@ -26,11 +34,11 @@ Einwände eines HR-Lesers (Befunde, die mit „Einwand“ beginnen):
 
 Vermerke am Ende eines Befunds, auch bei „(Gewicht)“:
 - „bestätigter Satz: nur umformulieren, Aussage behalten“: Den Satz hat der
-  Mensch bestätigt. Formuliere ihn um und behalte jede seiner Aussagen:
-  Kürzen darfst du ihn nur, wenn keine Tatsache und kein Grund wegfällt. Der
-  Vermerk geht vor „streiche ihn oder ersetze ihn durch einen kürzeren
-  Satz“. Streichst du den Satz ersatzlos, wendet das Programm die Ersetzung
-  nicht an.
+  Mensch bestätigt oder in einem Hinweis vorgegeben. Formuliere ihn um und
+  behalte jede seiner Aussagen: Kürzen darfst du ihn nur, wenn keine Tatsache
+  und kein Grund wegfällt. Der Vermerk geht vor „streiche ihn oder ersetze
+  ihn durch einen kürzeren Satz“. Streichst du den Satz ersatzlos, wendet das
+  Programm die Ersetzung nicht an.
 - „nach einem Hinweis: umformulieren oder kürzen, keinen Satz ersatzlos
   streichen“: Die Ersetzung hat mindestens so viele Sätze wie vorher, sonst
   wendet das Programm sie nicht an.

@@ -10,7 +10,7 @@ Einladen zögern, ``weight`` nennt einen entbehrlichen Satz, braucht ein
 Zitat und kommt höchstens ``MAX_WEIGHT_OBJECTIONS``-mal je Antwort vor.
 Ein offener Einwand (``decided`` null) geht, solange ``reader_rounds`` eine
 Runde frei lässt, als Befund zum Brief an den Schreiber, auch nach einem
-Hinweis und zu bestätigtem Text (``confirmed_text``).
+Hinweis und zu geschütztem Text (``confirmed_text``).
 """
 
 import re
@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from .confirmed_text import confirmed_texts, marked_finding
+from .confirmed_text import marked_finding, protected_texts
 from .findings import BLIND_READER, STUMBLES, archive, sent
 from .quotes import fassung_texts, normalized
 from .reader_limits import QUESTION_LIMIT_SCHEMA
@@ -147,8 +147,8 @@ def evaluate_blind_read(context):
     offenen Einwände, die an keine Korrektur gehen, legt
     ``earlier_findings`` ab.
 
-    Trifft ein Zitat eines Einwands einen bestätigten Text aus
-    ``pre_answers`` oder folgt die Lesung einem Hinweis
+    Trifft ein Zitat eines Einwands einen geschützten Text
+    (``confirmed_text.protected_texts``) oder folgt die Lesung einem Hinweis
     (``after_letter_hint``), sagt ein Vermerk am Befund, was die Korrektur
     darf (``confirmed_text.marked_finding``).
     """
@@ -248,7 +248,7 @@ def _route_objections(data, notes, letter):
     gesendet = [*offen, *stumbles]
     if not gesendet or used >= data["reader_rounds"]:
         return result
-    texts = confirmed_texts(data["pre_answers"])
+    texts = protected_texts(data)
     findings = [
         marked_finding(
             _objection_finding(n, o), o["quotes"], texts,

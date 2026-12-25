@@ -50,13 +50,16 @@
 # der neue Wortlaut tritt dann in pre_answers an die Stelle des alten. Ohne
 # Befund oder ersatzlos gestrichen gilt sie nicht und geht als
 # protected_findings mit dem Vermerk „vom Bewerber bestätigt“ an die
-# Freigabe; die übrigen Ersetzungen gelten. Nach brief_aendern
-# (after_letter_hint) bis zur nächsten Auswahl streicht eine Runde aus
-# Alarmen oder Einwänden keinen Satz ersatzlos. Vor allen Funden nennt die
-# Freigabe alten und neuen Wortlaut jeder Änderung an einem bestätigten
-# Satz, nach brief_aendern jeder Ersetzung (letter_changes), und bestätigte
-# Texte, die nicht wörtlich im Anschreiben stehen (missing_confirmed). Der
-# Prüfer sieht zu jedem geänderten bestätigten Satz beide Wortlaute und
+# Freigabe; die übrigen Ersetzungen gelten. Ebenso geschützt ist jeder ganze
+# Satz des Briefs, der wörtlich in einem Hinweis steht (Vermerk „aus deinem
+# Hinweis“), auch in einem Hinweis zur früheren Bewerbung (earlier_hints).
+# Nach Einwänden des HR-Lesers gilt keine Ersetzung, nach der eine Jahreszahl
+# im Brief fehlt. Nach brief_aendern (after_letter_hint) bis zur nächsten
+# Auswahl streicht eine Runde aus Alarmen oder Einwänden keinen Satz
+# ersatzlos. Vor allen Funden nennt die Freigabe alten und neuen Wortlaut
+# jeder angewandten Ersetzung (letter_changes) und bestätigte Texte, die
+# nicht wörtlich im Anschreiben stehen (missing_confirmed). Der
+# Prüfer sieht zu jedem geänderten geschützten Satz beide Wortlaute und
 # meldet, was im neuen fehlt (confirmed_changes). Kein Fund einer prüfenden
 # Rolle geht verloren: Vor der Freigabe bildet der Zustand open_findings ohne KI die
 # offenen Funde (übrige Alarme, offene und stehen gelassene Einwände, die
@@ -247,6 +250,10 @@ output.brief_befunde = ["brief_befunde"]
 output.earlier_answers = ["earlier_answers"]
 output.answers_file = ["answers_file"]
 output.pre_answers = ["pre_answers"]
+# Hinweise zu einer früheren Bewerbung und der neue Wortlaut umformulierter
+# Sätze aus Hinweisen; beginnt leer. Sie schützen nur Sätze im Brief: keine
+# Rolle sieht sie als Anweisung, und sie belegen nichts.
+output.earlier_hints = ["earlier_hints"]
 output.suggestion_findings = ["suggestion_findings"]
 output.suggestion_rejections = ["suggestion_rejections"]
 # Die geprüfte Übersetzung des Laufs beginnt leer; auswahl_ablage und
@@ -264,7 +271,8 @@ events = ["eingelesen", "revise"]
 # den Bogen zugeordnet hat. pre_answers sind die Antworten der früheren
 # Bewerbung im letzten Wortlaut, ohne welche leer; sie gelten wie nach den
 # Vorabfragen als bestätigte Angaben, dazu aus earlier_answers der alte
-# Wortlaut, den die übernommene Auswahl noch als Beleg nennt.
+# Wortlaut, den die übernommene Auswahl noch als Beleg nennt. earlier_hints
+# sind die Hinweise zur früheren Bewerbung, getrennt von hinweise.
 [op.load_previous]
 do = "load_previous"
 input = ["previous", "confirmed_claims", "earlier_answers"]
@@ -276,6 +284,7 @@ output.plaetze = ["plaetze"]
 output.email = ["email"]
 output.hinweise = ["hinweise"]
 output.pre_answers = ["pre_answers"]
+output.earlier_hints = ["earlier_hints"]
 output.confirmed_claims = ["confirmed_claims"]
 events = ["done", "select", "check_only"]
 
@@ -454,8 +463,7 @@ success = "gemerkt"
 # unverändert und meldet in hint_findings (no_letter). Der Zähler der
 # Fragenliste zum Brief beginnt in beiden Fällen bei 0, letter_notes wird
 # geleert. Mit Bogen gilt after_letter_hint bis zur nächsten Auswahl: Eine
-# Korrektur nach Alarmen oder Einwänden streicht dann keinen Satz ersatzlos,
-# und die Freigabe nennt jede Ersetzung.
+# Korrektur nach Alarmen oder Einwänden streicht dann keinen Satz ersatzlos.
 [op.remember_letter_hint]
 do = "remember_letter_hint"
 input = ["hinweis", "bogen", "runde", "letter_changes"]
@@ -605,6 +613,7 @@ input = [
   "letter_answers", "plaetze", "fassung", "bogen", "runde",
   "korrekturrunden", "letter_check_rounds", "sent_to_correction",
   "letter_alarms", "earlier_findings", "pre_answers", "after_letter_hint",
+  "hinweise", "earlier_hints",
 ]
 output.auswahl_befunde = ["auswahl_befunde"]
 output.brief_befunde = ["brief_befunde"]
@@ -641,7 +650,7 @@ input = [
   "blind_rejections", "bogen", "runde", "korrekturrunden", "reader_rounds",
   "reader_rounds_used", "sent_to_correction", "blind_notes",
   "decided_objections", "earlier_findings", "pre_answers",
-  "after_letter_hint",
+  "after_letter_hint", "plaetze", "hinweise", "earlier_hints",
 ]
 output.blind_notes = ["blind_notes"]
 output.blind_findings = ["blind_findings"]
@@ -700,23 +709,25 @@ input = [
   "plaetze", "ersetzungen", "email", "email_neu", "runde",
   "korrekturrunden", "kept", "brief_befunde", "reader_findings",
   "kept_objections", "blind_objections", "pre_answers", "protected_findings",
-  "checker_findings", "after_letter_hint", "letter_changes",
+  "checker_findings", "after_letter_hint", "letter_changes", "hinweise",
+  "earlier_hints",
 ]
 output.plaetze = ["plaetze"]
 output.email = ["email"]
 output.ersetzung_befunde = ["ersetzung_befunde"]
 output.reader_findings = ["reader_findings"]
 output.kept_objections = ["kept_objections"]
-# Ersetzungen, die einen bestätigten Satz ohne Befund ändern oder ersatzlos
-# streichen; sie gelten nicht und stehen an der Freigabe.
+# Ersetzungen, die einen geschützten Satz ohne Befund ändern oder ersatzlos
+# streichen oder nach dem HR-Leser eine Jahreszahl weglassen; sie gelten nicht
+# und stehen an der Freigabe.
 output.protected_findings = ["protected_findings"]
 output.checker_findings = ["checker_findings"]
-# Je angewandter Änderung an einem bestätigten Satz, nach brief_aendern je
-# angewandter Ersetzung: alter und neuer Wortlaut und Befund.
+# Je angewandter Ersetzung alter und neuer Wortlaut und Befund.
 output.letter_changes = ["letter_changes"]
 # Bestätigte Sätze im neuen Wortlaut; answers_file und confirmed_file
-# behalten den alten.
+# behalten den alten. Der zu Sätzen aus Hinweisen kommt an earlier_hints.
 output.pre_answers = ["pre_answers"]
+output.earlier_hints = ["earlier_hints"]
 events = ["done", "ueberarbeiten", "nachbessern"]
 
 [[state]]
@@ -1326,7 +1337,7 @@ confirmed_details = "einlesen"
 # derselben Quellangabe; der Prüfer prüft, dass nichts mehr sagt als der
 # belegte Wert.
 struck_claims = "einlesen"
-# Nur die Änderungen an bestätigten Sätzen, die im Brief noch gelten.
+# Nur die Änderungen an geschützten Sätzen, die im Brief noch gelten.
 letter_changes = { from = "anwenden", optional = true }
 fassung = "auswahl_ablage"
 resume_changes = "auswahl_ablage"
@@ -1742,7 +1753,7 @@ resume_changes = { from = "auswahl_ablage", optional = true }
 # Freigabe führt über open_findings, nach unclear bleibt die Liste gleich.
 open_findings = "open_findings"
 missing_confirmed = "open_findings"
-# Was die Korrektur an bestätigten Sätzen und nach einem Hinweis geändert hat.
+# Was die Korrektur geändert hat.
 letter_changes = { from = "anwenden", optional = true }
 # Die Eindrücke des Lesers ohne Vorwissen; auch hier der letzte Wert, den
 # auswahl_ablage und letter_hint leeren.

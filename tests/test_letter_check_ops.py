@@ -49,6 +49,7 @@ def _lauf(
         "bogen": bogen, "runde": runde, "korrekturrunden": 2,
         "letter_check_rounds": runden, "sent_to_correction": [],
         "letter_alarms": [], "earlier_findings": [], "pre_answers": [],
+        "hinweise": [], "earlier_hints": [],
         "after_letter_hint": False, **eingaben,
     }))
 
@@ -361,6 +362,7 @@ def test_second_pass_archives_the_alarms_of_the_first():
         "fassung": FASSUNG, "bogen": "de/web", "runde": 0,
         "korrekturrunden": 2, "letter_check_rounds": 1,
         "sent_to_correction": [], "letter_alarms": erste["letter_alarms"],
+        "hinweise": [], "earlier_hints": [],
         "earlier_findings": [], "pre_answers": [], "after_letter_hint": False,
     }))
 

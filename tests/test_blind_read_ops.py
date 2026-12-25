@@ -51,6 +51,7 @@ def _lauf(tmp_path, antworten, rejections=0, **eingaben):
             "korrekturrunden": 1, "reader_rounds": 1, "reader_rounds_used": 0,
             "sent_to_correction": [], "blind_notes": [],
             "decided_objections": [], "earlier_findings": [],
+            "hinweise": [], "earlier_hints": [], "plaetze": {},
             "pre_answers": [], "after_letter_hint": False, **eingaben,
         },
     ))

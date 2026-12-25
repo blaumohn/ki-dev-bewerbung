@@ -116,8 +116,8 @@ def test_objection_to_a_confirmed_sentence_is_corrected_and_reported(fall, art):
         "Änderung 1 (vom Bewerber bestätigt):\n"
         f"Alt:\n    {grund}\nNeu:\n    {neu}\nBefund:\n    {einwand}\n"
     ) in meldung
-    # Ohne Hinweis nennt sie nur Änderungen an bestätigten Sätzen.
-    assert "Änderung 2" not in meldung
+    # Auch ohne Hinweis nennt sie die Änderung am unbestätigten Satz.
+    assert f"Änderung 2:\nAlt:\n    {ZITAT}\nNeu:\n    {ERSATZ}\n" in meldung
     assert "## Bestätigte Texte, die nicht im Brief stehen" not in meldung
     abgelegt = (fall.ordner.parent / "antworten").rglob("*.yaml")
     assert any(grund in p.read_text("utf-8") for p in abgelegt)
@@ -190,6 +190,7 @@ def _anwenden(findings, reader, kept, ersetzungen=()):
         "reader_findings": reader, "kept_objections": [],
         "pre_answers": [], "protected_findings": [],
         "checker_findings": [], "letter_changes": [],
+        "hinweise": [], "earlier_hints": [],
         "after_letter_hint": False,
         "blind_objections": [EINWAND_DATEN],
     }))

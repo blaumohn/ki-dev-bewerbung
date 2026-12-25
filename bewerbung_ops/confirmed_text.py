@@ -3,23 +3,29 @@
 Bestätigter Text sind die Einträge in ``pre_answers`` mit ``confirmed``:
 eine bestätigte Fassung zu eigenem Text oder ein gewählter Vorschlag. Freie
 Antworten ohne bestätigte Fassung sind Angaben, kein Wortlaut für den Brief.
-Verglichen wird satzweise mit vereinheitlichtem Leerraum (``normalized``).
-Eine Korrektur darf einen bestätigten Satz umformulieren, wenn ein Befund der
-Runde ihn zitiert; sein neuer Wortlaut gilt dann im Lauf als der bestätigte,
-und die Freigabe nennt beide (``letter_changes``). Jede andere Ersetzung eines
-bestätigten Satzes wird nicht angewandt und steht als Fund an der Freigabe
-(``protected_findings``).
+Ebenso geschützt ist jeder ganze Satz des Briefs, der wörtlich in einem Hinweis
+des Menschen steht (``hint_text``). Verglichen wird satzweise mit
+vereinheitlichtem Leerraum (``normalized``). Eine Korrektur darf einen
+geschützten Satz umformulieren, wenn ein Befund der Runde ihn zitiert; sein
+neuer Wortlaut ist dann ebenso geschützt, und Freigabe und Prüfer sehen beide
+(``letter_changes``). Jede andere Ersetzung eines geschützten Satzes wird nicht
+angewandt und steht als Fund an der Freigabe (``protected_findings``).
 """
 
-import re
 from typing import NamedTuple
 
+from .hint_text import hint_texts
+from .letter_years import years
 from .quotes import normalized
-from .sentences import SENTENCE_ENDS, sentences
+from .sentence_changes import changed_sentences, drops_a_sentence
+from .sentences import sentences
 
 CONFIRMED_KIND = "confirmed"
+HINT_SENTENCE_KIND = "hint_sentence"
+YEAR_KIND = "missing_year"
 HINT_KIND = "after_letter_hint"
 CONFIRMED_MARK = " (vom Bewerber bestätigt)"
+HINT_MARK = " (aus deinem Hinweis)"
 CORRECTION = "korrektur"
 # Vermerke am Befund für die Korrektur; korrektur.txt erklärt beide.
 REWORD_ONLY = " (bestätigter Satz: nur umformulieren, Aussage behalten)"
@@ -37,8 +43,26 @@ def confirmed_texts(pre_answers):
     ]
 
 
+def hints_of_run(data):
+    """Die Hinweise des Laufs und die einer früheren Bewerbung übernommenen."""
+    return [*data["earlier_hints"], *data["hinweise"]]
+
+
+def protected_texts(data):
+    """Jeder geschützte Text der Laufdaten: bestätigt oder aus einem Hinweis."""
+    return [
+        *confirmed_texts(data["pre_answers"]),
+        *hint_texts(hints_of_run(data), data["plaetze"]),
+    ]
+
+
+def protection_mark(confirmed, from_hint):
+    """Der Vermerk für die Freigabe, warum ein Satz geschützt ist."""
+    return f"{CONFIRMED_MARK if confirmed else ''}{HINT_MARK if from_hint else ''}"
+
+
 def hits_confirmed(quote, texts):
-    """Trifft ``quote`` einen der bestätigten ``texts``?
+    """Trifft ``quote`` einen der geschützten ``texts``?
 
     Ein Zitat trifft einen Text, wenn es in ihm steht oder einen seiner
     Sätze enthält. Ein leeres Zitat trifft nie.
@@ -70,7 +94,8 @@ def cited_sentences(quote, text):
 def marked_finding(finding, quotes, texts, after_letter_hint):
     """``finding`` mit dem Vermerk, was die Korrektur an seinen Sätzen darf.
 
-    Es genügt, dass eines der ``quotes`` einen bestätigten Text trifft.
+    Es genügt, dass eines der ``quotes`` einen geschützten Text trifft
+    (``texts`` aus ``protected_texts``).
     """
     if any(hits_confirmed(quote, texts) for quote in quotes):
         return f"{finding}{REWORD_ONLY}"
@@ -87,12 +112,12 @@ class CorrectionRound(NamedTuple):
 
     ``findings`` sind ihre Befunde, je ``text`` und ``quotes``. Mit
     ``keep_sentences`` streicht sie keinen Satz ersatzlos, mit
-    ``report_all`` nennt die Freigabe jede angewandte Ersetzung.
+    ``keep_years`` lässt sie keine Jahreszahl aus dem Brief weg.
     """
 
     findings: list
     keep_sentences: bool
-    report_all: bool
+    keep_years: bool
 
 
 class Guarded(NamedTuple):
@@ -102,65 +127,135 @@ class Guarded(NamedTuple):
     blocked: list
     changes: list
     pre_answers: list
+    hint_wordings: list
 
 
-def guard_replacements(plaetze, ersetzungen, pre_answers, correction):
+class Lost(NamedTuple):
+    """Geschützte Sätze, die nach einer Ersetzung in keinem Platz mehr stehen."""
+
+    confirmed: list
+    from_hint: list
+
+
+def guard_replacements(plaetze, ersetzungen, pre_answers, hints, correction):
     """Die Ersetzungen der Runde ``correction`` in erlaubte und gesperrte teilen.
 
     Die Ersetzungen werden der Reihe nach angewandt. Eine, nach der ein
-    bestätigter Satz, der vorher in einem Platz stand, in keinem mehr
-    steht, gilt nur, wenn ein Befund der Runde ihn zitiert und der Platz
-    nicht weniger Sätze hat als vorher; bloßes Weglassen eines Satzes zählt
-    auch hinter „usw.“ oder „Nummer 1.“ (``_drops_a_sentence``). Mit
-    ``keep_sentences`` gilt die zweite Bedingung für jeden Satz. Eine
-    gesperrte wird übersprungen; ``blocked`` nennt sie als Fund.
+    geschützter Satz (bestätigt oder aus ``hints``), der vorher in einem
+    Platz stand, in keinem mehr steht, gilt nur, wenn ein Befund der Runde
+    ihn zitiert und der Platz nicht weniger Sätze hat als vorher; bloßes
+    Weglassen eines Satzes zählt auch hinter „usw.“ oder „Nummer 1.“
+    (``drops_a_sentence``). Mit ``keep_sentences`` gilt die zweite Bedingung
+    für jeden Satz. Mit ``keep_years`` gilt eine Ersetzung nicht, nach der
+    eine Jahreszahl im Brief fehlt; nennt eine spätere der Runde sie wieder,
+    ist sie nur verschoben. Eine gesperrte wird übersprungen; ``blocked``
+    nennt sie als Fund.
 
-    ``changes`` nennt jede angewandte Änderung an einem bestätigten Satz
-    (mit ``report_all`` jede angewandte) mit altem und neuem Wortlaut und
-    Befund; ``sentences`` darin sind die bestätigten Sätze für sich, je
+    ``changes`` nennt jede angewandte Änderung mit altem und neuem Wortlaut
+    und Befund; ``sentences`` darin sind die geschützten Sätze für sich, je
     ``old`` und ``new``. In ``pre_answers`` steht danach der neue Wortlaut an
-    der Stelle des alten. Jedes ``alt`` steht genau einmal in den Plätzen;
-    das prüft ``corrections.ersetzen`` vorher.
+    der Stelle des alten, der zu Sätzen aus ``hints`` in ``hint_wordings``.
+    Jedes ``alt`` steht genau einmal in den Plätzen; das prüft
+    ``corrections.ersetzen`` vorher.
     """
-    allowed, blocked, changes, current = [], [], [], dict(plaetze)
-    cited = _cited(pre_answers, correction.findings)
+    moved = [
+        years(e["neu"] for e in ersetzungen[number:])
+        for number in range(1, len(ersetzungen) + 1)
+    ]
+    guarded, result = _guard(
+        plaetze, ersetzungen, pre_answers, hints, correction, moved
+    )
+    if correction.keep_years and _missing_years(plaetze, result):
+        # Die Ersetzung mit der verschobenen Jahreszahl gilt selbst nicht.
+        guarded, _ = _guard(
+            plaetze, ersetzungen, pre_answers, hints, correction,
+            [set()] * len(ersetzungen),
+        )
+    return guarded
+
+
+def _guard(plaetze, ersetzungen, pre_answers, hints, correction, moved):
+    """``Guarded`` und die Plätze danach.
+
+    ``moved`` nennt je Ersetzung die Jahreszahlen, die nach ihr fehlen
+    dürfen.
+    """
+    allowed, blocked, changes, wordings = [], [], [], []
+    current = dict(plaetze)
+    confirmed, from_hint = _protected_sentences(pre_answers, hints, current)
+    cited = _cited(
+        [*confirmed_texts(pre_answers), *hint_texts(hints, current)],
+        correction.findings,
+    )
     for number, ersetzung in enumerate(ersetzungen, 1):
         candidate = _replaced(current, ersetzung)
-        known = [
-            s for text in confirmed_texts(pre_answers) for s in sentences(text)
-        ]
-        old, new = _changed_sentences(current, candidate, known)
-        lost = [
-            s for s in known
-            if _contains(current, s) and not _contains(candidate, s)
-        ]
-        fewer = (
-            _count(candidate) < _count(current) or _drops_a_sentence(old, new)
+        known = [*confirmed, *from_hint]
+        old, new = changed_sentences(current, candidate, known)
+        lost = Lost(
+            _gone(confirmed, current, candidate),
+            _gone(from_hint, current, candidate),
         )
-        reason = _refusal(lost, cited, fewer, correction.keep_sentences)
+        fewer = (
+            _count(candidate) < _count(current) or drops_a_sentence(old, new)
+        )
+        missing = _missing_years(current, candidate) - moved[number - 1]
+        kind, reason = _refusal(
+            lost, cited, fewer, missing if correction.keep_years else (),
+            correction.keep_sentences,
+        )
         if reason:
-            blocked.append(_blocked_item(number, ersetzung, reason, lost, old))
+            blocked.append(
+                _blocked_item(number, ersetzung, kind, reason, lost, old)
+            )
             continue
         allowed.append(ersetzung)
         current = candidate
-        if lost:
-            pre_answers = [
-                _with_new_wording(entry, lost, old, new)
-                for entry in pre_answers
-            ]
-            # Den neuen Wortlaut darf dieselbe Runde weiter ändern.
-            cited.update(new)
-        if old != new and (lost or correction.report_all):
+        if old != new:
             changes.append(
                 _change(ersetzung, old, new, correction.findings, lost)
             )
-    return Guarded(allowed, blocked, changes, pre_answers)
+        pre_answers = [
+            _with_new_wording(entry, lost.confirmed, old, new)
+            for entry in pre_answers
+        ]
+        wordings += [
+            c["new"] for c in _sentence_changes(lost.from_hint, old, new)
+        ]
+        confirmed, from_hint = _protected_sentences(
+            pre_answers, [*hints, *wordings], current
+        )
+        if any(lost):
+            # Den neuen Wortlaut darf dieselbe Runde weiter ändern.
+            cited.update(new, {*confirmed, *from_hint}.difference(known))
+    return Guarded(allowed, blocked, changes, pre_answers, wordings), current
 
 
-def _cited(pre_answers, findings):
-    """Die bestätigten Sätze, die ein Befund zitiert."""
+def _protected_sentences(pre_answers, hints, plaetze):
+    """``(bestätigt, aus Hinweisen)``: die Sätze, jeder nur auf einer Seite."""
+    confirmed = [
+        s for text in confirmed_texts(pre_answers) for s in sentences(text)
+    ]
+    return confirmed, [
+        s for text in hint_texts(hints, plaetze) for s in sentences(text)
+        if s not in confirmed
+    ]
+
+
+def _gone(known, before, after):
+    return [
+        s for s in dict.fromkeys(known)
+        if _contains(before, s) and not _contains(after, s)
+    ]
+
+
+def _missing_years(before, after):
+    return years(before.values()) - years(after.values())
+
+
+def _cited(texts, findings):
+    """Die geschützten Sätze aus ``texts``, die ein Befund zitiert."""
     return {
-        sentence for text in confirmed_texts(pre_answers)
+        sentence for text in texts
         for finding in findings for quote in finding["quotes"]
         for sentence in cited_sentences(quote, text)
     }
@@ -178,120 +273,43 @@ def _count(plaetze):
     return sum(len(sentences(text)) for text in plaetze.values())
 
 
-def _changed_sentences(before, after, known):
-    """``(alt, neu)``: die Sätze, in denen sich die Plätze unterscheiden."""
-    old, new = [], []
-    for name, text in before.items():
-        if text != after[name]:
-            old += _place_sentences(text, known)
-            new += _place_sentences(after[name], known)
-    while old and new and old[0] == new[0]:
-        old, new = old[1:], new[1:]
-    while old and new and old[-1] == new[-1]:
-        old, new = old[:-1], new[:-1]
-    return old, new
-
-
-def _drops_a_sentence(old, new):
-    """Bleibt von ``old`` in ``new`` nur ein Rest, dem ein Satz fehlt?
-
-    Bei gleich vielen Sätzen zählt jeder für sich, sonst der ganze Text.
-    """
-    if not new:
-        return bool(old)
-    pairs = zip(old, new) if len(old) == len(new) else [
-        (" ".join(old), " ".join(new))
-    ]
-    return any(_is_rest_without_a_sentence(o, n) for o, n in pairs)
-
-
-def _is_rest_without_a_sentence(old, new):
-    """Steht ``new`` der Reihe nach in ``old`` ohne einen möglichen Satz?
-
-    Ein neues Wort macht ``new`` zur Umformulierung. Ein einzelnes Wort
-    („Meier.“ nach „Dr.“) gilt nicht als Satz.
-    """
-    parts, rest = _possible_sentences(old), _bare_words(new.split())
-    return any(
-        len(part) > 1 and _in_order(rest, _bare_words(
-            word for other in parts if other is not part for word in other
-        ))
-        for part in parts
-    )
-
-
-def _possible_sentences(text):
-    """Die Wörter von ``text``, geteilt, wo ein Satz enden könnte.
-
-    Anders als bei ``sentences`` genügt jedes Satzzeichen am Wortende, auch
-    nach Abkürzung und Zahl; nur vor einem klein geschriebenen Wort nicht.
-    """
-    parts, ended = [], True
-    for word in text.split():
-        if ended and not (parts and word.lstrip("(„\"'")[:1].islower()):
-            parts.append([])
-        parts[-1].append(word)
-        ended = word.endswith(SENTENCE_ENDS)
-    return parts
-
-
-def _bare_words(words):
-    """Die Wörter klein geschrieben und ohne Satzzeichen."""
-    bare = (re.sub(r"^\W+|\W+$", "", word).lower() for word in words)
-    return [word for word in bare if word]
-
-
-def _in_order(words, text_words):
-    """Stehen ``words`` in dieser Reihenfolge in ``text_words``?"""
-    remaining = iter(text_words)
-    return all(word in remaining for word in words)
-
-
-def _place_sentences(text, known):
-    """Die Sätze eines Platzes; ein ganzer Satz aus ``known`` steht für sich.
-
-    So endet auch ein bestätigter Satz mit „Grund 1.“ vor dem nächsten.
-    """
-    text = normalized(text)
-    for sentence in known:
-        before, found, after = text.partition(sentence)
-        whole = sentence.endswith(SENTENCE_ENDS) and (
-            not before or before.rstrip().endswith(SENTENCE_ENDS)
-        )
-        if found and whole:
-            return [
-                *_place_sentences(before, known), sentence,
-                *_place_sentences(after, known),
-            ]
-    return sentences(text)
-
-
 def _contains(plaetze, sentence):
     return any(sentence in normalized(text) for text in plaetze.values())
 
 
-def _refusal(lost, cited, fewer, keep_sentences):
-    """Warum eine Ersetzung nicht gilt, sonst ``None``."""
-    if lost and not cited.issuperset(lost):
-        return "Sie ändert oder entfernt einen bestätigten Satz ohne Befund dazu."
-    if lost and fewer:
-        return "Sie streicht an einem bestätigten Satz einen Satz ersatzlos."
+def _refusal(lost, cited, fewer, missing, keep_sentences):
+    """Art und Grund, warum eine Ersetzung nicht gilt, sonst zweimal ``None``."""
+    for kind, gone, which in (
+        (CONFIRMED_KIND, lost.confirmed, "bestätigten Satz"),
+        (HINT_SENTENCE_KIND, lost.from_hint, "Satz aus deinem Hinweis"),
+    ):
+        if not cited.issuperset(gone):
+            return kind, (
+                f"Sie ändert oder entfernt einen {which} ohne Befund dazu."
+            )
+        if gone and fewer:
+            return kind, f"Sie streicht an einem {which} einen Satz ersatzlos."
+    if missing:
+        return YEAR_KIND, (
+            f"Nach ihr fehlt im Brief die Jahreszahl {', '.join(sorted(missing))}; "
+            "ein Einwand ist damit nicht beantwortet."
+        )
     if fewer and keep_sentences:
-        return "Sie streicht nach deinem Hinweis einen Satz ersatzlos."
-    return None
+        return HINT_KIND, "Sie streicht nach deinem Hinweis einen Satz ersatzlos."
+    return None, None
 
 
-def _blocked_item(number, ersetzung, reason, lost, old):
+def _blocked_item(number, ersetzung, kind, reason, lost, old):
     """Der Fund zu einer gesperrten Ersetzung für ``protected_findings``."""
-    text = (
-        f"Ersetzung {number} ist nicht angewandt: {reason} "
-        f"alt: {normalized(ersetzung['alt'])} "
-        f"neu: {normalized(ersetzung['neu']) or '(leer)'}"
-    )
     return {
-        "kind": CONFIRMED_KIND if lost else HINT_KIND, "origin": CORRECTION,
-        "text": f"{text}{CONFIRMED_MARK}" if lost else text,
-        "quotes": lost or old,
+        "kind": kind, "origin": CORRECTION,
+        "text": (
+            f"Ersetzung {number} ist nicht angewandt: {reason} "
+            f"alt: {normalized(ersetzung['alt'])} "
+            f"neu: {normalized(ersetzung['neu']) or '(leer)'}"
+            f"{protection_mark(*lost)}"
+        ),
+        "quotes": [*lost.confirmed, *lost.from_hint] or old,
     }
 
 
@@ -301,8 +319,11 @@ def _with_new_wording(entry, lost, old, new):
     Bei gleich vielen Sätzen ersetzt jeder den an seiner Stelle, sonst
     stehen alle neuen an der Stelle des ersten verlorenen.
     """
+    # Eine weggelassene Antwort ist ``None`` und nie bestätigt.
+    if not lost or not entry["confirmed"]:
+        return entry
     parts = sentences(entry["answer"])
-    if not entry["confirmed"] or not set(lost).intersection(parts):
+    if not set(lost).intersection(parts):
         return entry
     renewed, placed = [], False
     for sentence in parts:
@@ -323,7 +344,6 @@ def _new_wording(sentence, old, new):
 
 def _sentence_changes(lost, old, new):
     """Je Satz aus ``lost`` alt und neu; ohne Zuordnung alle zusammen."""
-    lost = list(dict.fromkeys(lost))
     groups = [[s] for s in lost] if len(old) == len(new) else [lost]
     return [
         {"old": " ".join(g), "new": " ".join(_new_wording(g[0], old, new))}
@@ -334,20 +354,22 @@ def _sentence_changes(lost, old, new):
 def _change(ersetzung, old, new, findings, lost):
     """Eine angewandte Änderung für ``letter_changes``.
 
-    Kommen nur Sätze hinzu oder fallen nur welche weg, steht der Wortlaut
-    der Ersetzung da. Zitiert kein Befund die alten Sätze, stehen alle
+    Kommen nur Sätze hinzu, steht der Wortlaut der Ersetzung da. Zitiert kein Befund die alten Sätze, stehen alle
     Befunde der Runde da: Welcher gemeint war, sagt die Antwort nicht.
     """
     before, after = " ".join(old), " ".join(new)
-    if not (old and new):
+    if not old:
         before, after = (normalized(ersetzung[k]) for k in ("alt", "neu"))
     citing = [
         f["text"] for f in findings
         if any(cited_sentences(quote, before) for quote in f["quotes"])
     ]
     return {
-        "old": before, "new": after, "confirmed": bool(lost),
-        "sentences": _sentence_changes(lost, old, new),
+        "old": before, "new": after, "confirmed": bool(lost.confirmed),
+        "from_hint": bool(lost.from_hint),
+        "sentences": _sentence_changes(
+            [*lost.confirmed, *lost.from_hint], old, new
+        ),
         "findings": citing or [f["text"] for f in findings],
     }
 

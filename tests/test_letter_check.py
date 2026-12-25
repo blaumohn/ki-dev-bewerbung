@@ -26,7 +26,7 @@ from ablauf_hilfen import (
     _pruefung,
     _unsupported,
 )
-from blind_hilfen import freigabe_meldung
+from blind_hilfen import freigabe_meldung, offene_funde
 
 from bewerbung_ops import letter_gate
 from bewerbung_ops.letter_check import read_letter_questions
@@ -98,7 +98,12 @@ def test_alarm_fuehrt_zu_einer_korrektur_mit_befund_und_zitat(fall):
     assert WIEDERHOLUNG not in _abgelegt(fall)[1]
     zweite = fall.uebergaben(LETTER_TEXT)[1]
     assert ERSATZ in zweite
-    assert FINDING not in freigabe_meldung(fall)
+    assert FINDING not in offene_funde(fall)
+    # Der Befund steht bei der Änderung, die er auslöste.
+    assert (
+        f"Änderung 1:\nAlt:\n    {WIEDERHOLUNG}\nNeu:\n    {ERSATZ}\n"
+        f"Befund:\n    {FINDING}"
+    ) in freigabe_meldung(fall)
 
 
 def test_alarm_nur_aus_der_fassung_fuehrt_einmal_in_die_korrektur(fall):
@@ -114,7 +119,7 @@ def test_alarm_nur_aus_der_fassung_fuehrt_einmal_in_die_korrektur(fall):
     (korrektur,) = fall.uebergaben(KORREKTUR_TEXT)
     assert f"Fundstelle im Lebenslauf: „{NUR_FASSUNG}“" in korrektur
     assert "ändere den Brief, nicht den Lebenslauf" in korrektur
-    assert FINDING not in freigabe_meldung(fall)
+    assert FINDING not in offene_funde(fall)
 
 
 def test_bleibt_der_alarm_haelt_der_lauf_ohne_weitere_korrektur(fall):
@@ -159,7 +164,7 @@ def test_nach_aendern_ist_wieder_eine_korrektur_moeglich(fall):
     assert status["state"] == "freigabe"
     assert _anzahl(fall) == 2
     assert len(fall.uebergaben(LETTER_TEXT)) == 4
-    assert FINDING not in freigabe_meldung(fall)
+    assert FINDING not in offene_funde(fall)
 
 
 def test_nach_brief_aendern_korrigiert_der_schreiber_den_alarm_einmal(

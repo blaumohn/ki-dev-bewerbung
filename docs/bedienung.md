@@ -1,6 +1,6 @@
 # Bedienung
 
-Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, den Rat zur Passung einer Stelle, das Untersuchen und Bestätigen von Angaben, das Lesen eigener Projekte, den Markdown-Befehl, die Hilfsbefehle ohne Konto und die Abgrenzung.
+Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, den Rat zur Passung einer Stelle, das Untersuchen und Bestätigen von Angaben, das Lesen eigener Projekte, das Prüfen und Suchen von Objekten, den Markdown-Befehl, die Hilfsbefehle ohne Konto und die Abgrenzung.
 Zurück zum [README](../README.md).
 
 Ablauf-Paket für [ki-dev](https://github.com/blaumohn/ki-dev): Aus einer Stelle, den eigenen
@@ -741,6 +741,8 @@ gelesen: kein Git-Repo“; das ist kein Fehler.
 - Gelesen wird nur der Stand HEAD, nicht der Arbeitsbaum. Was du nicht
   committet hast, steht nicht in der Datei.
 - Ändert sich ein Projekt, rufe den Befehl erneut auf; er ersetzt die Datei.
+  Das gilt auch für eine Datei alter Form mit `name` statt `art` und `id`;
+  mit ihr hält jede neue Bewerbung.
 - Fehlt ein Ordner, die README oder ein Commit, ist der Ordner ein
   symbolischer Link, passt der Name nicht oder scheitert git, nennt der
   Befehl Name und Grund, liest die übrigen Projekte und endet mit
@@ -751,6 +753,43 @@ gelesen: kein Git-Repo“; das ist kein Fehler.
 `start` und `revise` kopieren `projekte/*.yaml` nach `eingabe/projekte/` der
 neuen Bewerbung. Der Auswähler bekommt je Datei Pfad, Name und Zeichenzahl
 und liest gezielt nach. Als Beleg gelten Projektdateien nicht.
+
+## Objekte prüfen und suchen
+
+Zwei Befehle lesen die [Objekte im Datenordner](daten.md#objekte-im-datenordner)
+ohne KI und ohne ki-dev; sie ändern nichts.
+
+`objekte` prüft jedes Objekt und zählt die gültigen je Art, auch 0:
+
+```sh
+python -m bewerbung objekte
+```
+
+Ungültige Dateien und Verweise auf ein fehlendes Objekt stehen mit Datei und
+Feldpfad auf stderr, etwa `aussagen/deploy-kiesel.yaml: quellen.0: Verweis ins
+Leere`; der Befehl prüft die übrigen und endet dann mit Exitcode 1. Zeigt ein
+Verweis auf eine vorhandene, aber ungültige Datei, meldet er nur den Fehler
+dieser Datei, nicht den Verweis. Meldungen nennen nie einen Textwert.
+
+`suchen` findet Objekte aller Arten. Es braucht mindestens eine Angabe,
+mehrere gelten zusammen:
+
+```sh
+python -m bewerbung suchen "deploy"
+python -m bewerbung suchen --art aussage
+python -m bewerbung suchen "python" --verweis projekt:kiesel
+```
+
+- `TEXT` steht in irgendeinem Textwert des Objekts, auch in `art`, `id` und
+  Verweisen; Groß- und Kleinschreibung zählt nicht.
+- `--art` ist `bewerbung`, `stelle`, `quelle`, `aussage` oder `projekt`.
+- `--verweis ART:ID` findet Objekte, die auf dieses verweisen.
+
+Jeder Treffer ist eine Zeile mit `ART:ID` und der Datei relativ zum
+Datenordner, etwa `aussage:deploy-kiesel  aussagen/deploy-kiesel.yaml`. Ohne
+Treffer sagt der Befehl das und endet mit Exitcode 0. Ungültige Dateien
+meldet er wie `objekte`, mit Exitcode 1; Verweise ins Leere meldet nur
+`objekte`.
 
 ## Lebenslauf als Markdown
 

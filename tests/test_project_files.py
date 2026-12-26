@@ -12,7 +12,7 @@ from bewerbung_ops.project_files import project_list, read_project_dir
 
 GEHEIM = "Streng vertraulicher Absatz"
 PROJEKT = {
-    "name": "kiesel", "commit": "a" * 40, "date": "2026-11-03",
+    "art": "projekt", "id": "kiesel", "commit": "a" * 40, "date": "2026-11-03",
     "passages": [{"source": "README.md:3", "section": None, "text": GEHEIM}],
     "parts": [{"path": "build", "language": "Python", "files": 1,
                "source": "build/deploy.py"}],
@@ -65,7 +65,9 @@ def test_ungueltige_projektdatei_haelt_vor_der_ersten_ki(fall):
 
 @pytest.mark.parametrize(("aendern", "meldung"), [
     ({"rolle": GEHEIM}, "project.rolle: unbekanntes Feld"),
-    ({"name": "moos"}, "project.name: nicht der Dateiname"),
+    ({"id": "moos"}, "project.id: nicht der Dateiname"),
+    ({"art": "stelle"}, "project.art: projekt erwartet"),
+    ({"name": "kiesel"}, "project.name: unbekanntes Feld"),
     ({"date": "gestern"}, "project.date: Tag als Text"),
     ({"passages": [{"source": "README.md", "section": "", "text": GEHEIM}]},
      ("project.passages.0.section: nicht leerer Text oder null erwartet; "
@@ -106,7 +108,7 @@ def test_liste_ist_nach_namen_sortiert_und_ohne_ordner_leer(tmp_path):
     assert project_list(tmp_path) == []
     assert read_project_dir(tmp_path / "fehlt", "projekte") == {}
     for name in ("moos", "kiesel"):
-        _eingabe(tmp_path, {**PROJEKT, "name": name}, f"{name}.yaml")
+        _eingabe(tmp_path, {**PROJEKT, "id": name}, f"{name}.yaml")
 
     assert [(p["path"], p["name"]) for p in project_list(tmp_path)] == [
         ("eingabe/projekte/kiesel.yaml", "kiesel"),

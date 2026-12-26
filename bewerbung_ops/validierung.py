@@ -33,7 +33,8 @@ def _meldungen(fehler, wurzel):
         return [_zeile([*pfad, name], "fehlt") for name in namen]
     if fehler.validator == "additionalProperties":
         bekannt = fehler.schema.get("properties", {})
-        namen = sorted(set(fehler.instance) - set(bekannt))
+        # YAML kennt auch Schlüssel wie 1 oder true.
+        namen = sorted(str(n) for n in set(fehler.instance) - set(bekannt))
         return [_zeile([*pfad, name], "unbekanntes Feld") for name in namen]
     if "propertyNames" in fehler.schema_path:
         pfad.append(str(fehler.instance))

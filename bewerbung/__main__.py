@@ -1,9 +1,11 @@
 """Befehle: ``python -m bewerbung`` mit ``start``, ``revise``, ``stand``,
-``probe``, ``rat``, ``untersuchen``, ``bestaetigen``, ``projekte``, ``pfad``
-oder ``markdown``."""
+``probe``, ``rat``, ``untersuchen``, ``bestaetigen``, ``projekte``, ``objekte``,
+``suchen``, ``pfad`` oder ``markdown``."""
 
 import argparse
 import sys
+
+from bewerbung_ops.objects import KINDS, is_reference
 
 from .config_schema import MAX_ZEICHEN
 from .daten import StartFehler, orte_lesen
@@ -30,6 +32,10 @@ def main(argumente=None):
             return _bestaetigen(orte, optionen)
         if optionen.befehl == "projekte":
             return _projekte(orte)
+        if optionen.befehl == "objekte":
+            return _objekte(orte)
+        if optionen.befehl == "suchen":
+            return _suchen(orte, optionen)
         return _starten(orte, optionen)
     except (StartFehler, OSError) as fehler:
         print(f"Fehler: {fehler}", file=sys.stderr)
@@ -131,6 +137,18 @@ def _projekte(orte):
     from .projects import scan
 
     return scan(orte)
+
+
+def _objekte(orte):
+    from .object_index import count
+
+    return count(orte)
+
+
+def _suchen(orte, optionen):
+    from .object_index import search
+
+    return search(orte, optionen.text, optionen.art, optionen.verweis)
 
 
 def _parser():
@@ -247,6 +265,24 @@ def _parser():
         help="Git-Repos aus [quellen] ohne KI lesen (Stand HEAD); je Projekt "
              "entsteht projekte/NAME.yaml für jede neue Bewerbung",
     )
+    befehle.add_parser(
+        "objekte",
+        help="Objekte im Datenordner ohne KI prüfen und je Art zählen",
+    )
+    suchen = befehle.add_parser(
+        "suchen",
+        help="Objekte im Datenordner ohne KI finden; mehrere Angaben gelten "
+             "zusammen",
+    )
+    suchen.add_argument(
+        "text", metavar="TEXT", nargs="?",
+        help="Text in einem Feld, ohne Groß- und Kleinschreibung",
+    )
+    suchen.add_argument("--art", choices=list(KINDS), help="Art des Objekts")
+    suchen.add_argument(
+        "--verweis", metavar="ART:ID", type=_verweis,
+        help="Nur Objekte, die auf dieses verweisen, etwa projekt:kiesel",
+    )
     markdown = befehle.add_parser(
         "markdown", help="Lebenslauf-YAML als Markdown nach stdout"
     )
@@ -266,6 +302,14 @@ def _positiv(text):
     if zahl < 1:
         raise ValueError(text)
     return zahl
+
+
+def _verweis(text):
+    if not is_reference(text):
+        raise argparse.ArgumentTypeError(
+            f"ART:ID erwartet, ART eine von {', '.join(KINDS)}"
+        )
+    return text
 
 
 def _nummern(text):

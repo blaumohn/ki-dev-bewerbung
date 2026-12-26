@@ -26,7 +26,8 @@ def read_entries(path, schema, root, name=None):
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
     except OSError as error:
         raise ValueError(f"{name} nicht lesbar: {error.strerror}") from error
-    except (UnicodeDecodeError, yaml.YAMLError):
+    except (ValueError, yaml.YAMLError):
+        # ValueError: kein UTF-8 oder ein Datum, das es nicht gibt.
         raise ValueError(f"{name} ist kein gültiges YAML") from None
     try:
         pruefen(schema, data, root)

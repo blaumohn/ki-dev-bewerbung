@@ -91,7 +91,7 @@ def test_befehl_schreibt_projektdatei_und_nennt_ordner_ohne_git(anwender):  # no
     assert ergebnis.returncode == 0, ergebnis.stderr
     commit = _git(repo, "rev-parse", "HEAD")
     assert _gelesen(anwender.daten) == {
-        "name": "kiesel", "commit": commit, "date": "2026-11-03",
+        "art": "projekt", "id": "kiesel", "commit": commit, "date": "2026-11-03",
         "passages": STELLEN,
         "parts": [
             {"path": "build", "language": "Python", "files": 1,
@@ -119,7 +119,25 @@ def test_fehlender_ordner_haelt_die_uebrigen_nicht_auf(anwender):  # noqa: F811
     assert ergebnis.returncode == 1
     assert "quellen.fehlt: Ordner fehlt: " in ergebnis.stderr
     assert "Traceback" not in ergebnis.stderr
-    assert _gelesen(anwender.daten)["name"] == "kiesel"
+    assert _gelesen(anwender.daten)["id"] == "kiesel"
+
+
+def test_neuer_lauf_nimmt_an_und_alte_form_wird_ersetzt(anwender):  # noqa: F811
+    _mit_quellen(anwender, kiesel=_repo(anwender.wurzel / "kiesel"))
+    ziel = anwender.daten / "projekte" / "kiesel.yaml"
+    ziel.parent.mkdir()
+    ziel.write_text("name: kiesel\n", "utf-8")
+    assert anwender.rufe("objekte").returncode == 1
+
+    assert anwender.rufe("projekte").returncode == 0
+
+    objekte = anwender.rufe("objekte")
+    assert objekte.returncode == 0, objekte.stderr
+    assert "projekt: 1\n" in objekte.stdout
+    start = anwender.starte()
+    assert start.returncode == 0, start.stderr
+    kopie = anwender.daten / "bewerbungen/0001/eingabe/projekte/kiesel.yaml"
+    assert kopie.read_bytes() == ziel.read_bytes()
 
 
 def test_ohne_quellen_meldet_der_befehl_die_tabelle(anwender):  # noqa: F811
@@ -260,7 +278,7 @@ def test_fehler_nennt_grund_und_laesst_die_datei_stehen(
     assert f"{alt} bleibt unverändert" in ausgabe.err
     assert GEHEIM not in ausgabe.out + ausgabe.err
     assert alt.read_bytes() == b"alt: 1 # x\n"
-    assert _gelesen(orte.daten, "moos")["name"] == "moos"
+    assert _gelesen(orte.daten, "moos")["id"] == "moos"
 
 
 def test_name_der_kein_dateiname_ist(tmp_path, capsys):

@@ -1,6 +1,6 @@
 # Daten
 
-Diese Datei beschreibt die eigenen Daten: Schema, Lebenslauf-Fassungen, Anschreiben-Bögen, Bausteine, Floskelliste, Leitlinien, die Felder der Bewerbung und die Projektdateien.
+Diese Datei beschreibt die eigenen Daten: Schema, Lebenslauf-Fassungen, Anschreiben-Bögen, Bausteine, Floskelliste, Leitlinien, die Felder der Bewerbung, die Objekte im Datenordner und die Projektdateien.
 Zurück zum [README](../README.md).
 
 ## Schema
@@ -447,15 +447,67 @@ Datei, wenn
 - `anschreiben.md` oder ein Bogen im Ordner `anschreiben/` ohne
   Sprachordner ein Feld `{{bewerbung.…}}` nennt.
 
+## Objekte im Datenordner
+
+Ein Objekt ist eine YAML-Datei mit `art` und `id`, die ein JSON Schema
+einhält (`bewerbung_ops/objects.py`). `id` besteht aus Buchstaben, Ziffern,
+Binde- und Unterstrich und ist der Dateiname ohne Endung, bei einer Akte der
+Name ihres Ordners. Es gibt fünf Arten, jede an ihrem Ort im Datenordner:
+
+| Art | Ort | Pflicht | freiwillig |
+| --- | --- | --- | --- |
+| `bewerbung` | `bewerbungen/ID/akte.yaml` | `titel`, `angelegt`, `stelle` → stelle | `firma`, `sprache`, `vorher` → bewerbung |
+| `stelle` | `stellen/ID.yaml` | `text` | `firma`, `titel`, `url`, `firmenseite` |
+| `quelle` | `quellen/ID.yaml` | `typ`, `titel` | `projekt` → projekt, `fundstelle`, `zitat`, `datum`, `commit` |
+| `aussage` | `aussagen/ID.yaml` | `text`, `status` | `typ`, `umfang`, `datum`, `commit`, `projekt` → projekt, `quellen` → Liste aus quelle und projekt |
+| `projekt` | `projekte/ID.yaml` | siehe [Projektdateien](#projektdateien) | |
+
+Ein Feld mit → ist ein **Verweis**: der Text `ART:ID` des anderen Objekts.
+Beispiel (erfunden), `aussagen/deploy-kiesel.yaml`:
+
+```yaml
+art: aussage
+id: deploy-kiesel
+text: Build und Deploy von Kiesel laufen in Python.
+status: offen
+typ: tatsache
+datum: '2026-11-03'
+projekt: projekt:kiesel
+quellen:
+- quelle:empfehlung-kiesel
+- projekt:kiesel
+```
+
+- `typ` einer Quelle ist `projekt`, `empfehlung` oder `aeusserung`. Eine
+  Quelle ist keine bestätigte Aussage.
+- `status` einer Aussage ist `offen`, `bestaetigt` oder `abgelehnt`, ihr
+  `typ` `rolle`, `tatsache` oder `zahl`, ihr `umfang` `grundentwurf`,
+  `wiederkehrende_rolle` oder `einzelbeispiel`.
+- `angelegt` und `datum` sind Text `JJJJ-MM-TT`, `commit` hat 40 Hexzeichen.
+  Setze Tage und eine `id` nur aus Ziffern in Anführungszeichen, etwa
+  `id: '0001'`; sonst liest YAML sie nicht als Text.
+- Ein unbekanntes Feld ist ein Fehler.
+
+Andere Dateien in diesen Ordnern, etwa Markdown oder CSV, sind keine
+Objekte, ebenso alles unter `confirmed/`, `angaben/`, `antworten/` und
+`faelle/`. Die Befehle `objekte` und `suchen` prüfen, zählen und finden
+Objekte, siehe [Objekte prüfen und suchen](bedienung.md#objekte-prüfen-und-suchen).
+Akten, Stellen, Quellen und Aussagen legt noch kein Befehl an, und der
+Ablauf liest sie nicht: Eine Aussage hier gilt in einer Bewerbung nicht als
+belegt.
+
 ## Projektdateien
 
 `python -m bewerbung projekte` schreibt je eigenem Git-Repo eine Datei
 `projekte/NAME.yaml` in den Datenordner, siehe
 [Eigene Projekte lesen](bedienung.md#eigene-projekte-lesen). Sie enthält nur
-Text und Pfade des Projekts, keine Aussage über dich. Beispiel (erfunden):
+Text und Pfade des Projekts, keine Aussage über dich. Sie ist ein Objekt der
+Art `projekt`, siehe [Objekte im Datenordner](#objekte-im-datenordner).
+Beispiel (erfunden):
 
 ```yaml
-name: kiesel
+art: projekt
+id: kiesel
 commit: 3f1c0a9d5b7e2468ace013579bdf02468ace1357
 date: '2026-11-03'
 passages:
@@ -473,7 +525,8 @@ packages:
 - build/requirements.txt
 ```
 
-- `name`: der Name aus `[quellen]`, zugleich der Dateiname ohne Endung.
+- `art`: immer `projekt`.
+- `id`: der Name aus `[quellen]`, zugleich der Dateiname ohne Endung.
 - `commit` und `date`: der gelesene Stand HEAD und der Tag dieses Commits
   als Text.
 - `passages`: die README aus der Wurzel, ungekürzt, je Absatz oder
@@ -494,7 +547,10 @@ packages:
 
 Symbolische Links und Submodule im Projekt zählen nicht mit. Jedes Feld ist
 Pflicht. Ist eine Projektdatei ungültig, fehlt ein Feld, gibt es ein
-unbekanntes oder passt `name` nicht zum Dateinamen, hält der Lauf vor dem
+unbekanntes oder passt `id` nicht zum Dateinamen, hält der Lauf vor dem
 ersten Aufruf der KI und nennt Datei und Feldpfad, etwa
 `eingabe/projekte/kiesel.yaml: project.commit: 40 Hexzeichen erwartet`, nie
 den Wert.
+
+Eine Projektdatei alter Form, mit `name` statt `art` und `id`, ist ungültig.
+Rufe `python -m bewerbung projekte` erneut auf; der Befehl ersetzt sie.

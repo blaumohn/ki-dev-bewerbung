@@ -109,6 +109,7 @@ def _erwartete_laufdaten():
                  )}
                 for s in ("de", "en")
             ],
+            "projects": [],
             "schema": None,
         },
         "sprachen": SPRACHEN,

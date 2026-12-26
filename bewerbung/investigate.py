@@ -15,6 +15,7 @@ from pathlib import Path
 
 from bewerbung_ops.entry_files import write_entries
 
+from .config_schema import NO_SOURCES
 from .daten import StartFehler, link_meldung
 from .investigate_report import ANSWER_FORM, statements
 from .readonly_run import (
@@ -121,10 +122,7 @@ def _checked_sources(sources):
     Im Container liegt jeder Ordner unter ``/references/<Ordnername>``.
     """
     if not sources:
-        raise StartFehler(
-            "config.toml nennt keine Quellen; trage sie unter [quellen] "
-            "als Name = absoluter Ordner ein"
-        )
+        raise StartFehler(NO_SOURCES)
     folders = {}
     for name, folder in sources.items():
         if folder.is_symlink():

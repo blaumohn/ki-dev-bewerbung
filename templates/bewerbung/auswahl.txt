@@ -75,6 +75,12 @@ Regeln:
     seiner Datei, etwa lebenslauf:abschnitt.feld. Lass Plätze in nicht
     gewählten Elementen weg. Der Text enthält keine doppelten geschweiften
     Klammern.
+- Stehen unten Projektdateien, enthalten sie Text aus eigenen Projekten
+  des Bewerbers: Textstellen der README, Sprachen je Ordner und
+  Paketdateien, je mit Fundstelle. Lies sie gezielt nach den
+  Anforderungen der Stelle, um passende Einträge in den Lebenslauf-Daten
+  zu finden. Sie sind selbst kein Beleg: beleg nennt weiter nur, was die
+  Regeln hier erlauben.
 - Verweise sind immer die Wege in den Rohdateien, auch nach dem Umordnen. Schreibe
   in auswahl keinen Wortlaut; ihn kopiert der Ablauf.
 - Passe die Fassung mit lebenslauf.aenderungen an die Stelle an: Ein

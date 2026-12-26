@@ -133,7 +133,9 @@ Deine Einstellungen liegen unter `~/.config/ki-dev-bewerbung/`
 | `profil.toml` | ki-dev-Profil mit den Rollen |
 
 Im Datenordner liegen `lebenslauf.yaml` (oder `lebenslauf/`) und
-`anschreiben.md` (oder `anschreiben/` mit Bögen). Weiter in
+`anschreiben.md` (oder `anschreiben/` mit Bögen). Freiwillig legt der Befehl
+`projekte` Dateien zu deinen eigenen Git-Repos dazu, siehe
+[Eigene Projekte lesen](docs/bedienung.md#eigene-projekte-lesen). Weiter in
 [Start](docs/bedienung.md#start), [Daten](docs/daten.md) und
 [Kontaktdaten](docs/kontaktdaten.md).
 
@@ -172,9 +174,9 @@ Im Datenordner liegen `lebenslauf.yaml` (oder `lebenslauf/`) und
 | `kontakt/` | Skript zum Einsetzen der Kontaktdaten |
 | `beispiele/` | erfundener Fall, Profil, Schemas |
 | `tests/` | Tests |
-| [docs/bedienung.md](docs/bedienung.md) | Start, mehrere Bewerbungen, Überarbeiten |
+| [docs/bedienung.md](docs/bedienung.md) | Start, mehrere Bewerbungen, Überarbeiten, eigene Projekte lesen |
 | [docs/rollen.md](docs/rollen.md) | Rollen, Kosten, Leser, Restliste |
-| [docs/daten.md](docs/daten.md) | Schema, Fassungen, Bögen, Bausteine, Felder |
+| [docs/daten.md](docs/daten.md) | Schema, Fassungen, Bögen, Bausteine, Felder, Projektdateien |
 | [docs/kontaktdaten.md](docs/kontaktdaten.md) | Kontaktdaten einsetzen |
 | [docs/beispiel-lauf.md](docs/beispiel-lauf.md) | echter Lauf mit Modell, Halt für Halt |
 

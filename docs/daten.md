@@ -1,6 +1,6 @@
 # Daten
 
-Diese Datei beschreibt die eigenen Daten: Schema, Lebenslauf-Fassungen, Anschreiben-Bögen, Bausteine, Floskelliste, Leitlinien und die Felder der Bewerbung.
+Diese Datei beschreibt die eigenen Daten: Schema, Lebenslauf-Fassungen, Anschreiben-Bögen, Bausteine, Floskelliste, Leitlinien, die Felder der Bewerbung und die Projektdateien.
 Zurück zum [README](../README.md).
 
 ## Schema
@@ -446,3 +446,55 @@ Datei, wenn
   `{{bewerbung.firma}}`,
 - `anschreiben.md` oder ein Bogen im Ordner `anschreiben/` ohne
   Sprachordner ein Feld `{{bewerbung.…}}` nennt.
+
+## Projektdateien
+
+`python -m bewerbung projekte` schreibt je eigenem Git-Repo eine Datei
+`projekte/NAME.yaml` in den Datenordner, siehe
+[Eigene Projekte lesen](bedienung.md#eigene-projekte-lesen). Sie enthält nur
+Text und Pfade des Projekts, keine Aussage über dich. Beispiel (erfunden):
+
+```yaml
+name: kiesel
+commit: 3f1c0a9d5b7e2468ace013579bdf02468ace1357
+date: '2026-11-03'
+passages:
+- source: README.md:3-4
+  section: Kiesel
+  text: |-
+    Kiesel sortiert Steine nach Größe.
+    Build und Deploy laufen in Python.
+parts:
+- path: build
+  language: Python
+  files: 4
+  source: build/deploy.py
+packages:
+- build/requirements.txt
+```
+
+- `name`: der Name aus `[quellen]`, zugleich der Dateiname ohne Endung.
+- `commit` und `date`: der gelesene Stand HEAD und der Tag dieses Commits
+  als Text.
+- `passages`: die README aus der Wurzel, ungekürzt, je Absatz oder
+  Codeblock ein Eintrag mit genauem Wortlaut. `source` ist `PFAD:ZEILE` oder
+  `PFAD:VON-BIS`, `section` die Überschrift darüber oder `null`. Der
+  Wortlaut gilt ohne Zeilenendezeichen: CRLF steht als LF in der Datei, die
+  Zeilennummern bleiben. Überschriften und Codeblöcke erkennt der Befehl
+  nach Markdown. Eine Überschrift mit `#` steht nur in `section`; eine mit
+  `===` oder `---` in der Zeile darunter ist dazu ein eigener Eintrag, weil
+  sie auch ein Absatz vor einer Trennlinie sein kann. Gibt es mehrere
+  README, gilt `README.md` vor `README.rst`, `README.txt` und `README`.
+- `parts`: je oberstem Ordner (`.` für die Wurzel) und Sprache die Zahl der
+  Dateien und als `source` die erste davon. Die Sprache folgt der
+  Dateiendung; unbekannte Endungen zählen nicht.
+- `packages`: Pfade der Paketdateien in jedem Ordner: `pyproject.toml`,
+  `requirements*.txt`, `package.json`, `composer.json`, `Cargo.toml`,
+  `go.mod`, `pom.xml`, `build.gradle` und `Gemfile`.
+
+Symbolische Links und Submodule im Projekt zählen nicht mit. Jedes Feld ist
+Pflicht. Ist eine Projektdatei ungültig, fehlt ein Feld, gibt es ein
+unbekanntes oder passt `name` nicht zum Dateinamen, hält der Lauf vor dem
+ersten Aufruf der KI und nennt Datei und Feldpfad, etwa
+`eingabe/projekte/kiesel.yaml: project.commit: 40 Hexzeichen erwartet`, nie
+den Wert.

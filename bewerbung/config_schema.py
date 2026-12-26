@@ -5,8 +5,9 @@ from bewerbung_ops.inputs import KORREKTURRUNDEN_REGEL, SPRACHEN_SCHEMA
 _PFAD = {"type": "string", "minLength": 1,
          "description": "nicht leerer Text erwartet"}
 
-# Quellen für ``untersuchen``: Name → absoluter Ordner. Ob er da ist,
-# prüft erst ``untersuchen``; start und revise nutzen die Quellen nicht.
+# Quellen für ``untersuchen`` und ``projekte``: Name → absoluter Ordner. Ob
+# er da ist, prüfen erst diese Befehle; start und revise nutzen die Quellen
+# nicht.
 _QUELLEN = {
     "type": "object", "description": "Tabelle erwartet",
     "propertyNames": {"minLength": 1, "description": "nicht leerer Name"},
@@ -33,6 +34,12 @@ CONFIG_SCHEMA = {
         },
     },
 }
+
+# Meldung der Befehle, die [quellen] brauchen.
+NO_SOURCES = (
+    "config.toml nennt keine Quellen; trage sie unter [quellen] "
+    "als Name = absoluter Ordner ein"
+)
 
 # Grenze der Übergabe in Zeichen; mehrere Fassungen brauchen mehr.
 MAX_ZEICHEN = 60000

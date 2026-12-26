@@ -1,6 +1,6 @@
 """Befehle: ``python -m bewerbung`` mit ``start``, ``revise``, ``stand``,
-``probe``, ``rat``, ``untersuchen``, ``bestaetigen``, ``pfad`` oder
-``markdown``."""
+``probe``, ``rat``, ``untersuchen``, ``bestaetigen``, ``projekte``, ``pfad``
+oder ``markdown``."""
 
 import argparse
 import sys
@@ -28,6 +28,8 @@ def main(argumente=None):
             return _untersuchen(orte, optionen)
         if optionen.befehl == "bestaetigen":
             return _bestaetigen(orte, optionen)
+        if optionen.befehl == "projekte":
+            return _projekte(orte)
         return _starten(orte, optionen)
     except (StartFehler, OSError) as fehler:
         print(f"Fehler: {fehler}", file=sys.stderr)
@@ -123,6 +125,12 @@ def _bestaetigen(orte, optionen):
     return confirm(
         orte, optionen.nummer, optionen.confirmed, optionen.rejected,
     )
+
+
+def _projekte(orte):
+    from .projects import scan
+
+    return scan(orte)
 
 
 def _parser():
@@ -234,6 +242,11 @@ def _parser():
             f"--{liste}", metavar="N,N", type=_nummern, default=[],
             help=f"Nummern der Aussagen, {text}, ab 1 mit Komma getrennt",
         )
+    befehle.add_parser(
+        "projekte",
+        help="Git-Repos aus [quellen] ohne KI lesen (Stand HEAD); je Projekt "
+             "entsteht projekte/NAME.yaml für jede neue Bewerbung",
+    )
     markdown = befehle.add_parser(
         "markdown", help="Lebenslauf-YAML als Markdown nach stdout"
     )

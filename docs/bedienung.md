@@ -1,6 +1,6 @@
 # Bedienung
 
-Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, den Rat zur Passung einer Stelle, das Untersuchen und Bestätigen von Angaben, den Markdown-Befehl, die Hilfsbefehle ohne Konto und die Abgrenzung.
+Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, den Rat zur Passung einer Stelle, das Untersuchen und Bestätigen von Angaben, das Lesen eigener Projekte, den Markdown-Befehl, die Hilfsbefehle ohne Konto und die Abgrenzung.
 Zurück zum [README](../README.md).
 
 Ablauf-Paket für [ki-dev](https://github.com/blaumohn/ki-dev): Aus einer Stelle, den eigenen
@@ -125,9 +125,11 @@ sonst unter `~/.config/ki-dev-bewerbung/`:
   erwartet`, nie den Wert. Fehlt `config.toml` ganz, gilt die
   Beispielkonfiguration `beispiele/config.toml`; das ist der einzige
   Ersatz, ein ungültiger Inhalt wird nie durch sie ersetzt.
-  Die Tabelle `[quellen]` nennt Ordner für `untersuchen`, siehe
-  [Angaben untersuchen](#angaben-untersuchen); `start` und `revise`
-  geben sie nicht an Bewerbungsläufe weiter.
+  Die Tabelle `[quellen]` nennt Ordner für `untersuchen` und `projekte`,
+  siehe [Angaben untersuchen](#angaben-untersuchen) und
+  [Eigene Projekte lesen](#eigene-projekte-lesen); `start` und `revise`
+  geben sie nicht an Bewerbungsläufe weiter und laufen auch, wenn ein
+  Ordner fehlt.
   Inhalt wie Kopf, Gruß oder Vermerk des Anschreibens steht nicht hier,
   sondern in Bausteinen, siehe [Bausteine](daten.md#bausteine).
 - `profil.toml`, Pflicht: ein ki-dev-Profil nur mit Rollen,
@@ -151,6 +153,9 @@ Arbeitsordner und legt an:
   siehe **Unbelegte Aussagen** unten; was dort von früheren Bewerbungen
   oder aus [Angaben bestätigen](#angaben-bestätigen) liegt, gilt in neuen
   Läufen als belegt
+
+Liegen dort Projektdateien unter `projekte/`, kopiert der Befehl sie nach
+`eingabe/projekte/`, siehe [Eigene Projekte lesen](#eigene-projekte-lesen).
 
 Ist eine Eingabe, `config.toml`, `profil.toml` oder der Datenordner ein
 symbolischer Link, bricht der Befehl ab; trage dann den echten Pfad ein.
@@ -475,7 +480,7 @@ und ruft ki-dev für den alten Lauf nicht auf.
   der drei eine Sprache (die Bewerbung entstand vor `--sprache`), bricht
   `revise` ab und nennt `--sprache`.
 - Neu gelesen werden Lebenslauf-Daten, Anschreiben-Bögen,
-  `confirmed/`, Schema, Sprachen, `korrekturrunden` und Profil, wie bei
+  `confirmed/`, `projekte/`, Schema, Sprachen, `korrekturrunden` und Profil, wie bei
   `start` aus Datenordner und `config.toml`. Geänderte Lebenslauf-Daten
   und neue Dateien in `confirmed/` gelten also im neuen Lauf; die
   Ablage prüft die übernommene Auswahl gegen die jetzigen Daten.
@@ -706,6 +711,46 @@ als belegt. Deine Antwort steht danach in `angaben/NNNN-antwort.yaml`.
   `confirmed/` oder bei einer kleineren Nummer derselben Antwort, legt der
   Befehl sie nicht ab und meldet je Nummer „gleicher Text schon bestätigt,
   nicht abgelegt“; am Ende zählt er abgelegte und nicht abgelegte getrennt.
+
+## Eigene Projekte lesen
+
+`projekte` liest deine eigenen Projekte ohne KI und legt je Projekt eine
+Datei in den Datenordner. So findet der Auswähler auch Einträge im
+Lebenslauf, deren Bezug zur Stelle nur die README eines Projekts nennt:
+
+```sh
+python -m bewerbung projekte
+```
+
+Die Projekte stehen in derselben Tabelle `[quellen]` in `config.toml`, die
+auch `untersuchen` nutzt. Projekt ist jeder Ordner daraus, der ein Git-Repo
+ist, also `.git` enthält; der Name wird zum Dateinamen und besteht darum nur
+aus Buchstaben, Ziffern, Binde- und Unterstrich:
+
+```toml
+[quellen]
+kiesel = "/absoluter/pfad/kiesel"
+transkripte = "/absoluter/pfad/transkripte"
+```
+
+Der Befehl schreibt `DATENORDNER/projekte/kiesel.yaml`, Aufbau unter
+[Projektdateien](daten.md#projektdateien), und nennt Pfad und Commit. Ein
+Ordner ohne `.git`, hier `transkripte`, steht in der Ausgabe als „nicht
+gelesen: kein Git-Repo“; das ist kein Fehler.
+
+- Gelesen wird nur der Stand HEAD, nicht der Arbeitsbaum. Was du nicht
+  committet hast, steht nicht in der Datei.
+- Ändert sich ein Projekt, rufe den Befehl erneut auf; er ersetzt die Datei.
+- Fehlt ein Ordner, die README oder ein Commit, ist der Ordner ein
+  symbolischer Link, passt der Name nicht oder scheitert git, nennt der
+  Befehl Name und Grund, liest die übrigen Projekte und endet mit
+  Exitcode 1. Eine schon vorhandene Projektdatei bleibt dabei unverändert;
+  der Befehl löscht nichts.
+- Ohne `[quellen]` hält der Befehl mit einer Meldung.
+
+`start` und `revise` kopieren `projekte/*.yaml` nach `eingabe/projekte/` der
+neuen Bewerbung. Der Auswähler bekommt je Datei Pfad, Name und Zeichenzahl
+und liest gezielt nach. Als Beleg gelten Projektdateien nicht.
 
 ## Lebenslauf als Markdown
 

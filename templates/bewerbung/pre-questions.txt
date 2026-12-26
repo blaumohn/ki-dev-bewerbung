@@ -26,6 +26,10 @@ Vorschläge:
     (Listenpositionen ab 0, ohne .yaml), oder
   - eine bestätigte Angabe im Wortlaut, oder
   - eine frühere Antwort oder deren bestätigte Fassung im Wortlaut.
+- Stehen unten Projektdateien (README, Sprachen und Paketdateien eigener
+  Projekte des Bewerbers), lies sie gezielt nach den Anforderungen der
+  Stelle, um passende Einträge in den Lebenslauf-Daten zu finden. Sie
+  selbst sind keine source.
 - Das Programm prüft jede source.
 - Stelle die Frage auf Deutsch.
 

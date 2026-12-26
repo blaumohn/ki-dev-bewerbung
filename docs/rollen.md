@@ -11,7 +11,9 @@ sieht nur, was sie braucht;
 [Leitlinien](daten.md#leitlinien):
 
 - `auswaehler`: Stelle, die Liste der Lebenslauf-Fassungen und der
-  Anschreiben-Bögen mit Pfad und Zeichenzahl, der Pfad des Schemas,
+  Anschreiben-Bögen und, falls da, der
+  [Projektdateien](daten.md#projektdateien) mit Pfad und Zeichenzahl, der
+  Pfad des Schemas,
   dazu Befunde zur letzten Auswahl und nach einem Hinweis die letzte
   Auswahl. Er liest gezielt: die gewählte Grundlage ganz, andere
   Fassungen und Bögen nach eigenem Urteil, ohne nach Sprache

@@ -17,6 +17,7 @@ from .confirmed_entries import read_confirmed_dir
 from .letter_check import letter_check_reset
 from .pre_questions import read_answers_dir
 from .previous import previous_pruefen
+from .project_files import project_list
 from .reading import eingaben_lesen
 from .schema import (
     SCHEMA_ORDNER,
@@ -39,9 +40,12 @@ def lesen(context):
     ``lebenslauf_schema`` an die Ablage, ohne Schema ``None``.
 
     ``selection_files`` ist die Übergabe an den Auswähler statt des
-    Inhalts: die Listen ``resumes`` und ``letters`` (je Datei ``path``,
-    ``name``, ``chars``) und ``schema``, der Pfad der Schemadatei unter
-    ``eingabe/schema/``, ohne eingestelltes Schema ``None``.
+    Inhalts: die Listen ``resumes``, ``letters`` und ``projects`` (je Datei
+    ``path``, ``name``, ``chars``) und ``schema``, der Pfad der Schemadatei
+    unter ``eingabe/schema/``, ohne eingestelltes Schema ``None``.
+    ``projects`` sind die Projektdateien ``eingabe/projekte/*.yaml``, ohne
+    den Ordner leer; eine ungültige hält den Lauf vor dem ersten Aufruf der
+    KI.
 
     Die Bausteine der Sprachordner gehen geprüft in ``bausteine``; nur
     die Ablage liest sie. Ein Fehler in Bogen oder Baustein hält den
@@ -108,7 +112,10 @@ def lesen(context):
             _fassung_pruefen(geprueft, daten[name], dateiname)
     return {
         **eingaben, "lebenslauf_daten": daten, "lebenslauf_schema": schema,
-        "selection_files": {**dateien, "schema": _schema_pfad(schema)},
+        "selection_files": {
+            **dateien, "projects": project_list(context.workdir),
+            "schema": _schema_pfad(schema),
+        },
         "sprachen": sprachen, "bewerbung": bewerbung,
         "korrekturrunden": ablauf["korrekturrunden"],
         "reader_rounds": ablauf["reader_rounds"],

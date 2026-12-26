@@ -2,7 +2,7 @@
 
 
 def selection_files(turn):
-    """Fassungen, Bögen und Schemapfad als Liste; ohne Dateiinhalt."""
+    """Fassungen, Bögen, Projektdateien und Schemapfad; ohne Dateiinhalt."""
     files = turn.data["selection_files"]
     lines = [
         "", "## Lebenslauf-Fassungen", "",
@@ -10,6 +10,10 @@ def selection_files(turn):
         "", "## Anschreiben-Bögen", "",
         *_entries(files["letters"], "Name"),
     ]
+    if files["projects"]:
+        lines += [
+            "", "## Projektdateien", "", *_entries(files["projects"], "Name"),
+        ]
     if files["schema"] is not None:
         lines += ["", "## Lebenslauf-Schema", "", files["schema"]]
     return lines

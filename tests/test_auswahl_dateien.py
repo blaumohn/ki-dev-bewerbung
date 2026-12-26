@@ -69,6 +69,7 @@ def test_einzeldateien_stehen_mit_pfad_name_und_zeichenzahl_in_der_liste(
             "path": "anschreiben.md", "name": "anschreiben",
             "chars": _zeichen(ordner / "anschreiben.md"),
         }],
+        "projects": [],
         "schema": None,
     }
 

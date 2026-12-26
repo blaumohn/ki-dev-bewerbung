@@ -42,7 +42,7 @@ class Orte:
     # Korrekturrunden, die der HR-Leser auslösen darf.
     reader_rounds: int = READER_ROUNDS
     max_zeichen: int = MAX_ZEICHEN
-    # Name → Ordner aus [quellen], nur für ``untersuchen``; ungeprüft.
+    # Name → Ordner aus [quellen] für untersuchen und projekte; ungeprüft.
     quellen: dict = field(default_factory=dict)
 
     @property
@@ -215,8 +215,8 @@ def eingaben_pruefen(stelle, daten):
 
     Lebenslauf und Anschreiben-Bögen sind je eine Datei oder ein Ordner;
     Bögen dürfen in Sprachordnern wie ``anschreiben/de/`` liegen. Dazu
-    kommt jede Datei ``confirmed/*.yaml`` und ``antworten/*.yaml``; sie
-    landet unter ``eingabe/``. Fehlt der Ordner, kommt nichts dazu.
+    kommt jede ``*.yaml`` aus ``confirmed/``, ``antworten/`` und ``projekte/``;
+    sie landet unter ``eingabe/``. Fehlt der Ordner, kommt nichts dazu.
     """
     _datei_pruefen(stelle)
     lebenslauf = _datei_oder_ordner(daten, "lebenslauf", "yaml", "YAML")
@@ -227,6 +227,7 @@ def eingaben_pruefen(stelle, daten):
         boegen.name: boegen,
         **_frueheren_dateien(daten / "confirmed"),
         **_frueheren_dateien(daten / "antworten"),
+        **_frueheren_dateien(daten / "projekte"),
     }
 
 

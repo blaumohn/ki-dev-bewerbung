@@ -54,15 +54,31 @@ def read_entry_dir(folder, label, schema, root):
 
 
 def write_entries(path, entries):
-    """Die Liste atomar über eine temporäre Datei schreiben."""
+    """Die Daten atomar über eine temporäre Datei schreiben."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(f".{path.name}.neu")
     try:
         temp.write_text(
-            yaml.safe_dump(entries, allow_unicode=True, sort_keys=False),
+            yaml.dump(
+                entries, Dumper=_Dumper, allow_unicode=True, sort_keys=False,
+            ),
             encoding="utf-8",
         )
         temp.replace(path)
     finally:
         # Nach einem Fehler bleibt sonst die halbe Datei liegen.
         temp.unlink(missing_ok=True)
+
+
+class _Dumper(yaml.SafeDumper):
+    """Wie ``safe_dump``, aber jeder Text bleibt beim Lesen wortgleich."""
+
+
+def _represent_text(dumper, text):
+    # Neben diesen Zeilentrennern fügt PyYAML sonst Leerzeichen ein; in
+    # doppelten Anführungszeichen schreibt es sie als Escape.
+    style = '"' if any(mark in text for mark in "\x85\u2028\u2029") else None
+    return dumper.represent_scalar("tag:yaml.org,2002:str", text, style=style)
+
+
+_Dumper.add_representer(str, _represent_text)

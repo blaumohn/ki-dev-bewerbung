@@ -9,13 +9,17 @@ Lies jeden Text so, wie du ihn in einer Bewerbung für diese Stelle liest, und
 antworte je Kennung genau einmal:
 - id: die Kennung.
 - conclusion: was du daraus über die Person schließt, auch was sich dir
-  aufdrängt, ohne dass es dasteht.
+  aufdrängt, ohne dass es dasteht; genau ein Satz.
 - purpose: wozu der Text dasteht. Ist es dir unklar, sage das.
 - read_on: true, wenn du danach weiterliest, false, wenn du die Bewerbung
   weglegst.
 - quote: die Stelle, die dafür den Ausschlag gibt, wörtlich und unverändert
   aus diesem Text.
-- Schreibe conclusion und purpose auf Deutsch, je in ein bis zwei Sätzen.
+- unclear: alles in diesem Text, was ein Fremder nicht einordnen kann:
+  Namen, Zahlen ohne Bezug, Fachwörter, Andeutungen. Jede Stelle einzeln,
+  wörtlich und unverändert aus diesem Text; [], wenn alles klar ist.
+- Schreibe conclusion und purpose auf Deutsch, purpose in ein bis zwei
+  Sätzen.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:
-{"event": "done", "readings": [{"id": "1a", "conclusion": "…", "purpose": "…", "read_on": true, "quote": "…"}]}
+{"event": "done", "readings": [{"id": "1a", "conclusion": "…", "purpose": "…", "read_on": true, "quote": "…", "unclear": ["…"]}]}

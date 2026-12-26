@@ -13,6 +13,12 @@ def normalized(text):
     return " ".join(text.split())
 
 
+def quoted_in(quote, text):
+    """Steht ``quote`` wörtlich in ``text``? Ein leeres Zitat steht nirgends."""
+    needle = normalized(quote)
+    return bool(needle) and needle in normalized(text)
+
+
 def quoted_passages(text):
     """Jeder Text in Anführungszeichen, bei „…“ auch über innere hinweg."""
     ends = [i for i, char in enumerate(text) if char in "“”"]

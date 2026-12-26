@@ -12,7 +12,9 @@ import yaml
 
 from .block_teile import befundliste
 from .block_teile import indented as _indented
-from .wording_reads import reading_lines
+from .quotes import normalized
+from .wording_reads import short_reading_lines
+from .wordings import missing_text
 
 NO_REASON = (
     "weggelassen: Nenne im Brief keinen Grund, warum die Bewerbung diesem "
@@ -20,7 +22,6 @@ NO_REASON = (
 )
 OMITTED = "weggelassen: nimm dazu nichts an."
 NO_SUGGESTION = "Kein Vorschlag mit gültiger Fundstelle."
-NOTHING_MISSING = "nichts"
 
 
 def _value(value):
@@ -113,23 +114,28 @@ def wording_findings(turn):
 
 
 def wording_proposals(turn):
-    """Je eigenem Text die Antwort und beide Fassungen mit ihren Lesungen."""
-    lines = ["", "## Abstimmung deiner Antworten"]
+    """Je eigenem Text kurz beide Fassungen; das Übrige steht in der Datei.
+
+    Jede Angabe ist eine Zeile mit Namen davor: Keine wird Überschrift.
+    """
+    rest = (
+        "Frage, deine Antwort, Absichten und vollständige Lesungen: "
+        f"{turn.data['wording_file']}"
+    )
+    lines = ["", "## Abstimmung deiner Antworten", "", rest]
     for wording in turn.data["pre_wordings"]:
         draft = turn.data["pre_drafts"][wording["number"] - 1]
-        missing = wording["missing"].strip() or NOTHING_MISSING
         lines += [
-            "", f"Frage {wording['number']} ({draft['kind']}):",
-            "", *_indented(draft["question"]),
-            "", "Deine Antwort:", "", *_indented(draft["answer"]),
-            "", "Es fehlt:", "", *_indented(missing),
+            "", f"Frage {wording['number']} ({draft['kind']})",
+            f"Es fehlt: {normalized(missing_text(wording))}",
         ]
         for number, version in enumerate(wording["versions"], 1):
             lines += [
-                "", f"### Frage {wording['number']}, Fassung {number}",
-                "", "Absicht:", "", *_indented(version["intent"]),
-                "", "Wortlaut:", "", *_indented(version["wording"]),
-                *reading_lines(version["id"], turn.data["text_readings"]),
+                "", f"Fassung {number}: {normalized(version['wording'])}",
+                f"Anzeige: „{normalized(version['job_quote'])}“",
+                *short_reading_lines(
+                    version["id"], turn.data["text_readings"]
+                ),
             ]
     return lines
 

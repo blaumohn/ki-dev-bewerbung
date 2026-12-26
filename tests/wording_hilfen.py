@@ -19,13 +19,21 @@ ZWEITE_ANDERE = "Nach der Lücke bin ich fachlich weiter als davor."
 ABSICHT = "Der Leser soll schließen: hat Ausdauer."
 ANDERE_ABSICHT = "Der Leser soll schließen: übernimmt Verantwortung."
 FEHLT = "Zeitraum des Betriebs"
+# Beide stehen wörtlich in beispiele/fall/stelle.md.
+ANFORDERUNG = "Mehrjährige Erfahrung mit Python"
+AUFGABE = "Automatische Tests und die Auslieferung pflegen"
 
 
-def _wording(number, *fassungen, absichten=(ABSICHT, ANDERE_ABSICHT)):
-    paare = zip(absichten, fassungen or (FASSUNG, ANDERE), strict=True)
+def _wording(
+    number, *fassungen, absichten=(ABSICHT, ANDERE_ABSICHT),
+    zitate=(ANFORDERUNG, AUFGABE),
+):
+    teile = zip(absichten, zitate, fassungen or (FASSUNG, ANDERE), strict=True)
     return {
         "number": number, "missing": FEHLT,
-        "versions": [{"intent": i, "wording": w} for i, w in paare],
+        "versions": [
+            {"intent": i, "job_quote": q, "wording": w} for i, q, w in teile
+        ],
     }
 
 
@@ -37,11 +45,11 @@ EINS = _urteil(_wording(1))
 BEIDE = _urteil(_wording(2, ZWEITE_FASSUNG, ZWEITE_ANDERE), _wording(1))
 
 
-def _gelesen(kennung, zitat, weiter=True, leser="A"):
+def _gelesen(kennung, zitat, weiter=True, leser="A", unklar=()):
     return {
         "id": kennung, "conclusion": f"Schluss {leser} zu {kennung}.",
         "purpose": f"Zweck {leser} zu {kennung}.", "read_on": weiter,
-        "quote": zitat,
+        "quote": zitat, "unclear": list(unklar),
     }
 
 
@@ -102,3 +110,7 @@ def _entscheide(fall, *antworten):
         "resume", "lauf", "--answer",
         json.dumps({"event": "answered", "answers": list(antworten)}),
     )
+
+
+def _context(**inputs):
+    return type("Context", (), {"inputs": inputs, "data": inputs})()

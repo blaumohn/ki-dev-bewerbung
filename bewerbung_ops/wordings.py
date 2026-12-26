@@ -3,21 +3,24 @@
 Eine frische Sitzung des Auswählers legt zu jedem eigenen Text zwei
 Fassungen mit verschiedener Absicht vor (``wordings``). ``check_wordings``
 prüft sie und gibt sie ohne Absicht zum Lesen (``wording_reads``),
+``wording_record`` schreibt sie mit den Lesungen für den Menschen auf,
 ``store_wordings`` nimmt die Wahl des Menschen an und legt ab. Es gibt nur
 eine Runde.
 """
 
 from .confirmation import check_numbers
 from .pre_questions import store_drafts
-from .quotes import normalized
+from .quotes import normalized, quoted_in
 
 VERSIONS = 2
+NOTHING_MISSING = "nichts"
 
 
 def check_wordings(context):
     """Jeder eigene Text braucht genau einen Eintrag mit zwei Fassungen.
 
-    Fassungen und Absichten eines Eintrags sind verschieden. Passt die erste
+    Fassungen und Absichten eines Eintrags sind verschieden, und jedes
+    ``job_quote`` steht wörtlich in der Stelle. Passt die erste
     Antwort der Rolle nicht, ist das Ereignis ``rejected``, und sie antwortet
     einmal erneut; passt auch die zweite nicht, bricht der Lauf mit
     ``ValueError`` ab. Sonst (``done``) steht in ``pre_wordings`` je eigenem
@@ -26,7 +29,9 @@ def check_wordings(context):
     """
     data = context.inputs
     wordings, rejections = data["wordings"], data["wording_rejections"]
-    problems = _wording_problems(wordings, data["pre_drafts"])
+    problems = _wording_problems(
+        wordings, data["pre_drafts"], data["stelle"]
+    )
     if problems and rejections:
         raise ValueError(
             f"Abstimmung zweimal unbrauchbar: {' '.join(problems)}"
@@ -45,8 +50,8 @@ def check_wordings(context):
     }
 
 
-def _wording_problems(wordings, drafts):
-    """Meldungen zu falschen Nummern und gleichen Fassungen oder Absichten."""
+def _wording_problems(wordings, drafts, job):
+    """Meldungen zu Nummern, gleichen Texten und Zitaten der Anzeige."""
     coverage = _coverage_problem([w["number"] for w in wordings], drafts)
     problems = [coverage] if coverage else []
     for wording in wordings:
@@ -56,7 +61,18 @@ def _wording_problems(wordings, drafts):
                 problems.append(
                     f"Frage {wording['number']}: Die {name} sind gleich."
                 )
+        problems += _job_quote_problems(wording, job)
     return problems
+
+
+def _job_quote_problems(wording, job):
+    """Je Fassung, deren Zitat nicht in der Anzeige steht, eine Meldung."""
+    return [
+        f"Frage {wording['number']}: job_quote der Fassung {number} steht "
+        "nicht wörtlich in der Stelle."
+        for number, version in enumerate(wording["versions"], 1)
+        if not quoted_in(version["job_quote"], job)
+    ]
 
 
 def _with_ids(wordings):
@@ -68,6 +84,11 @@ def _with_ids(wordings):
         ]}
         for wording in sorted(wordings, key=lambda w: w["number"])
     ]
+
+
+def missing_text(wording):
+    """Was der Antwort fehlt, für den Menschen; sonst ``NOTHING_MISSING``."""
+    return wording["missing"].strip() or NOTHING_MISSING
 
 
 def store_wordings(context):

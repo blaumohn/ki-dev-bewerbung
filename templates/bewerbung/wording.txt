@@ -15,6 +15,9 @@ Je Antwort:
   wenn nichts fehlt.
 - versions: genau zwei Fassungen mit verschiedenen Absichten, je
   - intent: die Absicht auf Deutsch, „Der Leser soll schließen: …“.
+  - job_quote: die Anforderung oder Aufgabe der Anzeige, der die Fassung
+    dient, wörtlich und unverändert aus der Stelle. Beide Fassungen dürfen
+    derselben dienen.
   - wording: ein bis zwei Sätze in der Ich-Form in der Sprache der Bewerbung.
 
 Regeln für wording:
@@ -31,4 +34,4 @@ Regeln für wording:
 Für gewählte Vorschläge und weggelassene Fragen antwortest du nichts.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:
-{"event": "done", "wordings": [{"number": 1, "missing": "…", "versions": [{"intent": "Der Leser soll schließen: …", "wording": "Ich …"}, {"intent": "Der Leser soll schließen: …", "wording": "Ich …"}]}]}
+{"event": "done", "wordings": [{"number": 1, "missing": "…", "versions": [{"intent": "Der Leser soll schließen: …", "job_quote": "…", "wording": "Ich …"}, {"intent": "Der Leser soll schließen: …", "job_quote": "…", "wording": "Ich …"}]}]}

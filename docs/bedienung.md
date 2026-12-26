@@ -349,17 +349,33 @@ Hast du eine Frage mit eigenem Text beantwortet, stimmt der Lauf die Antwort
 mit dir ab, bevor geschrieben wird. Eine frische Sitzung des Auswählers
 nennt Fehlendes und legt zwei Fassungen in ein bis zwei Sätzen vor, je mit
 eigener Absicht: was der Leser für diese Stelle über dich schließen soll.
+Zu jeder Fassung zitiert sie wörtlich die Anforderung oder Aufgabe der
+Anzeige, der die Fassung dient.
 Deine Antwort ist dabei Auskunft, kein Wortlaut. Danach lesen zwei frische
-Sitzungen des Lesers ohne Vorwissen die Fassungen, ohne Absicht, Frage und
-Antwort zu kennen. Passen die Nummern nicht, sind Fassungen oder Absichten
-gleich oder ist eine Lesung unbrauchbar (Kennung fehlt, doppelt oder
-unbekannt, Zitat nicht in der Fassung), antwortet die Rolle einmal erneut;
+Sitzungen des Lesers ohne Vorwissen die Fassungen, ohne Absicht, Zitat der
+Anzeige, Frage und Antwort zu kennen. Sie nennen auch, was ein Fremder nicht
+einordnen kann, etwa eine Zahl ohne Bezug. Passen die Nummern nicht, sind
+Fassungen oder Absichten gleich, steht das Zitat nicht in der Anzeige oder ist
+eine Lesung unbrauchbar (Kennung fehlt, doppelt oder unbekannt, Zitat leer
+oder nicht in der Fassung), antwortet die Rolle einmal erneut;
 danach hält der Lauf mit Fehler.
 
-Der zweite Halt (`pre_wording`) zeigt je Frage beide Fassungen mit Absicht
-und Wortlaut, dazu aus jeder Lesung Schluss, Zweck, weiterlesen oder weglegen
-und die ausschlaggebende Stelle, am Ende „Beide lesen weiter“, „Beide legen
-weg“ oder „Uneinig“. Die Leser sind Modelle und ihre Lesungen nur Auskunft: Du
+Der zweite Halt (`pre_wording`) ist kurz. Je Frage zeigt er Nummer, Art und
+was fehlt, dann je Fassung:
+
+- den Wortlaut und das Zitat der Anzeige;
+- je Leser eine Zeile: weiterlesen oder weglegen und was er schließt;
+- „Nicht einzuordnen:“ mit den Stellen, die einer der Leser nicht einordnen
+  kann; ohne solche Stelle fehlt die Zeile;
+- „Beide lesen weiter“, „Beide legen weg“ oder „Uneinig“.
+
+Alles Übrige steht in `ausgabe/abstimmung.md` im Arbeitsordner: Frage, deine
+Antwort und je Fassung die Absicht und beide Lesungen vollständig, auch mit
+Zweck und ausschlaggebender Stelle. Das Programm schreibt die Datei vor dem
+Halt; sie ist nur zum Lesen, kein Schritt liest sie. Ohne eigenen Text
+entsteht sie nicht.
+
+Die Leser sind Modelle und ihre Lesungen nur Auskunft: Du
 kannst jede Fassung wählen. Du entscheidest zu jeder gezeigten Nummer:
 
 ```bash

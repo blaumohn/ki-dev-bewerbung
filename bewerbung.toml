@@ -103,7 +103,7 @@ events = [
 ]
 operations = [
   "question_gate", "check_suggestions", "store_answers",
-  "check_wordings", "check_readings", "store_wordings",
+  "check_wordings", "check_readings", "record_wordings", "store_wordings",
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
   "merken", "remember_letter_hint", "release", "confirm_named", "check_questions", "answer_questions", "turn", "ask",
   "letter_gate", "evaluate_letter_check", "load_previous",
@@ -402,11 +402,11 @@ output.wording_rejections = ["wording_rejections"]
 events = ["done", "tune", "unclear"]
 
 # Je eigenem Text genau ein Eintrag mit zwei verschiedenen Fassungen und
-# Absichten. Beim ersten Fehler rejected: Die Rolle antwortet einmal erneut;
+# Absichten; jedes job_quote wörtlich aus stelle. Beim ersten Fehler rejected: Die Rolle antwortet einmal erneut;
 # beim zweiten hält der Lauf mit Fehler.
 [op.check_wordings]
 do = "check_wordings"
-input = ["wordings", "pre_drafts", "wording_rejections"]
+input = ["wordings", "pre_drafts", "stelle", "wording_rejections"]
 output.pre_wordings = ["pre_wordings"]
 output.wording_findings = ["wording_findings"]
 output.wording_rejections = ["wording_rejections"]
@@ -426,6 +426,15 @@ output.text_readings = ["text_readings"]
 output.reading_findings = ["reading_findings"]
 output.reading_rejections = ["reading_rejections"]
 events = ["done", "read_again", "rejected"]
+
+# Schreibt ausgabe/abstimmung.md: Fragen, Antworten, Fassungen und Lesungen
+# vollständig, nur zum Lesen für den Menschen; wording_file ist ihr Pfad im
+# Arbeitsordner.
+[op.record_wordings]
+do = "record_wordings"
+input = ["pre_drafts", "pre_wordings", "text_readings"]
+output.wording_file = ["wording_file"]
+events = ["done"]
 
 # Legt ab, was der Mensch gewählt oder geändert hat; die Fassung gilt im
 # Lauf als bestätigte Angabe. Jede Nummer der Abstimmung genau einmal,
@@ -1138,11 +1147,13 @@ maxItems = 2
 
 [state.answer_schema.properties.wordings.items.properties.versions.items]
 type = "object"
-required = ["intent", "wording"]
+required = ["intent", "job_quote", "wording"]
 additionalProperties = false
 
 [state.answer_schema.properties.wordings.items.properties.versions.items.properties]
 intent = { type = "string", minLength = 1, pattern = "\\S" }
+# Ob es in der Stelle steht und nicht leer ist, prüft check_wordings.
+job_quote = { type = "string" }
 wording = { type = "string", minLength = 1, pattern = "\\S" }
 
 [[state]]
@@ -1156,8 +1167,8 @@ kind = "work"
 actor = "Leser ohne Vorwissen"
 
 # Zweimal, je in frischer Sitzung. Der Leser sieht nur Stelle und Fassungen
-# mit Kennung: weder Absicht, Vorabfrage, Antwort des Menschen und Fehlendes
-# noch die andere Lesung.
+# mit Kennung: weder Absicht, Zitat der Anzeige (job_quote), Vorabfrage,
+# Antwort des Menschen und Fehlendes noch die andere Lesung.
 [[state.operation]]
 do = "turn"
 role = "blind_reader"
@@ -1180,7 +1191,7 @@ type = "array"
 
 [state.answer_schema.properties.readings.items]
 type = "object"
-required = ["id", "conclusion", "purpose", "read_on", "quote"]
+required = ["id", "conclusion", "purpose", "read_on", "quote", "unclear"]
 additionalProperties = false
 
 [state.answer_schema.properties.readings.items.properties]
@@ -1189,11 +1200,18 @@ conclusion = { type = "string", minLength = 1, pattern = "\\S" }
 purpose = { type = "string", minLength = 1, pattern = "\\S" }
 read_on = { type = "boolean" }
 quote = { type = "string", minLength = 1, pattern = "\\S" }
+# Leer, wenn alles klar ist. Auch ein leeres Zitat weist check_readings ab.
+unclear = { type = "array", items = { type = "string" } }
 
 [[state]]
 id = "wording_read_check"
 kind = "work"
 operation = [{ do = "check_readings", repeatable = true }]
+
+[[state]]
+id = "wording_record"
+kind = "work"
+operation = [{ do = "record_wordings", repeatable = true }]
 
 [[state]]
 id = "pre_wording"
@@ -1210,6 +1228,7 @@ context = [{ use = "wording_proposals" }, { use = "pre_answer_findings" }]
 pre_drafts = "pre_answering"
 pre_wordings = "wording_check"
 text_readings = "wording_read_check"
+wording_file = "wording_record"
 pre_answer_findings = { from = "wording_answering", optional = true }
 
 [state.answer_schema]
@@ -2014,7 +2033,7 @@ target = "wording_check"
 source = "wording_check"
 event = "rejected"
 target = "wording"
-hint = "Unpassende Nummern oder gleiche Fassungen, einmal erneut"
+hint = "Unpassende Nummern, gleiche Fassungen oder Zitat, einmal erneut"
 
 [[transition]]
 source = "wording_check"
@@ -2041,6 +2060,12 @@ hint = "Zweite Lesung"
 
 [[transition]]
 source = "wording_read_check"
+event = "done"
+target = "wording_record"
+hint = "Beide Lesungen liegen vor"
+
+[[transition]]
+source = "wording_record"
 event = "done"
 target = "pre_wording"
 hint = "Fassungen und Lesungen an den Menschen"

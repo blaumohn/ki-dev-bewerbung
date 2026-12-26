@@ -18,6 +18,7 @@ ANSCHREIBEN_DATEI = "anschreiben.md"
 EMAIL_DATEI = "email.md"
 HINWEISE_DATEI = "hinweise.yaml"
 RESTLISTE_DATEI = "restliste.yaml"
+ABSTIMMUNG_DATEI = "abstimmung.md"
 
 
 def anschreiben_schreiben(ordner, anschreiben):
@@ -89,6 +90,13 @@ def restliste_schreiben(ordner, eintraege):
     ausgabe.mkdir(parents=True, exist_ok=True)
     daten = yaml.safe_dump(eintraege, allow_unicode=True, sort_keys=False)
     (ausgabe / RESTLISTE_DATEI).write_text(daten, encoding="utf-8")
+
+
+def abstimmung_schreiben(ordner, text):
+    """``ausgabe/abstimmung.md`` schreiben, ersetzt die frühere; prüft nicht."""
+    ausgabe = Path(ordner) / AUSGABE_ORDNER
+    ausgabe.mkdir(parents=True, exist_ok=True)
+    (ausgabe / ABSTIMMUNG_DATEI).write_text(text, encoding="utf-8")
 
 
 def hinweise_loeschen(ordner):

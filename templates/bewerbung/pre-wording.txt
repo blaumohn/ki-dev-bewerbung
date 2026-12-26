@@ -1,19 +1,9 @@
-Unten stehen zu jeder Antwort mit eigenem Text zwei Fassungen mit ihrer
-Absicht. Zwei Leser ohne Vorwissen haben sie gelesen, ohne Absicht und
-Antwort zu kennen. Die Leser sind Modelle, keine Menschen; ihre Lesungen sind
-Auskunft. Du entscheidest und kannst jede Fassung wählen, auch eine, die beide
-weglegen.
+Zu jeder eigenen Antwort stehen unten zwei Fassungen, gelesen von zwei Lesern
+ohne Vorwissen. Die Leser sind Modelle, keine Menschen; ihre Lesungen sind
+Auskunft. Du entscheidest und kannst jede Fassung wählen.
 
-Entscheide zu jeder Nummer unten: eine Fassung wählen, eigenen Text nennen
-oder die Frage weglassen. Ein eigener Text gilt so, wie du ihn schreibst,
-ohne weitere Lesung. Erst danach legt das Paket deine Antworten im
-Datenordner unter antworten/ ab; in den Brief geht die gewählte Fassung.
-
-Antworte mit genau einem JSON-Objekt, etwa:
+Antworte mit genau einem JSON-Objekt, jede Nummer genau einmal, etwa:
 - {"event": "answered", "answers": [{"number": 1, "version": 2}]}
   wählt zu Frage 1 die Fassung 2
 - {"event": "answered", "answers": [{"number": 1, "text": "Ich …"}, {"number": 2, "omit": true}]}
-  ersetzt die Fassungen zu Frage 1 und lässt Frage 2 weg
-
-Jede Nummer unten steht genau einmal in der Liste. Fehlt eine oder gibt es sie
-oder die Fassung nicht, fragt der Lauf erneut.
+  setzt zu Frage 1 deinen Text ein, ohne weitere Lesung, und lässt Frage 2 weg

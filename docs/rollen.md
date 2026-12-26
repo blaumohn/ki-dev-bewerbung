@@ -22,7 +22,8 @@ sieht nur, was sie braucht;
   [Abstimmung](bedienung.md) eigener Antworten auf die Vorabfragen
   bekommt er in frischer Sitzung dazu gebaute Fassung, Belege, bestätigte
   Angaben, entschiedene Punkte und die Fragen mit Vorschlägen und
-  Antworten; er legt je eigener Antwort zwei Fassungen mit Absicht vor.
+  Antworten; er legt je eigener Antwort zwei Fassungen mit Absicht und Zitat der
+  Anzeige vor.
 - `schreiber`: Stelle, gewählten Bogen, Belege und gebaute Fassung,
   nach einem Befund der Ablage oder einem Hinweis (und in einem
   [nur prüfenden](bedienung.md#nur-prüfen-ohne-neuen-entwurf) Lauf) auch den letzten Brief.
@@ -88,7 +89,8 @@ sieht nur, was sie braucht;
   Schreiber. In der Abstimmung liest er zweimal, je in frischer Sitzung, nur
   die Stelle und die Fassungen mit Kennung (`1a`, `1b`, `2a` …), bei einer
   Neufrage dazu die Befunde zu seiner letzten Antwort. Er sieht dort weder
-  Absicht, Vorabfrage, deine Antwort und Fehlendes noch die andere Lesung.
+  Absicht, Zitat der Anzeige, Vorabfrage, deine Antwort und Fehlendes noch
+  die andere Lesung.
 
 **Fragenliste zum Brief.** Nach der Prüfung liest der `letter_checker` Brief und gebaute Fassung
 des Lebenslaufs mit den Einzelfragen aus

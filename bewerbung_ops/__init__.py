@@ -66,6 +66,7 @@ from .translation import (
 )
 from .translation import check_translation as check_translation
 from .wording_reads import check_readings as check_readings
+from .wording_record import record_wordings as record_wordings
 from .wordings import check_wordings as check_wordings
 from .wordings import store_wordings as store_wordings
 

@@ -9,7 +9,7 @@ importiert dieses Modul kein ki_dev.
 """
 
 from .block_teile import befundliste, indented
-from .quotes import normalized
+from .quotes import normalized, quoted_in
 
 READINGS = 2
 
@@ -17,13 +17,15 @@ READ_ON = {True: "weiterlesen", False: "weglegen"}
 BOTH_READ_ON = "Beide lesen weiter"
 BOTH_PUT_AWAY = "Beide legen weg"
 DISAGREE = "Uneinig"
+ALL_CLEAR = "nichts"
 
 
 def check_readings(context):
     """Eine Lesung annehmen oder abweisen.
 
-    Jede Kennung muss genau einmal vorkommen und jedes Zitat wörtlich
-    (Leerraum vereinheitlicht) im Text seiner Kennung stehen. Sonst ist das
+    Jede Kennung muss genau einmal vorkommen und jedes Zitat (``quote`` und
+    jedes in ``unclear``) wörtlich (Leerraum vereinheitlicht) im Text seiner
+    Kennung stehen. Sonst ist das
     Ereignis beim ersten Mal je Lesung ``rejected``, und der Leser antwortet
     einmal erneut; beim zweiten Mal bricht der Lauf mit ``ValueError`` ab.
     Eine gültige Lesung kommt an ``text_readings``: ``read_again``, solange
@@ -52,16 +54,18 @@ def check_readings(context):
 
 def reading_problems(texts, readings):
     """Je Verstoß eine Meldung mit Feldpfad oder Kennung, ohne Zitat."""
-    by_id = {text["id"]: normalized(text["text"]) for text in texts}
+    by_id = {text["id"]: text["text"] for text in texts}
     problems = []
     for number, reading in enumerate(readings):
         if reading["id"] not in by_id:
             problems.append(f"readings.{number}.id: unbekannte Kennung.")
-        elif not _quoted(reading["quote"], by_id[reading["id"]]):
-            problems.append(
-                f"readings.{number}.quote: steht nicht wörtlich in "
-                f"{reading['id']}."
-            )
+            continue
+        problems += [
+            f"readings.{number}.{field}: steht nicht wörtlich in "
+            f"{reading['id']}."
+            for field, quote in _quotes(reading)
+            if not quoted_in(quote, by_id[reading["id"]])
+        ]
     for text_id in by_id:
         count = sum(reading["id"] == text_id for reading in readings)
         if count != 1:
@@ -71,10 +75,11 @@ def reading_problems(texts, readings):
     return problems
 
 
-def _quoted(quote, text):
-    """Ein leeres Zitat steht nirgends."""
-    needle = normalized(quote)
-    return bool(needle) and needle in text
+def _quotes(reading):
+    """Jedes Zitat einer Lesung mit seinem Feldpfad."""
+    yield "quote", reading["quote"]
+    for number, quote in enumerate(reading["unclear"]):
+        yield f"unclear.{number}", quote
 
 
 def texts_to_read(turn):
@@ -92,12 +97,28 @@ def reading_findings(turn):
     )
 
 
-def reading_lines(text_id, text_readings):
-    """Beide Lesungen eines Textes und ob sie übereinstimmen."""
-    readings = [
-        next(r for r in reading if r["id"] == text_id)
-        for reading in text_readings
+def short_reading_lines(text_id, text_readings):
+    """Je Leser eine Zeile, Unklares ohne Doppelte, die Übereinstimmung."""
+    readings = _readings_of(text_id, text_readings)
+    lines = [
+        f"Leser {number}: {READ_ON[reading['read_on']]}. "
+        f"{normalized(reading['conclusion'])}"
+        for number, reading in enumerate(readings, 1)
     ]
+    # Ein dict behält die Reihenfolge der ersten Nennung.
+    unclear = dict.fromkeys(
+        normalized(quote) for reading in readings
+        for quote in reading["unclear"]
+    )
+    if unclear:
+        quotes = ", ".join(f"„{quote}“" for quote in unclear)
+        lines.append(f"Nicht einzuordnen: {quotes}")
+    return [*lines, agreement(readings)]
+
+
+def reading_lines(text_id, text_readings):
+    """Beide Lesungen eines Textes vollständig und ob sie übereinstimmen."""
+    readings = _readings_of(text_id, text_readings)
     lines = []
     for number, reading in enumerate(readings, 1):
         lines += [
@@ -105,8 +126,17 @@ def reading_lines(text_id, text_readings):
             "", "Schluss:", "", *indented(reading["conclusion"]),
             "", "Zweck:", "", *indented(reading["purpose"]),
             "", "Ausschlaggebende Stelle:", "", *indented(reading["quote"]),
+            "", "Nicht einzuordnen:", "",
+            *indented("\n".join(reading["unclear"]) or ALL_CLEAR),
         ]
     return [*lines, "", agreement(readings)]
+
+
+def _readings_of(text_id, text_readings):
+    return [
+        next(r for r in reading if r["id"] == text_id)
+        for reading in text_readings
+    ]
 
 
 def agreement(readings):

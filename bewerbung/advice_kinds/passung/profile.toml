@@ -1,0 +1,34 @@
+# Rollen des Ablaufs aus advice.toml für `python -m bewerbung rat passung`.
+# workdir, access_profile ("read"), [container] references (die Lesemappe)
+# und [finalization] setzt der Befehl; diese Vorlage nennt sie nicht.
+#
+# Die Grenzen sind für eine Anzeige und einige Lebenslauf-Fassungen
+# bemessen. Für einen gehaltenen Lauf lassen sie sich in rat/NNNN.toml
+# erhöhen und gelten nach `ki-dev -f ... resume ... --profile NNNN.toml`.
+
+# Liest die Lesemappe und schreibt den Bericht.
+[worker]
+executor = "claude"
+model = "opus"
+effort = "medium"
+max_turns = 40
+max_budget_usd = 3.0
+max_context_tokens = 160000
+timeout_s = 1200.0
+
+# Prüft den Bericht gegen Frage, Kriterien und Lesemappe.
+[review]
+executor = "claude"
+model = "opus"
+effort = "medium"
+max_turns = 30
+max_budget_usd = 2.0
+max_context_tokens = 160000
+timeout_s = 1200.0
+
+# Laufweit: Bericht, Prüfung und zwei Korrekturrunden mit je einer Prüfung;
+# die Kosten reichen für jeden dieser Aufrufe mit vollem Budget.
+[limits]
+max_agent_calls = 6
+max_claude_cost_usd = 15.0
+max_fresh_tokens = 2000000

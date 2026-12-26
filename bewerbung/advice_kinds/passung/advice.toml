@@ -1,0 +1,7 @@
+# Art „passung“ von `python -m bewerbung rat`. Daneben liegen question.md
+# (Frage und Ziel des Vorgangs), criteria.md (Abnahmekriterien) und
+# profile.toml (Rollen und Grenzen des Ablaufs).
+#
+# Name eines ki-dev-Ablaufs oder absoluter Pfad einer Ablaufdatei; er geht
+# unverändert an `ki-dev -f`. Die Rollen in profile.toml müssen dazu passen.
+flow = "investigate"

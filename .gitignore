@@ -7,5 +7,6 @@ __pycache__/
 /beispiele/fall/confirmed/
 /beispiele/fall/laeufe/
 /beispiele/fall/profile/
+/beispiele/fall/rat/
 # Restdatei, wenn das Schreiben der Hinweise abbricht.
 **/ausgabe/*.neu

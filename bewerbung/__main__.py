@@ -1,5 +1,6 @@
 """Befehle: ``python -m bewerbung`` mit ``start``, ``revise``, ``stand``,
-``probe``, ``untersuchen``, ``bestaetigen``, ``pfad`` oder ``markdown``."""
+``probe``, ``rat``, ``untersuchen``, ``bestaetigen``, ``pfad`` oder
+``markdown``."""
 
 import argparse
 import sys
@@ -21,6 +22,8 @@ def main(argumente=None):
             return _stand(orte)
         if optionen.befehl == "probe":
             return _probe(orte, optionen.cases)
+        if optionen.befehl == "rat":
+            return _rat(orte, optionen)
         if optionen.befehl == "untersuchen":
             return _untersuchen(orte, optionen)
         if optionen.befehl == "bestaetigen":
@@ -98,6 +101,14 @@ def _probe(orte, names):
     return probe(orte, names)
 
 
+def _rat(orte, optionen):
+    from .advice import advise, resume
+
+    if optionen.weiter is not None:
+        return resume(orte, optionen.art, optionen.weiter)
+    return advise(orte, optionen.art, optionen.ziel)
+
+
 def _untersuchen(orte, optionen):
     from .investigate import investigate, resume
 
@@ -173,6 +184,26 @@ def _parser():
     probe.add_argument(
         "cases", metavar="FALL", nargs="*",
         help="Name eines Falls ohne .toml; ohne Namen alle",
+    )
+    rat = befehle.add_parser(
+        "rat",
+        help="Auskunft zu einer Stelle vor oder nach dem Start einer "
+             "Bewerbung (echte KI); Ergebnis unter rat/",
+    )
+    rat.add_argument(
+        "art", metavar="ART",
+        help="Art der Auskunft, etwa passung: Pflichtanforderungen der "
+             "Stelle gegen deine Daten",
+    )
+    ziel_oder_lauf = rat.add_mutually_exclusive_group(required=True)
+    ziel_oder_lauf.add_argument(
+        "ziel", metavar="ZIEL", nargs="?",
+        help="Datei der Stelle oder Nummer einer vorhandenen Bewerbung",
+    )
+    ziel_oder_lauf.add_argument(
+        "--weiter", metavar="NNNN",
+        help="Lauf des Rats NNNN lesen, etwa nach ki-dev resume; ist er "
+             "fertig, entsteht rat/NNNN.md",
     )
     untersuchen = befehle.add_parser(
         "untersuchen",

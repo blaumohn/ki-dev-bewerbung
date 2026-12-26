@@ -5,11 +5,9 @@ als ``feedback``. Jede gefundene Aussage steht darin als Block aus fünf
 Zeilen in fester Reihenfolge (``ANSWER_FORM``); daraus entstehen Einträge
 mit den Feldern der bestätigten Angaben (``CONFIRMED_SCHEMA``).
 
-Der Bericht steht in ``LAUF/artifacts/*.json``, einem Format von ki-dev
-ohne eigenen Befehl; gelesen werden nur Hülle und ``update.feedback``.
+Den Bericht liest ``readonly_run`` aus dem Lauf.
 """
 
-import json
 import re
 
 from bewerbung_ops.confirmed_entries import CONFIRMED_SCHEMA, SCOPES
@@ -38,47 +36,6 @@ ANSWER_FORM = "\n".join([
 ])
 
 _LABEL = re.compile(rf"({'|'.join(word for _, word in FIELDS)}):")
-
-_ARTIFACT = {
-    "type": "object",
-    "anyOf": [{"required": ["result"]}, {"required": ["failed"]}],
-    "properties": {
-        "result": {
-            "type": "object",
-            "properties": {
-                "update": {
-                    "type": "object",
-                    "properties": {"feedback": {"type": ["string", "null"]}},
-                },
-            },
-        },
-    },
-}
-
-
-def last_report(run_dir):
-    """``feedback`` des letzten Ergebnisses, das eines nennt; sonst ``None``.
-
-    Eine spätere Antwort ohne Rückmeldung (``null``) ersetzt die frühere.
-    Ein nicht lesbares Ergebnis ist ein ``ValueError`` mit Dateinamen.
-    """
-    report = None
-    for file in sorted((run_dir / "artifacts").glob("*.json")):
-        update = _read_artifact(file).get("result", {}).get("update", {})
-        if "feedback" in update:
-            report = update["feedback"]
-    return report
-
-
-def _read_artifact(file):
-    try:
-        artifact = json.loads(file.read_text("utf-8"))
-        pruefen(_ARTIFACT, artifact)
-    except OSError as error:
-        raise ValueError(f"{file.name}: {error.strerror}") from error
-    except ValueError as error:
-        raise ValueError(f"{file.name}: unerwartetes Format") from error
-    return artifact
 
 
 def statements(report):

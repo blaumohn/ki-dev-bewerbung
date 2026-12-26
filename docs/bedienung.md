@@ -1,6 +1,6 @@
 # Bedienung
 
-Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, das Untersuchen und Bestätigen von Angaben, den Markdown-Befehl, die Hilfsbefehle ohne Konto und die Abgrenzung.
+Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, den Rat zur Passung einer Stelle, das Untersuchen und Bestätigen von Angaben, den Markdown-Befehl, die Hilfsbefehle ohne Konto und die Abgrenzung.
 Zurück zum [README](../README.md).
 
 Ablauf-Paket für [ki-dev](https://github.com/blaumohn/ki-dev): Aus einer Stelle, den eigenen
@@ -512,6 +512,45 @@ es wie oben, die alte Bewerbung bleibt an ihrem Halt.
   fester Text zwischen den Plätzen im Bogen behebt das.
 - Passt `DATEI` nicht zum Bogen oder bleibt ein Platz leer, bricht
   `revise` ab, bevor es etwas anlegt.
+
+## Rat: Passt die Stelle?
+
+`rat passung` sagt, welche Pflichtanforderungen einer Stelle deine Daten
+belegen und ob sich die Bewerbung lohnt (echte KI). `ZIEL` ist eine
+Stellendatei wie bei `start` oder die vierstellige Nummer einer vorhandenen
+Bewerbung; dann gilt deren `stelle.md`:
+
+```sh
+python -m bewerbung rat passung stellen/gaertnerei.md
+python -m bewerbung rat passung 0001
+```
+
+Der Rat ist nur Auskunft: Er ändert keine Bewerbung und hält keine an. Der
+Bericht steht danach mit Art und Ziel in `DATENORDNER/rat/NNNN.md`. Er
+stuft jede Pflichtanforderung als belegt, teilweise belegt oder nicht belegt
+ein, mit Fundstelle, und endet mit einem Urteil: bewerben, nur mit
+genannter Bedingung oder nicht bewerben. Nähe, etwa eine andere
+Programmiersprache, gilt nicht als Beleg.
+
+- Die KI liest nur die Lesemappe `rat/NNNN/lesemappe/`: Kopien der Stelle,
+  aller Lebenslauf-Fassungen und deiner bestätigten Angaben aus
+  `confirmed/`. `index.md` darin nennt je Datei den Tag der letzten
+  Änderung. Unbestätigtes aus `angaben/`, Antworten auf Vorabfragen,
+  Anschreiben-Bögen und die Kontaktdatei kommen nicht hinein.
+- `rat/NNNN/` ist das Basis-Repo, `rat/NNNN.toml` das Profil; der Lauf heißt
+  `rat-NNNN` im Ordner für Läufe.
+- Bei unbekannter `ART` nennt die Meldung die vorhandenen, bei fehlender
+  Datei oder Bewerbung den Pfad; angelegt wird nichts.
+- Hält der Lauf oder fehlt der Bericht, entsteht kein `rat/NNNN.md`. Die
+  Meldung nennt Lauf, Status, Pfade und den Befehl zum Fortsetzen, nie Text
+  der KI; ein vorläufiger Bericht liegt in `rat/NNNN/bericht.md`. Nach dem
+  Fortsetzen liest `python -m bewerbung rat passung --weiter NNNN` den Lauf
+  ein, ohne ihn zu starten.
+
+Die Vorlage der Art liegt in `bewerbung/advice_kinds/passung/`: Frage
+(`question.md`), Kriterien (`criteria.md`), Rollen und Grenzen
+(`profile.toml`) und in `advice.toml` der ki-dev-Ablauf als Name oder
+absoluter Pfad. Änderungen dort gelten ab dem nächsten Rat.
 
 ## Angaben untersuchen
 

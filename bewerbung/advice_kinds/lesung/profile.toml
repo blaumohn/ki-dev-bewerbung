@@ -1,0 +1,23 @@
+# Rolle des Ablaufs aus advice.toml für `python -m bewerbung rat lesung`.
+# workdir, access_profile ("read"), [container] references (die Lesemappe)
+# und [finalization] setzt der Befehl; diese Vorlage nennt sie nicht.
+#
+# Für einen gehaltenen Lauf lassen sich die Grenzen in rat/NNNN.toml erhöhen
+# und gelten nach `ki-dev -f ... resume ... --profile NNNN.toml`.
+
+# Liest die Absätze des Briefs zur Stelle, zweimal in frischer Sitzung.
+[blind_reader]
+executor = "claude"
+model = "opus"
+effort = "medium"
+max_turns = 10
+max_budget_usd = 1.0
+max_context_tokens = 100000
+timeout_s = 900.0
+
+# Laufweit: zwei Lesungen, jede einmal wiederholt, wenn sie unbrauchbar ist;
+# die Kosten reichen für jeden dieser Aufrufe mit vollem Budget.
+[limits]
+max_agent_calls = 4
+max_claude_cost_usd = 4.0
+max_fresh_tokens = 600000

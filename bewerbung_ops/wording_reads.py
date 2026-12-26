@@ -99,7 +99,7 @@ def reading_findings(turn):
 
 def short_reading_lines(text_id, text_readings):
     """Je Leser eine Zeile, Unklares ohne Doppelte, die Übereinstimmung."""
-    readings = _readings_of(text_id, text_readings)
+    readings = readings_of(text_id, text_readings)
     lines = [
         f"Leser {number}: {READ_ON[reading['read_on']]}. "
         f"{normalized(reading['conclusion'])}"
@@ -118,7 +118,7 @@ def short_reading_lines(text_id, text_readings):
 
 def reading_lines(text_id, text_readings):
     """Beide Lesungen eines Textes vollständig und ob sie übereinstimmen."""
-    readings = _readings_of(text_id, text_readings)
+    readings = readings_of(text_id, text_readings)
     lines = []
     for number, reading in enumerate(readings, 1):
         lines += [
@@ -132,7 +132,8 @@ def reading_lines(text_id, text_readings):
     return [*lines, "", agreement(readings)]
 
 
-def _readings_of(text_id, text_readings):
+def readings_of(text_id, text_readings):
+    """Zu einem Text der Eintrag jeder Lesung, in ihrer Reihenfolge."""
     return [
         next(r for r in reading if r["id"] == text_id)
         for reading in text_readings

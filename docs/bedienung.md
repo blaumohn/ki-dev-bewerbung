@@ -529,7 +529,12 @@ es wie oben, die alte Bewerbung bleibt an ihrem Halt.
 - Passt `DATEI` nicht zum Bogen oder bleibt ein Platz leer, bricht
   `revise` ab, bevor es etwas anlegt.
 
-## Rat: Passt die Stelle?
+## Rat: Passt die Stelle, wie wirkt der Brief?
+
+`rat ART ZIEL` gibt Auskunft zu einer Stelle (`passung`) oder zu einem
+fertigen Brief (`lesung`).
+
+### Passung
 
 `rat passung` sagt, welche Pflichtanforderungen einer Stelle deine Daten
 belegen und ob sich die Bewerbung lohnt (echte KI). `ZIEL` ist eine
@@ -563,10 +568,60 @@ Programmiersprache, gilt nicht als Beleg.
   Fortsetzen liest `python -m bewerbung rat passung --weiter NNNN` den Lauf
   ein, ohne ihn zu starten.
 
-Die Vorlage der Art liegt in `bewerbung/advice_kinds/passung/`: Frage
+### Lesung
+
+`rat lesung NUMMER` lässt zwei Leser ohne Vorwissen den fertigen Brief einer
+vorhandenen Bewerbung lesen (echte KI), etwa vor dem Versand oder nach einer
+Änderung von Hand:
+
+```sh
+python -m bewerbung rat lesung 0001
+```
+
+Gelesen wird `ausgabe/anschreiben.md` zur `stelle.md` der Bewerbung,
+absatzweise und zweimal in frischer Sitzung; kein Leser kennt die andere
+Lesung. Ein Absatz ist ein Block zwischen Leerzeilen, der keine Überschrift
+ist und auf Punkt, Ausrufe- oder Fragezeichen endet, auch wenn dahinter noch
+Anführungszeichen, Klammern oder Sternchen schließen. Eine Aufzählung ist
+auch ohne Schlusspunkt ein Absatz. Kopf, Datum, Anrede und Gruß werden so
+nicht gelesen, ein Vermerk nach dem Gruß mit Schlusspunkt schon, ebenso eine
+Anrede mit Ausrufezeichen. Platzhalter wie `{{kontakt.name}}` bleiben stehen.
+
+Der Bericht in `DATENORDNER/rat/NNNN.md` nennt die Absätze `A1`, `A2` … und
+zeigt der Reihe nach:
+
+- was beide sagen: beide lesen weiter, beide legen weg, und Stellen, die
+  beide nicht einordnen können;
+- was nur einer sagt: wer allein weglegt, mit der ausschlaggebenden Stelle,
+  und was nur er nicht einordnen kann;
+- je Absatz den Text und beide Lesungen vollständig: Schluss, Zweck,
+  weiterlesen oder weglegen mit Stelle, Unklares;
+- unter „Nicht gelesen“ jeden übrigen Block des Briefs im Wortlaut. Steht
+  dort mehr als Kopf, Datum, Überschrift, Anrede und Gruß, hat kein Leser
+  diesen Text gesehen.
+
+Auch das ist nur Auskunft: Der Brief bleibt unverändert, der Bericht schlägt
+nichts vor.
+
+- Die Lesemappe enthält nur Stelle und Brief, weder Lebenslauf noch
+  bestätigte Angaben.
+- Eine Stellendatei als `ZIEL`, eine fehlende Bewerbung und ein fehlender
+  Brief oder einer ohne Absatz sind Fehler, ebenso eine Stelle oder ein
+  Brief, der kein UTF-8-Text ist; die Meldung nennt den Pfad, angelegt wird
+  nichts.
+- Eine unbrauchbare Lesung (Kennung fehlt, doppelt oder unbekannt, Zitat
+  nicht im Absatz) wird einmal wiederholt; danach hält der Lauf mit Fehler,
+  und es entsteht kein Bericht.
+- Ordner, Profil, Lauf und `--weiter NNNN` wie bei `passung`.
+
+### Vorlagen der Arten
+
+Die Vorlage einer Art liegt in `bewerbung/advice_kinds/ART/`: Frage
 (`question.md`), Kriterien (`criteria.md`), Rollen und Grenzen
-(`profile.toml`) und in `advice.toml` der ki-dev-Ablauf als Name oder
-absoluter Pfad. Änderungen dort gelten ab dem nächsten Rat.
+(`profile.toml`) und in `advice.toml` der ki-dev-Ablauf (`flow`) als Name,
+absoluter Pfad oder `./DATEI` relativ zur Wurzel des Pakets. `documents`
+nennt die Unterlagen der Lesemappe: `letter` für Stelle und Brief, ohne
+Angabe die von `passung`. Änderungen dort gelten ab dem nächsten Rat.
 
 ## Angaben untersuchen
 

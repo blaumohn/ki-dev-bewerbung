@@ -1,4 +1,4 @@
-"""Befehl ``rat``: Auskunft zu einer Stelle über einen nur lesenden Lauf.
+"""Befehl ``rat``: Auskunft zu Stelle oder Brief über einen nur lesenden Lauf.
 
 ``rat ART ZIEL`` legt unter ``DATENORDNER/rat/`` das Basis-Repo ``NNNN``
 mit der Lesemappe und das Profil ``NNNN.toml`` an und startet den Ablauf,
@@ -50,13 +50,14 @@ _RECORD = {
 def advise(orte, kind, target):
     """Exitcode 0, wenn der Bericht in ``rat/NNNN.md`` steht.
 
-    ``target`` ist eine Stellendatei oder die Nummer einer Bewerbung.
+    ``target`` ist eine Stellendatei oder die Nummer einer Bewerbung; welche
+    Unterlagen die Rollen daraus sehen, sagt die Vorlage der Art.
     Alles wird geprüft, bevor etwas entsteht. Hält der Lauf oder fehlt der
     Bericht, entsteht kein Ergebnis.
     """
     template = read_template(kind)
-    target, job = _resolve_target(orte, target)
-    found = documents(orte, job)
+    target, job, application = _resolve_target(orte, target)
+    found = documents(orte, template.documents, job, application)
     programs = Programme.finden()
     number = next_number(
         orte, _folder(orte), PREFIX, _folder(orte).glob("*.md"),
@@ -98,14 +99,17 @@ def resume(orte, kind, number):
 
 
 def _resolve_target(orte, target):
-    """Ziel mit vollem Pfad oder ``Bewerbung NNNN`` und Datei der Stelle."""
+    """Ziel (voller Pfad oder Nummer), Datei der Stelle, Ordner der Bewerbung.
+
+    Eine Stellendatei hat keine Bewerbung: Der Ordner ist ``None``.
+    """
     if not NUMMER.fullmatch(target):
         job = Path(os.path.abspath(target))
-        return str(job), job
+        return str(job), job, None
     folder = orte.bewerbungen / target
     if not folder.is_dir():
         raise StartFehler(f"Bewerbung {target} fehlt: {folder}")
-    return target, folder / "stelle.md"
+    return target, folder / "stelle.md", folder
 
 
 def _folder(orte):

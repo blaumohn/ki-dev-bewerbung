@@ -1,0 +1,10 @@
+# Art „lesung“ von `python -m bewerbung rat`. Daneben liegen question.md
+# (Frage und Ziel des Vorgangs), criteria.md (Abnahmekriterien) und
+# profile.toml (Rolle und Grenzen des Ablaufs).
+#
+# Name eines ki-dev-Ablaufs, absoluter Pfad einer Ablaufdatei oder ./DATEI
+# relativ zur Wurzel des Pakets. Die Rolle in profile.toml muss dazu passen.
+flow = "./letter_reading.toml"
+# Was in die Lesemappe kommt (bewerbung/reading_folder.py): nur Stelle und
+# fertiger Brief. ZIEL muss dafür die Nummer einer Bewerbung sein.
+documents = "letter"

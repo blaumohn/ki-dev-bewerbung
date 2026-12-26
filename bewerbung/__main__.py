@@ -187,18 +187,20 @@ def _parser():
     )
     rat = befehle.add_parser(
         "rat",
-        help="Auskunft zu einer Stelle vor oder nach dem Start einer "
-             "Bewerbung (echte KI); Ergebnis unter rat/",
+        help="Auskunft zu einer Stelle oder einem fertigen Brief (echte "
+             "KI); Ergebnis unter rat/",
     )
     rat.add_argument(
         "art", metavar="ART",
-        help="Art der Auskunft, etwa passung: Pflichtanforderungen der "
-             "Stelle gegen deine Daten",
+        help="Art der Auskunft: passung (Pflichtanforderungen der Stelle "
+             "gegen deine Daten) oder lesung (zwei Leser ohne Vorwissen "
+             "lesen den Brief)",
     )
     ziel_oder_lauf = rat.add_mutually_exclusive_group(required=True)
     ziel_oder_lauf.add_argument(
         "ziel", metavar="ZIEL", nargs="?",
-        help="Datei der Stelle oder Nummer einer vorhandenen Bewerbung",
+        help="Datei der Stelle oder Nummer einer vorhandenen Bewerbung; "
+             "lesung braucht die Nummer",
     )
     ziel_oder_lauf.add_argument(
         "--weiter", metavar="NNNN",

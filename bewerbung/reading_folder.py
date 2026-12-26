@@ -1,10 +1,15 @@
 """Lesemappe für ``rat``: Kopien der Unterlagen und ``index.md`` dazu.
 
-Nur diese Mappe sehen die Rollen. ``documents`` ist die eine Stelle, die
-sagt, was hineinkommt: die Stelle, alle Lebenslauf-Fassungen und die
-bestätigten Angaben, die auch der Hauptablauf als bestätigt liest
-(``confirmed/*.yaml``). Unbestätigtes aus ``angaben/``, Antworten auf
-Vorabfragen, Anschreiben-Bögen und Kontaktdaten kommen nicht hinein.
+Nur diese Mappe sehen die Rollen. ``DOCUMENT_SETS`` ist die eine Stelle, die
+sagt, was hineinkommt; ``advice.toml`` einer Art nennt den Namen:
+
+- ``applicant`` (ohne Angabe): die Stelle, alle Lebenslauf-Fassungen und die
+  bestätigten Angaben, die auch der Hauptablauf als bestätigt liest
+  (``confirmed/*.yaml``).
+- ``letter``: die Stelle und der fertige Brief einer Bewerbung, sonst nichts.
+
+Unbestätigtes aus ``angaben/``, Antworten auf Vorabfragen, Anschreiben-Bögen
+und Kontaktdaten kommen nie hinein.
 """
 
 import shutil
@@ -13,6 +18,13 @@ from datetime import datetime
 from pathlib import Path
 
 from bewerbung_ops.confirmed_entries import read_confirmed_dir
+from bewerbung_ops.letter_reading import (
+    FOLDER,
+    JOB_FILE,
+    LETTER_FILE,
+    split_letter,
+)
+from bewerbung_ops.store import ANSCHREIBEN_DATEI, AUSGABE_ORDNER
 
 from .daten import (
     StartFehler,
@@ -21,7 +33,6 @@ from .daten import (
     _frueheren_dateien,
 )
 
-FOLDER = "lesemappe"
 INDEX_FILE = "index.md"
 
 
@@ -40,14 +51,52 @@ class Document:
         return moment.date().isoformat()
 
 
-def documents(orte, job):
-    """Alle Unterlagen, geprüft; ``job`` ist die Datei der Stelle."""
+def documents(orte, name, job, application):
+    """Alle Unterlagen aus ``DOCUMENT_SETS[name]``, geprüft.
+
+    ``job`` ist die Datei der Stelle, ``application`` der Ordner der
+    Bewerbung oder ``None``, wenn das Ziel eine Stellendatei ist.
+    """
     _datei_pruefen(job)
     return [
-        Document("stelle.md", "Stelle", job),
-        *_resumes(orte.daten),
-        *_confirmed(orte.confirmed),
+        Document(JOB_FILE, "Stelle", job),
+        *DOCUMENT_SETS[name](orte, job, application),
     ]
+
+
+def _applicant(orte, _job, _application):
+    return [*_resumes(orte.daten), *_confirmed(orte.confirmed)]
+
+
+def _letter(_orte, job, application):
+    """Der fertige Brief; er braucht eine Bewerbung und einen Absatz."""
+    if application is None:
+        raise StartFehler(
+            f"{job}: ZIEL muss hier die Nummer einer Bewerbung sein; ohne "
+            "Bewerbung gibt es keinen Brief"
+        )
+    letter = application / AUSGABE_ORDNER / ANSCHREIBEN_DATEI
+    _datei_pruefen(letter)
+    _utf8_text(job)
+    paragraphs, _ = split_letter(_utf8_text(letter))
+    if not paragraphs:
+        raise StartFehler(
+            f"{letter} enthält keinen Absatz: Kein Block endet auf Punkt, "
+            "Ausrufe- oder Fragezeichen oder ist eine Aufzählung"
+        )
+    return [Document(LETTER_FILE, "Brief", letter)]
+
+
+def _utf8_text(path):
+    try:
+        return path.read_text("utf-8")
+    except UnicodeDecodeError as error:
+        raise StartFehler(f"{path} ist kein UTF-8-Text") from error
+
+
+APPLICANT = "applicant"
+# Je Name die Unterlagen neben der Stelle.
+DOCUMENT_SETS = {APPLICANT: _applicant, "letter": _letter}
 
 
 def _resumes(data):

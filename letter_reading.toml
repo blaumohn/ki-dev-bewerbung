@@ -1,0 +1,151 @@
+# Ablauf von `python -m bewerbung rat lesung NUMMER`: Zwei Leser ohne
+# Vorwissen lesen den fertigen Brief einer Bewerbung absatzweise zur Stelle,
+# je in frischer Sitzung. Das Programm teilt den Brief der Lesemappe in
+# Absätze, prüft jede Lesung wie in der Abstimmung (bewerbung.toml) und
+# schreibt den Bericht. Auskunft, kein Tor: Der Brief bleibt unverändert.
+#
+# Die Datei liegt neben bewerbung.toml, weil ki-dev Vorlagen nur unter
+# templates/ neben der Ablaufdatei sucht; so nutzen beide wording-read.txt.
+name = "letter_reading"
+ops = "./bewerbung_ops"
+templates = "bewerbung"
+start = "read_letter"
+final = ["finished"]
+
+[vocabulary]
+kinds = ["work", "final"]
+events = ["done", "read_again", "rejected"]
+operations = ["read_letter", "turn", "check_readings", "report_readings"]
+context = ["stelle", "texts_to_read", "reading_findings"]
+
+[roles.blind_reader]
+beads = "none"
+worktree = "read"
+purpose = "review"
+without_consequence = "Die Lesungen sind nur Auskunft; der Brief bleibt, wie er ist."
+
+# Liest stelle.md und anschreiben.md aus lesemappe/ im Arbeitsordner und
+# teilt den Brief in Absätze mit Kennung (A1, A2 …); unread_blocks sind die
+# übrigen Blöcke (Kopf, Datum, Überschrift, Anrede, Gruß) für den Bericht.
+[op.read_letter]
+do = "read_letter"
+input = []
+output.stelle = ["stelle"]
+output.texts_to_read = ["texts_to_read"]
+output.unread_blocks = ["unread_blocks"]
+output.text_readings = ["text_readings"]
+output.reading_findings = ["reading_findings"]
+output.reading_rejections = ["reading_rejections"]
+events = ["done"]
+
+# Wie in bewerbung.toml: Beim ersten Fehler je Lesung rejected, beim zweiten
+# hält der Lauf mit Fehler. read_again: Die zweite Lesung steht noch aus.
+[op.check_readings]
+do = "check_readings"
+input = ["texts_to_read", "readings", "text_readings", "reading_rejections"]
+output.text_readings = ["text_readings"]
+output.reading_findings = ["reading_findings"]
+output.reading_rejections = ["reading_rejections"]
+events = ["done", "read_again", "rejected"]
+
+# Der Bericht steht unter update.feedback wie in der Antwort einer Rolle; so
+# liest ihn `rat` ohne eigenen Weg.
+[op.report_readings]
+do = "report_readings"
+input = ["texts_to_read", "text_readings", "unread_blocks"]
+output.feedback = ["update", "feedback"]
+events = ["done"]
+
+[[state]]
+id = "read_letter"
+kind = "work"
+operation = [{ do = "read_letter", repeatable = true }]
+
+[[state]]
+id = "reading"
+kind = "work"
+actor = "Leser ohne Vorwissen"
+
+# Zweimal, je in frischer Sitzung; die Übergabe zeigt nie die andere Lesung.
+[[state.operation]]
+do = "turn"
+role = "blind_reader"
+session = "fresh"
+template = "wording-read"
+context = [
+  { use = "stelle" }, { use = "texts_to_read" }, { use = "reading_findings" },
+]
+[state.operation.input]
+stelle = "read_letter"
+texts_to_read = "read_letter"
+reading_findings = { from = "reading_check", optional = true }
+
+# Dieselbe Antwortform wie im Zustand wording_read von bewerbung.toml; ein
+# Test vergleicht beide. Kennungen und Zitate prüft check_readings.
+[state.answer_schema]
+required = ["readings"]
+
+[state.answer_schema.properties.readings]
+type = "array"
+
+[state.answer_schema.properties.readings.items]
+type = "object"
+required = ["id", "conclusion", "purpose", "read_on", "quote", "unclear"]
+additionalProperties = false
+
+[state.answer_schema.properties.readings.items.properties]
+id = { type = "string", minLength = 1 }
+conclusion = { type = "string", minLength = 1, pattern = "\\S" }
+purpose = { type = "string", minLength = 1, pattern = "\\S" }
+read_on = { type = "boolean" }
+quote = { type = "string", minLength = 1, pattern = "\\S" }
+# Leer, wenn alles klar ist. Auch ein leeres Zitat weist check_readings ab.
+unclear = { type = "array", items = { type = "string" } }
+
+[[state]]
+id = "reading_check"
+kind = "work"
+operation = [{ do = "check_readings", repeatable = true }]
+
+[[state]]
+id = "report"
+kind = "work"
+operation = [{ do = "report_readings", repeatable = true }]
+
+[[state]]
+id = "finished"
+kind = "final"
+
+[[transition]]
+source = "read_letter"
+event = "done"
+target = "reading"
+hint = "Absätze an den Leser ohne Vorwissen"
+
+[[transition]]
+source = "reading"
+event = "done"
+target = "reading_check"
+
+[[transition]]
+source = "reading_check"
+event = "rejected"
+target = "reading"
+hint = "Unbrauchbare Lesung, einmal erneut"
+
+[[transition]]
+source = "reading_check"
+event = "read_again"
+target = "reading"
+hint = "Zweite Lesung"
+
+[[transition]]
+source = "reading_check"
+event = "done"
+target = "report"
+hint = "Beide Lesungen liegen vor"
+
+[[transition]]
+source = "report"
+event = "done"
+target = "finished"

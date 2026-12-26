@@ -165,6 +165,7 @@ Im Datenordner liegen `lebenslauf.yaml` (oder `lebenslauf/`) und
 | Ort | Inhalt |
 |---|---|
 | `bewerbung.toml` | der Ablauf |
+| `letter_reading.toml` | der Ablauf von `rat lesung`: zwei Leser lesen einen fertigen Brief |
 | `bewerbung/` | der Befehl `python -m bewerbung` |
 | `bewerbung_ops/` | Programm des Ablaufs |
 | `templates/` | Texte für die Rollen und die Freigabe |

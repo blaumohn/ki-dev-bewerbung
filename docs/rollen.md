@@ -92,7 +92,11 @@ sieht nur, was sie braucht;
   die Stelle und die Fassungen mit Kennung (`1a`, `1b`, `2a` …), bei einer
   Neufrage dazu die Befunde zu seiner letzten Antwort. Er sieht dort weder
   Absicht, Zitat der Anzeige, Vorabfrage, deine Antwort und Fehlendes noch
-  die andere Lesung. Leitlinien bekommt er nie.
+  die andere Lesung. Mit
+  [`rat lesung`](bedienung.md#lesung) liest er ebenso zweimal den fertigen
+  Brief einer Bewerbung: nur die Stelle und die Absätze mit Kennung (`A1`,
+  `A2` …), in einem eigenen Ablauf (`letter_reading.toml`) mit dem Profil aus
+  `bewerbung/advice_kinds/lesung/profile.toml`. Leitlinien bekommt er nie.
 
 **Fragenliste zum Brief.** Nach der Prüfung liest der `letter_checker` Brief und gebaute Fassung
 des Lebenslaufs mit den Einzelfragen aus

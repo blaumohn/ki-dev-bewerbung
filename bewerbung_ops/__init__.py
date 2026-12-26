@@ -31,6 +31,10 @@ from .inputs import lesen_mit_previous as lesen_mit_previous
 from .letter_check import evaluate_letter_check as evaluate_letter_check
 from .letter_check import letter_check_reset
 from .letter_check import letter_gate as letter_gate
+
+# Ops der Datei letter_reading.toml (rat lesung).
+from .letter_reading import read_letter as read_letter
+from .letter_reading import report_readings as report_readings
 from .phrases import phrase_findings
 from .pre_questions import check_suggestions as check_suggestions
 from .pre_questions import question_gate as question_gate

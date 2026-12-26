@@ -51,6 +51,7 @@ from .resume_blocks import job_title, language, resume_changes
 from .selection_blocks import selection_files
 from .translation import letter_sheets, sheet_language
 from .translation_blocks import TRANSLATION_BLOCKS
+from .wording_reads import reading_findings, texts_to_read
 
 
 def _stelle(turn):
@@ -379,6 +380,8 @@ BLOCKS = {
     "answers_to_tune": answers_to_tune,
     "wording_findings": wording_findings,
     "wording_proposals": wording_proposals,
+    "texts_to_read": texts_to_read,
+    "reading_findings": reading_findings,
     **TRANSLATION_BLOCKS,
 }
 

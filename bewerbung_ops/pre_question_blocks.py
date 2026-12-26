@@ -11,6 +11,8 @@ dieses Modul kein ki_dev.
 import yaml
 
 from .block_teile import befundliste
+from .block_teile import indented as _indented
+from .wording_reads import reading_lines
 
 NO_REASON = (
     "weggelassen: Nenne im Brief keinen Grund, warum die Bewerbung diesem "
@@ -18,13 +20,7 @@ NO_REASON = (
 )
 OMITTED = "weggelassen: nimm dazu nichts an."
 NO_SUGGESTION = "Kein Vorschlag mit gültiger Fundstelle."
-VERDICTS = {"carries": "trägt im Brief", "weak": "trägt noch nicht"}
 NOTHING_MISSING = "nichts"
-
-
-def _indented(text, spaces=4):
-    """Jede Zeile eingerückt: Keine wird Überschrift."""
-    return [f"{' ' * spaces}{line}" for line in text.splitlines()]
 
 
 def _value(value):
@@ -117,7 +113,7 @@ def wording_findings(turn):
 
 
 def wording_proposals(turn):
-    """Je eigenem Text die Antwort, das Urteil und die Fassung."""
+    """Je eigenem Text die Antwort und beide Fassungen mit ihren Lesungen."""
     lines = ["", "## Abstimmung deiner Antworten"]
     for wording in turn.data["pre_wordings"]:
         draft = turn.data["pre_drafts"][wording["number"] - 1]
@@ -126,11 +122,15 @@ def wording_proposals(turn):
             "", f"Frage {wording['number']} ({draft['kind']}):",
             "", *_indented(draft["question"]),
             "", "Deine Antwort:", "", *_indented(draft["answer"]),
-            "", f"Urteil: {VERDICTS[wording['verdict']]}",
-            "", "Grund:", "", *_indented(wording["reason"]),
             "", "Es fehlt:", "", *_indented(missing),
-            "", "Fassung:", "", *_indented(wording["wording"]),
         ]
+        for number, version in enumerate(wording["versions"], 1):
+            lines += [
+                "", f"### Frage {wording['number']}, Fassung {number}",
+                "", "Absicht:", "", *_indented(version["intent"]),
+                "", "Wortlaut:", "", *_indented(version["wording"]),
+                *reading_lines(version["id"], turn.data["text_readings"]),
+            ]
     return lines
 
 

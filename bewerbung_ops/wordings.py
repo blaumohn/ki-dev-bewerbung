@@ -1,55 +1,88 @@
 """Abstimmung eigener Antworten auf die Vorabfragen; ohne KI.
 
-Eine frische Sitzung des Auswählers beurteilt jeden eigenen Text und legt
-eine Fassung vor (``wordings``). ``check_wordings`` prüft, dass sie genau
-diese Antworten trifft, ``store_wordings`` nimmt die Entscheidung des
-Menschen an und legt ab. Es gibt nur eine Runde.
+Eine frische Sitzung des Auswählers legt zu jedem eigenen Text zwei
+Fassungen mit verschiedener Absicht vor (``wordings``). ``check_wordings``
+prüft sie und gibt sie ohne Absicht zum Lesen (``wording_reads``),
+``store_wordings`` nimmt die Wahl des Menschen an und legt ab. Es gibt nur
+eine Runde.
 """
 
 from .confirmation import check_numbers
 from .pre_questions import store_drafts
+from .quotes import normalized
+
+VERSIONS = 2
 
 
 def check_wordings(context):
-    """Jeder eigene Text braucht genau eine Beurteilung.
+    """Jeder eigene Text braucht genau einen Eintrag mit zwei Fassungen.
 
-    Passt die erste Antwort der Rolle nicht, ist das Ereignis ``rejected``,
-    und sie antwortet einmal erneut; passt auch die zweite nicht, bricht der
-    Lauf mit ``ValueError`` ab. Sonst steht in ``pre_wordings`` je eigenem
-    Text eine Beurteilung, nach Nummer sortiert (``done``).
+    Fassungen und Absichten eines Eintrags sind verschieden. Passt die erste
+    Antwort der Rolle nicht, ist das Ereignis ``rejected``, und sie antwortet
+    einmal erneut; passt auch die zweite nicht, bricht der Lauf mit
+    ``ValueError`` ab. Sonst (``done``) steht in ``pre_wordings`` je eigenem
+    Text ein Eintrag, nach Nummer sortiert, jede Fassung mit Kennung; die
+    Lesungen beginnen neu mit ``texts_to_read``.
     """
     data = context.inputs
     wordings, rejections = data["wordings"], data["wording_rejections"]
-    problem = _coverage_problem(
-        [w["number"] for w in wordings], data["pre_drafts"]
-    )
-    if problem and rejections == 0:
-        return {
-            "event": "rejected", "pre_wordings": [],
-            "wording_findings": [problem], "wording_rejections": 1,
-        }
-    if problem:
-        raise ValueError(f"Abstimmung zweimal unbrauchbar: {problem}")
+    problems = _wording_problems(wordings, data["pre_drafts"])
+    if problems and rejections:
+        raise ValueError(
+            f"Abstimmung zweimal unbrauchbar: {' '.join(problems)}"
+        )
+    accepted = [] if problems else _with_ids(wordings)
     return {
-        "event": "done",
-        "pre_wordings": sorted(wordings, key=lambda w: w["number"]),
-        "wording_findings": [], "wording_rejections": rejections,
+        "event": "rejected" if problems else "done",
+        "pre_wordings": accepted,
+        "wording_findings": problems,
+        "wording_rejections": 1 if problems else rejections,
+        "texts_to_read": [
+            {"id": version["id"], "text": version["wording"]}
+            for wording in accepted for version in wording["versions"]
+        ],
+        "text_readings": [], "reading_findings": [], "reading_rejections": 0,
     }
 
 
-def store_wordings(context):
-    """Die Entscheidung des Menschen je Fassung annehmen und ablegen.
+def _wording_problems(wordings, drafts):
+    """Meldungen zu falschen Nummern und gleichen Fassungen oder Absichten."""
+    coverage = _coverage_problem([w["number"] for w in wordings], drafts)
+    problems = [coverage] if coverage else []
+    for wording in wordings:
+        for key, name in (("wording", "Fassungen"), ("intent", "Absichten")):
+            texts = {normalized(v[key]) for v in wording["versions"]}
+            if len(texts) < VERSIONS:
+                problems.append(
+                    f"Frage {wording['number']}: Die {name} sind gleich."
+                )
+    return problems
 
-    ``confirm`` übernimmt die vorgelegte Fassung, ``text`` ersetzt sie ohne
-    weiteres Urteil, ``omit`` lässt die Frage weg. Fehlt eine Nummer oder ist
-    eine unbekannt, doppelt oder nicht ganzzahlig, ist das Ereignis
-    ``unclear``, und nichts wird geschrieben.
+
+def _with_ids(wordings):
+    """Nach Nummer sortiert, jede Fassung mit Kennung (1a, 1b, 2a …)."""
+    return [
+        {**wording, "versions": [
+            {"id": f"{wording['number']}{letter}", **version}
+            for letter, version in zip("ab", wording["versions"], strict=True)
+        ]}
+        for wording in sorted(wordings, key=lambda w: w["number"])
+    ]
+
+
+def store_wordings(context):
+    """Die Entscheidung des Menschen je Frage annehmen und ablegen.
+
+    ``version`` wählt eine der zwei Fassungen, ``text`` ersetzt sie ohne
+    weitere Lesung, ``omit`` lässt die Frage weg. Fehlt eine Nummer oder ist
+    eine (auch die der Fassung) unbekannt, doppelt oder nicht ganzzahlig, ist
+    das Ereignis ``unclear``, und nichts wird geschrieben.
     """
     data = context.inputs
     answers = data["answers"]
     problem = _coverage_problem(
         [a["number"] for a in answers], data["pre_drafts"]
-    )
+    ) or _version_problem(answers)
     if problem:
         return {
             "event": "unclear", "pre_answer_findings": [problem],
@@ -78,20 +111,34 @@ def _coverage_problem(numbers, drafts):
     return " ".join(problems) or None
 
 
+def _version_problem(answers):
+    """Meldung zur ersten Fassungsnummer, die es nicht gibt."""
+    problems = (
+        check_numbers(
+            [answer["version"]], VERSIONS,
+            f"Fassungen zu Frage {answer['number']}",
+        )
+        for answer in answers if "version" in answer
+    )
+    return next(filter(None, problems), None)
+
+
 def _named(numbers):
     return ", ".join(f"Frage {n}" for n in sorted(numbers))
 
 
 def _decided(drafts, wordings, answers):
     """Die Entwürfe mit Fassung; weggelassene ohne Antwort."""
-    proposed = {w["number"]: w["wording"] for w in wordings}
+    versions = {w["number"]: w["versions"] for w in wordings}
     decided = list(drafts)
     for answer in answers:
         number = answer["number"]
-        draft = decided[number - 1]
         if "omit" in answer:
             change = {"answer": None}
+        elif "text" in answer:
+            change = {"wording": answer["text"]}
         else:
-            change = {"wording": answer.get("text", proposed.get(number))}
-        decided[number - 1] = {**draft, **change}
+            chosen = versions[number][answer["version"] - 1]
+            change = {"wording": chosen["wording"]}
+        decided[number - 1] = {**decided[number - 1], **change}
     return decided

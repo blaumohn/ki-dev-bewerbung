@@ -9,6 +9,7 @@ from ablauf_hilfen import OHNE_BEFUND, _antwort, _brief, _letter_check
 from blind_hilfen import BLIND_TEXT, _blind_read, _einwand, freigabe_meldung
 from eingabe_hilfen import _ablauf_schreiben
 from vorab_hilfen import _vorab_antwort
+from wording_hilfen import _gelesen, _lesung, _urteil, _wording
 
 from bewerbung.probe_verdict import HIT, verdict
 from bewerbung_ops import anwenden
@@ -62,21 +63,21 @@ def test_open_objection_is_corrected_once_then_shown_verbatim(fall):
 
 # Bestätigt als gewählter Vorschlag oder als bestätigte Fassung eigenen Texts.
 _GRUND = "Ich nenne Grund 1."
-_FASSUNG = {"number": 1, "verdict": "carries", "reason": "Trägt.",
-            "missing": "", "wording": _GRUND}
+_LESUNG = _lesung(_gelesen("1a", "Grund 1"), _gelesen("1b", "Anderes"))
 _BESTAETIGUNG = {
-    "vorschlag": ([], [{"number": 1, "suggestion": 1}], None),
+    "vorschlag": ([], [], [{"number": 1, "suggestion": 1}], None),
     "fassung": (
-        [{"event": "done", "wordings": [_FASSUNG]}],
+        [_urteil(_wording(1, _GRUND, "Ich nenne Anderes."))],
+        [_LESUNG, _LESUNG],
         [{"number": 1, "text": "Stichworte."}],
-        {"event": "answered", "answers": [{"number": 1, "confirm": True}]},
+        {"event": "answered", "answers": [{"number": 1, "version": 1}]},
     ),
 }
 
 
 @pytest.mark.parametrize("art", list(_BESTAETIGUNG))
 def test_objection_to_a_confirmed_sentence_is_corrected_and_reported(fall, art):
-    urteile, antworten, entscheidung = _BESTAETIGUNG[art]
+    urteile, lesungen, antworten, entscheidung = _BESTAETIGUNG[art]
     grund, neu = _GRUND, "Ich nenne einen klaren Grund."
     brief = {**ERSTER_BRIEF, "bezug": f"{grund} {ZITAT}"}
     leser = _blind_read(einwaende=[
@@ -88,7 +89,7 @@ def test_objection_to_a_confirmed_sentence_is_corrected_and_reported(fall, art):
             _brief(brief), _ersetzung((grund, neu), (ZITAT, ERSATZ)),
         ),
         pruefer=(OHNE_BEFUND,) * 2, letter_checker=(_letter_check(),) * 2,
-        blind_reader=(leser, _blind_read()),
+        blind_reader=(*lesungen, leser, _blind_read()),
         vorab=[_vorab_antwort(fall.ordner), *urteile],
     )
     assert status["state"] == "pre_question"

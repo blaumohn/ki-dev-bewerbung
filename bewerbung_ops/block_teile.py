@@ -6,3 +6,8 @@ def befundliste(kopf, gefunden):
     if not gefunden:
         return []
     return ["", kopf, "", *(f"- {befund}" for befund in gefunden)]
+
+
+def indented(text, spaces=4):
+    """Jede Zeile eingerückt: Keine wird Überschrift."""
+    return [f"{' ' * spaces}{line}" for line in text.splitlines()]

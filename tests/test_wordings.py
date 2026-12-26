@@ -1,14 +1,34 @@
-"""Abstimmung eigener Antworten: Urteil, Fassung, zweiter Halt, Ablage."""
+"""Abstimmung eigener Antworten: Fassungen, zweiter Halt, Ablage."""
 
-import json
+import tomllib
 
 import pytest
 import yaml
 from ablauf_beispiele import _wege
-from ablauf_hilfen import SCHREIBER_TEXT, VORLAGEN, _antwort
+from ablauf_hilfen import ABLAUF, SCHREIBER_TEXT
+from jsonschema import Draft202012Validator
 from test_confirmation import _message
 from test_pre_questions import EINWAND, FRAGEN_TEXT, GRUND, _abgelegt
-from vorab_hilfen import _vorab_antwort
+from wording_hilfen import (
+    ABSICHT,
+    ABSTIMMUNG_TEXT,
+    ANDERE,
+    ANDERE_ABSICHT,
+    BEIDE,
+    FASSUNG,
+    FEHLT,
+    LESER_TEXT,
+    STICHWORTE,
+    ZWEITE_FASSUNG,
+    ZWEITE_STICHWORTE,
+    _entscheide,
+    _lesung_eins,
+    _starte,
+    _stimme_ab,
+    _urteil,
+    _wording,
+    _zum_zweiten_halt,
+)
 
 from bewerbung_ops.pre_question_blocks import earlier_answers
 from bewerbung_ops.pre_questions import (
@@ -18,69 +38,29 @@ from bewerbung_ops.pre_questions import (
 )
 from bewerbung_ops.wordings import check_wordings, store_wordings
 
-ABSTIMMUNG_TEXT = (VORLAGEN / "wording.txt").read_text("utf-8")
-STICHWORTE = "Stichworte: Cluster, lange betrieben."
-FASSUNG = "Ich habe Cluster über lange Zeit betrieben."
-ZWEITE_STICHWORTE = "Lücke: gelernt."
-ZWEITE_FASSUNG = "Die Lücke habe ich zum Lernen genutzt."
 EIGENE_FASSUNG = "Ich schreibe es selbst."
 
 
-def _wording(number, wording=FASSUNG, verdict="weak"):
-    return {
-        "number": number, "verdict": verdict,
-        "reason": "Der Zeitraum ist nicht genannt.",
-        "missing": "Zeitraum des Betriebs", "wording": wording,
-    }
-
-
-def _urteil(*wordings):
-    return {"event": "done", "wordings": list(wordings)}
-
-
-BEIDE = _urteil(_wording(2, ZWEITE_FASSUNG, "carries"), _wording(1))
-
-
-def _starte(fall, *urteile):
-    """Lauf bis zum Halt der Vorabfragen, ``urteile`` für die Abstimmung."""
-    vorab = [_vorab_antwort(fall.ordner, objection=EINWAND), *urteile]
-    status = fall.starte(_antwort(), vorab=vorab)
-    assert status["state"] == "pre_question"
-
-
-def _zum_zweiten_halt(fall, *urteile):
-    """Beide Fragen mit eigenem Text beantwortet."""
-    _starte(fall, *(urteile or (BEIDE,)))
-    status = fall.beantworte_vorab(
-        {"number": 1, "text": STICHWORTE},
-        {"number": 2, "text": ZWEITE_STICHWORTE},
-    )
-    assert (status["status"], status["state"]) == (
-        "awaiting_input", "pre_wording",
-    )
-
-
-def _entscheide(fall, *antworten):
-    return fall.rufe(
-        "resume", "lauf", "--answer",
-        json.dumps({"event": "answered", "answers": list(antworten)}),
-    )
-
-
-def test_own_text_halts_with_verdict_reason_missing_and_wording(fall):
-    _starte(fall, _urteil(_wording(1)))
-
-    status = fall.beantworte_vorab({"number": 1, "text": STICHWORTE})
+def test_own_text_halts_with_missing_and_two_versions_with_intent(fall):
+    status = _stimme_ab(fall, _lesung_eins(), _lesung_eins(leser="B"))
 
     assert (status["status"], status["state"]) == (
         "awaiting_input", "pre_wording",
     )
     meldung = _message(fall)
-    for teil in (
-        STICHWORTE, "Urteil: trägt noch nicht",
-        "Der Zeitraum ist nicht genannt.", "Zeitraum des Betriebs", FASSUNG,
+    assert f"Deine Antwort:\n\n    {STICHWORTE}" in meldung
+    assert f"Es fehlt:\n\n    {FEHLT}" in meldung
+    for nummer, absicht, fassung in (
+        (1, ABSICHT, FASSUNG), (2, ANDERE_ABSICHT, ANDERE),
     ):
-        assert teil in meldung
+        assert (
+            f"### Frage 1, Fassung {nummer}\n\nAbsicht:\n\n    {absicht}\n\n"
+            f"Wortlaut:\n\n    {fassung}\n"
+        ) in meldung
+    assert "Die Leser sind Modelle" in meldung
+    assert "Du entscheidest" in meldung
+    assert "Urteil" not in meldung
+    assert "trägt im Brief" not in meldung
     assert "(objection)" not in meldung
     assert fall.uebergaben(SCHREIBER_TEXT) == []
 
@@ -107,6 +87,7 @@ def test_without_own_text_there_is_no_wording_and_no_second_halt(fall):
 
     assert status["state"] == "freigabe"
     assert fall.uebergaben(ABSTIMMUNG_TEXT) == []
+    assert fall.uebergaben(LESER_TEXT) == []
     assert all(ziel != "pre_wording" for _, _, ziel in _wege(fall))
 
 
@@ -126,15 +107,21 @@ def test_only_own_text_is_tuned(tmp_path, antworten):
     assert store_answers(context)["event"] == "done"
 
 
-def test_confirmed_wording_is_stored_and_reaches_writer(fall):
-    _starte(fall, _urteil(_wording(2)))
+@pytest.mark.parametrize(("version", "gewaehlt", "verworfen"), [
+    (1, FASSUNG, ANDERE), (2, ANDERE, FASSUNG),
+])
+def test_chosen_version_is_stored_and_reaches_writer(
+    fall, version, gewaehlt, verworfen,
+):
+    lesung = _lesung_eins(nummer=2)
+    _starte(fall, _urteil(_wording(2)), lesungen=(lesung, lesung))
     fall.beantworte_vorab(
         {"number": 1, "suggestion": 1}, {"number": 2, "text": STICHWORTE},
     )
-    # Vor der Bestätigung ist nichts abgelegt, auch kein Vorschlag.
+    # Vor der Wahl ist nichts abgelegt, auch kein Vorschlag.
     assert not (fall.ordner.parent / "antworten" / "0001.yaml").exists()
 
-    status = _entscheide(fall, {"number": 2, "confirm": True})
+    status = _entscheide(fall, {"number": 2, "version": version})
 
     assert status["state"] == "freigabe"
     assert _abgelegt(fall) == [
@@ -144,11 +131,12 @@ def test_confirmed_wording_is_stored_and_reaches_writer(fall):
         },
         {
             "kind": "objection", "question": EINWAND["text"],
-            "answer": STICHWORTE, "wording": FASSUNG, "title": None,
+            "answer": STICHWORTE, "wording": gewaehlt, "title": None,
         },
     ]
     (uebergabe,) = fall.uebergaben(SCHREIBER_TEXT)
-    assert f"    {FASSUNG}" in uebergabe
+    assert f"    {gewaehlt}" in uebergabe
+    assert verworfen not in uebergabe
     assert STICHWORTE not in uebergabe
 
 
@@ -162,6 +150,7 @@ def test_changed_text_holds_without_round_and_omit_stores_nothing(fall):
 
     assert status["state"] == "freigabe"
     assert len(fall.uebergaben(ABSTIMMUNG_TEXT)) == 1
+    assert len(fall.uebergaben(LESER_TEXT)) == 2
     assert [(e["answer"], e["wording"]) for e in _abgelegt(fall)] == [
         (STICHWORTE, EIGENE_FASSUNG),
     ]
@@ -185,10 +174,38 @@ def test_omitting_every_wording_files_nothing(fall):
     assert len(fall.uebergaben(FRAGEN_TEXT)) == 1
 
 
+def test_unknown_version_asks_again_and_writes_nothing(fall):
+    _zum_zweiten_halt(fall)
+
+    status = _entscheide(
+        fall, {"number": 1, "version": 3}, {"number": 2, "version": 1},
+    )
+
+    assert status["state"] == "pre_wording"
+    meldung = _message(fall)
+    assert "Vorhanden: 2 Fassungen zu Frage 1." in meldung
+    assert FASSUNG in meldung
+    assert _abgelegt(fall) is None
+    assert fall.uebergaben(SCHREIBER_TEXT) == []
+
+
+@pytest.mark.parametrize("wahl", [
+    {"confirm": True}, {"version": 0}, {"version": 1, "text": "Ich."}, {},
+], ids=["confirm", "null", "zwei-angaben", "ohne-angabe"])
+def test_answer_outside_the_contract_is_refused(fall, wahl):
+    _stimme_ab(fall, _lesung_eins(), _lesung_eins())
+
+    with pytest.raises(AssertionError):
+        _entscheide(fall, {"number": 1, **wahl})
+
+    assert _abgelegt(fall) is None
+    assert fall.uebergaben(SCHREIBER_TEXT) == []
+
+
 def test_missing_number_asks_again_and_writes_nothing(fall):
     _zum_zweiten_halt(fall)
 
-    status = _entscheide(fall, {"number": 1, "confirm": True})
+    status = _entscheide(fall, {"number": 1, "version": 1})
 
     assert status["state"] == "pre_wording"
     assert "Zu Frage 2 fehlt die Antwort." in _message(fall)
@@ -208,7 +225,7 @@ def test_wrong_numbers_are_unclear_and_write_nothing(
     datei = tmp_path / "0001.yaml"
     context = _context(
         pre_drafts=[{"own": True}, {"own": True}], pre_answers=[],
-        answers=[{"number": n, "confirm": True} for n in nummern],
+        answers=[{"number": n, "version": 1} for n in nummern],
         confirmed_claims=[], answers_file=str(datei),
     )
 
@@ -219,14 +236,27 @@ def test_wrong_numbers_are_unclear_and_write_nothing(
     assert not datei.exists()
 
 
+@pytest.mark.parametrize("version", [0, 3, True, 1.0])
+def test_wrong_version_is_unclear_and_writes_nothing(tmp_path, version):
+    datei = tmp_path / "0001.yaml"
+    context = _context(
+        pre_drafts=[{"own": True}], pre_answers=[], confirmed_claims=[],
+        answers=[{"number": 1, "version": version}], answers_file=str(datei),
+    )
+
+    assert store_wordings(context)["event"] == "unclear"
+    assert not datei.exists()
+
+
 def test_number_without_own_text_is_unknown_at_second_halt(fall):
-    _starte(fall, _urteil(_wording(2)))
+    lesung = _lesung_eins(nummer=2)
+    _starte(fall, _urteil(_wording(2)), lesungen=(lesung, lesung))
     fall.beantworte_vorab(
         {"number": 1, "suggestion": 1}, {"number": 2, "text": STICHWORTE},
     )
 
     status = _entscheide(
-        fall, {"number": 1, "omit": True}, {"number": 2, "confirm": True},
+        fall, {"number": 1, "omit": True}, {"number": 2, "version": 1},
     )
 
     assert status["state"] == "pre_wording"
@@ -254,6 +284,77 @@ def test_wording_for_wrong_numbers_twice_is_an_error():
 
     with pytest.raises(ValueError, match="zweimal unbrauchbar"):
         check_wordings(context)
+
+
+# Nur Leerraum unterscheidet nicht.
+GLEICHE = [
+    (_wording(1, FASSUNG, f" {FASSUNG}\n"), "Frage 1: Die Fassungen sind gleich."),
+    (_wording(1, absichten=(ABSICHT, ABSICHT.replace(" ", "  "))),
+     "Frage 1: Die Absichten sind gleich."),
+]
+
+
+@pytest.mark.parametrize(
+    ("gleich", "befund"), GLEICHE, ids=["fassungen", "absichten"],
+)
+def test_equal_versions_are_asked_once_more(fall, gleich, befund):
+    status = _stimme_ab(
+        fall, _lesung_eins(), _lesung_eins(),
+        urteile=(_urteil(gleich), _urteil(_wording(1))),
+    )
+
+    assert status["state"] == "pre_wording"
+    erste, zweite = fall.uebergaben(ABSTIMMUNG_TEXT)
+    assert befund not in erste
+    assert befund in zweite
+
+
+@pytest.mark.parametrize(
+    ("gleich", "befund"), GLEICHE, ids=["fassungen", "absichten"],
+)
+def test_equal_versions_twice_halt_with_error(fall, gleich, befund):
+    # Eine dritte, gültige Antwort wird nicht mehr geholt.
+    status = _stimme_ab(
+        fall, _lesung_eins(), _lesung_eins(),
+        urteile=(_urteil(gleich), _urteil(gleich), _urteil(_wording(1))),
+    )
+
+    assert (status["status"], status["state"]) == ("stopped", "wording_check")
+    assert befund in status["reason"]
+    assert len(fall.uebergaben(ABSTIMMUNG_TEXT)) == 2
+    assert fall.uebergaben(LESER_TEXT) == []
+
+
+@pytest.mark.parametrize("aendern", [
+    lambda w: w["versions"].pop(),
+    lambda w: w["versions"].append({"intent": "C", "wording": "Ich c."}),
+    lambda w: w["versions"][0].pop("intent"),
+    lambda w: w.pop("versions"),
+    lambda w: w.update(verdict="carries"),
+], ids=["eine", "drei", "ohne-absicht", "ohne-fassungen", "mit-urteil"])
+def test_answer_schema_wants_two_versions_with_intent(aendern):
+    zustand = next(
+        s for s in tomllib.loads(ABLAUF.read_text("utf-8"))["state"]
+        if s["id"] == "wording"
+    )
+    pruefer = Draft202012Validator(zustand["answer_schema"])
+    antwort = _urteil(_wording(1))
+    assert pruefer.is_valid(antwort)
+
+    aendern(antwort["wordings"][0])
+
+    assert not pruefer.is_valid(antwort)
+
+
+def test_task_starts_at_the_job_ad_and_guards_the_own_share():
+    auftrag = " ".join(ABSTIMMUNG_TEXT.split())
+    for teil in (
+        "Die Antwort ist Auskunft an dich, kein Wortlaut für den Brief.",
+        "Beginne bei der Anzeige:",
+        "Was soll der Leser für diese Stelle über die Person schließen?",
+        "Der Satz darf den eigenen Anteil nicht kleiner klingen lassen",
+    ):
+        assert teil in auftrag
 
 
 def test_confirmed_wording_of_earlier_answer_is_a_source():

@@ -347,18 +347,28 @@ der Lauf fragt erneut.
 
 Hast du eine Frage mit eigenem Text beantwortet, stimmt der Lauf die Antwort
 mit dir ab, bevor geschrieben wird. Eine frische Sitzung des Auswählers
-urteilt, ob sie im Brief trägt, nennt Grund und Fehlendes und legt eine
-Fassung in ein bis zwei Sätzen vor. Passen ihre Nummern nicht zu deinen
-Antworten, antwortet sie einmal erneut; danach hält der Lauf mit Fehler. Am
-zweiten Halt (`pre_wording`) entscheidest du zu jeder gezeigten Nummer:
+nennt Fehlendes und legt zwei Fassungen in ein bis zwei Sätzen vor, je mit
+eigener Absicht: was der Leser für diese Stelle über dich schließen soll.
+Deine Antwort ist dabei Auskunft, kein Wortlaut. Danach lesen zwei frische
+Sitzungen des Lesers ohne Vorwissen die Fassungen, ohne Absicht, Frage und
+Antwort zu kennen. Passen die Nummern nicht, sind Fassungen oder Absichten
+gleich oder ist eine Lesung unbrauchbar (Kennung fehlt, doppelt oder
+unbekannt, Zitat nicht in der Fassung), antwortet die Rolle einmal erneut;
+danach hält der Lauf mit Fehler.
+
+Der zweite Halt (`pre_wording`) zeigt je Frage beide Fassungen mit Absicht
+und Wortlaut, dazu aus jeder Lesung Schluss, Zweck, weiterlesen oder weglegen
+und die ausschlaggebende Stelle, am Ende „Beide lesen weiter“, „Beide legen
+weg“ oder „Uneinig“. Die Leser sind Modelle und ihre Lesungen nur Auskunft: Du
+kannst jede Fassung wählen. Du entscheidest zu jeder gezeigten Nummer:
 
 ```bash
-ki-dev -f bewerbung.toml resume 0001 --answer '{"event": "answered", "answers": [{"number": 1, "confirm": true}, {"number": 2, "text": "…"}, {"number": 3, "omit": true}]}' --runs-dir DATENORDNER/laeufe
+ki-dev -f bewerbung.toml resume 0001 --answer '{"event": "answered", "answers": [{"number": 1, "version": 2}, {"number": 2, "text": "…"}, {"number": 3, "omit": true}]}' --runs-dir DATENORDNER/laeufe
 ```
 
-`confirm` übernimmt die Fassung, `text` ersetzt sie ohne weiteres Urteil,
-`omit` lässt die Frage weg. Fehlt eine Nummer oder gibt es sie nicht, fragt
-der Lauf erneut. Gewählte Vorschläge und weggelassene Fragen brauchen keine
+`version` (1 oder 2) wählt die Fassung, `text` ersetzt beide ohne weitere
+Lesung, `omit` lässt die Frage weg. Fehlt eine Nummer oder gibt es sie oder
+die Fassung nicht, schreibt der Lauf nichts und fragt erneut. Gewählte Vorschläge und weggelassene Fragen brauchen keine
 Abstimmung; ohne eigenen Text gibt es keinen zweiten Halt.
 
 Abgelegt wird erst nach dem letzten Halt. Die Antworten gehen an Schreiber und

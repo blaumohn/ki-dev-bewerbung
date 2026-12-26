@@ -18,7 +18,11 @@ sieht nur, was sie braucht;
   vorzufiltern. Er liest nur; die Shell (etwa Python und `jq` für
   Listenpositionen) hat er nur im Container, sonst das Lesewerkzeug.
   Die Grenze von `--max-zeichen` gilt für seine Übergabe, die von
-  den Dateien nur die Liste enthält, dazu die Leitlinien.
+  den Dateien nur die Liste enthält, dazu die Leitlinien. Zur
+  [Abstimmung](bedienung.md) eigener Antworten auf die Vorabfragen
+  bekommt er in frischer Sitzung dazu gebaute Fassung, Belege, bestätigte
+  Angaben, entschiedene Punkte und die Fragen mit Vorschlägen und
+  Antworten; er legt je eigener Antwort zwei Fassungen mit Absicht vor.
 - `schreiber`: Stelle, gewählten Bogen, Belege und gebaute Fassung,
   nach einem Befund der Ablage oder einem Hinweis (und in einem
   [nur prüfenden](bedienung.md#nur-prüfen-ohne-neuen-entwurf) Lauf) auch den letzten Brief.
@@ -81,7 +85,10 @@ sieht nur, was sie braucht;
   HR-Lesart). Er sieht keine
   Belege, bestätigten Angaben, Hinweise, Befunde oder Antworten der
   Fragenliste. Er soll ein starkes Modell sein, möglichst ein anderes als der
-  Schreiber.
+  Schreiber. In der Abstimmung liest er zweimal, je in frischer Sitzung, nur
+  die Stelle und die Fassungen mit Kennung (`1a`, `1b`, `2a` …), bei einer
+  Neufrage dazu die Befunde zu seiner letzten Antwort. Er sieht dort weder
+  Absicht, Vorabfrage, deine Antwort und Fehlendes noch die andere Lesung.
 
 **Fragenliste zum Brief.** Nach der Prüfung liest der `letter_checker` Brief und gebaute Fassung
 des Lebenslaufs mit den Einzelfragen aus
@@ -318,6 +325,9 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
   Leser ohne Vorwissen); ohne Anschreiben 2 (Auswahl, Prüfer);
 - die Vorabfragen: 1 je Lauf mit Anschreiben (Auswähler), bei ungültiger
   Fundstelle 2;
+- die Abstimmung: 3 je Lauf mit eigenem Text zu einer Vorabfrage
+  (Auswähler, zweimal Leser ohne Vorwissen), jede Neufrage nach einer
+  unbrauchbaren Antwort 1; ohne eigenen Text 0;
 - jede Korrekturrunde des Prüfers: 2 (Schreiber oder Korrektor, Prüfer);
   die beiden Leser ruft erst die Prüfung ohne Befund;
 - ein Alarm der Fragenliste: eine Korrektur, also 3 mehr (Schreiber,
@@ -350,9 +360,10 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
   die nachbessert.
 
 Ein Lauf mit einer Korrekturrunde des Prüfers, einer des Lesers und einem
-Hinweis braucht also 5 + 1 + 2 + 4 + 5 = 17 Aufrufe.
+Hinweis braucht also 5 + 1 + 2 + 4 + 5 = 17 Aufrufe, mit Abstimmung 20.
 `beispiele/profil.toml` setzt 19 und lässt so Reserve für zwei
-Fehlschläge, etwa einen Ersetzungsfehler und einen Befund der Ablage.
+Fehlschläge, etwa einen Ersetzungsfehler und einen Befund der Ablage; die
+Abstimmung ist darin nicht enthalten.
 Der Schreiber ist teuer und wird selten gerufen; wer mehr Korrekturrunden
 zulässt, braucht eine höhere Grenze.
 

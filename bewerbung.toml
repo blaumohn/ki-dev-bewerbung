@@ -73,9 +73,11 @@
 # sonst nennt sie nur die Restliste mit state text_changed.
 # Vor dem ersten Brief eines Laufs schlägt eine frische Sitzung des
 # Auswählers bis zu drei Fragen mit Antworten aus den Daten vor; der Mensch
-# wählt, schreibt selbst oder lässt weg. Zu eigenem Text urteilt eine
-# weitere frische Sitzung des Auswählers und legt eine Fassung vor, die der
-# Mensch bestätigt, ändert oder weglässt (eine Runde). Danach gehen die
+# wählt, schreibt selbst oder lässt weg. Zu eigenem Text legt eine weitere
+# frische Sitzung des Auswählers zwei Fassungen mit verschiedener Absicht
+# vor; zwei frische Sitzungen von blind_reader lesen sie ohne Absicht und
+# Antwort. Der Mensch sieht beide Lesungen als Auskunft und wählt, ändert
+# oder lässt weg (eine Runde). Danach gehen die
 # Antworten an den Schreiber und nach antworten/ im Datenordner.
 # Fehlt der Sprache der Bewerbung ein Text (Sprachkarte ohne Text der
 # Sprache und ohne default; Bogen, wenn es zur Sprache keinen gibt, und
@@ -97,10 +99,11 @@ events = [
   "gemerkt", "brief_aendern", "no_letter", "unclear", "question", "ask_human", "limit_reached", "answered",
   "with_letter", "revise", "select", "check_only", "keep_letter", "rejected",
   "gave_up", "ask_first", "skip_questions", "tune", "recheck", "translate",
+  "read_again",
 ]
 operations = [
   "question_gate", "check_suggestions", "store_answers",
-  "check_wordings", "store_wordings",
+  "check_wordings", "check_readings", "store_wordings",
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
   "merken", "remember_letter_hint", "release", "confirm_named", "check_questions", "answer_questions", "turn", "ask",
   "letter_gate", "evaluate_letter_check", "load_previous",
@@ -120,6 +123,7 @@ context = [
   "job_title", "leitlinien", "earlier_answers", "suggestion_findings",
   "proposed_questions", "pre_answer_findings", "pre_answers",
   "answers_to_tune", "wording_findings", "wording_proposals",
+  "texts_to_read", "reading_findings",
   "struck_claims", "translation_request", "translation_findings",
   "translations", "phrase_notice", "language_source",
 ]
@@ -397,17 +401,33 @@ output.wording_findings = ["wording_findings"]
 output.wording_rejections = ["wording_rejections"]
 events = ["done", "tune", "unclear"]
 
-# Je eigenem Text genau eine Beurteilung. Beim ersten Fehler rejected: Die
-# Rolle antwortet einmal erneut; beim zweiten hält der Lauf mit Fehler.
+# Je eigenem Text genau ein Eintrag mit zwei verschiedenen Fassungen und
+# Absichten. Beim ersten Fehler rejected: Die Rolle antwortet einmal erneut;
+# beim zweiten hält der Lauf mit Fehler.
 [op.check_wordings]
 do = "check_wordings"
 input = ["wordings", "pre_drafts", "wording_rejections"]
 output.pre_wordings = ["pre_wordings"]
 output.wording_findings = ["wording_findings"]
 output.wording_rejections = ["wording_rejections"]
+output.texts_to_read = ["texts_to_read"]
+output.text_readings = ["text_readings"]
+output.reading_findings = ["reading_findings"]
+output.reading_rejections = ["reading_rejections"]
 events = ["done", "rejected"]
 
-# Legt ab, was der Mensch bestätigt oder geändert hat; die Fassung gilt im
+# Je Lesung jede Kennung genau einmal, jedes Zitat aus seinem Text. Beim
+# ersten Fehler je Lesung rejected, beim zweiten hält der Lauf mit Fehler.
+# read_again: Die zweite Lesung steht noch aus.
+[op.check_readings]
+do = "check_readings"
+input = ["texts_to_read", "readings", "text_readings", "reading_rejections"]
+output.text_readings = ["text_readings"]
+output.reading_findings = ["reading_findings"]
+output.reading_rejections = ["reading_rejections"]
+events = ["done", "read_again", "rejected"]
+
+# Legt ab, was der Mensch gewählt oder geändert hat; die Fassung gilt im
 # Lauf als bestätigte Angabe. Jede Nummer der Abstimmung genau einmal,
 # sonst unclear.
 [op.store_wordings]
@@ -1103,15 +1123,26 @@ type = "array"
 
 [state.answer_schema.properties.wordings.items]
 type = "object"
-required = ["number", "verdict", "reason", "missing", "wording"]
+required = ["number", "missing", "versions"]
 additionalProperties = false
 
 [state.answer_schema.properties.wordings.items.properties]
 number = { type = "integer", minimum = 1 }
-verdict = { enum = ["carries", "weak"] }
-reason = { type = "string", minLength = 1, pattern = "\\S" }
 # Leer, wenn nichts fehlt.
 missing = { type = "string" }
+
+[state.answer_schema.properties.wordings.items.properties.versions]
+type = "array"
+minItems = 2
+maxItems = 2
+
+[state.answer_schema.properties.wordings.items.properties.versions.items]
+type = "object"
+required = ["intent", "wording"]
+additionalProperties = false
+
+[state.answer_schema.properties.wordings.items.properties.versions.items.properties]
+intent = { type = "string", minLength = 1, pattern = "\\S" }
 wording = { type = "string", minLength = 1, pattern = "\\S" }
 
 [[state]]
@@ -1120,12 +1151,57 @@ kind = "work"
 operation = [{ do = "check_wordings", repeatable = true }]
 
 [[state]]
+id = "wording_read"
+kind = "work"
+actor = "Leser ohne Vorwissen"
+
+# Zweimal, je in frischer Sitzung. Der Leser sieht nur Stelle und Fassungen
+# mit Kennung: weder Absicht, Vorabfrage, Antwort des Menschen und Fehlendes
+# noch die andere Lesung.
+[[state.operation]]
+do = "turn"
+role = "blind_reader"
+session = "fresh"
+template = "wording-read"
+context = [
+  { use = "stelle" }, { use = "texts_to_read" }, { use = "reading_findings" },
+]
+[state.operation.input]
+stelle = "einlesen"
+texts_to_read = "wording_check"
+reading_findings = { from = "wording_read_check", optional = true }
+
+# Kennungen und Zitate prüft check_readings.
+[state.answer_schema]
+required = ["readings"]
+
+[state.answer_schema.properties.readings]
+type = "array"
+
+[state.answer_schema.properties.readings.items]
+type = "object"
+required = ["id", "conclusion", "purpose", "read_on", "quote"]
+additionalProperties = false
+
+[state.answer_schema.properties.readings.items.properties]
+id = { type = "string", minLength = 1 }
+conclusion = { type = "string", minLength = 1, pattern = "\\S" }
+purpose = { type = "string", minLength = 1, pattern = "\\S" }
+read_on = { type = "boolean" }
+quote = { type = "string", minLength = 1, pattern = "\\S" }
+
+[[state]]
+id = "wording_read_check"
+kind = "work"
+operation = [{ do = "check_readings", repeatable = true }]
+
+[[state]]
 id = "pre_wording"
 kind = "wait"
 actor = "Mensch"
 
-# Je Nummer bestätigen, eigener Text oder weglassen; ob jede Nummer genau
-# einmal vorkommt, prüft store_wordings.
+# Je Nummer eine Fassung, eigener Text oder weglassen; ob jede Nummer genau
+# einmal vorkommt und es die Fassung gibt, prüft store_wordings.
 [[state.operation]]
 do = "ask"
 template = "pre-wording"
@@ -1133,6 +1209,7 @@ context = [{ use = "wording_proposals" }, { use = "pre_answer_findings" }]
 [state.operation.input]
 pre_drafts = "pre_answering"
 pre_wordings = "wording_check"
+text_readings = "wording_read_check"
 pre_answer_findings = { from = "wording_answering", optional = true }
 
 [state.answer_schema]
@@ -1146,12 +1223,12 @@ type = "object"
 required = ["number"]
 additionalProperties = false
 oneOf = [
-  { required = ["confirm"] }, { required = ["text"] }, { required = ["omit"] },
+  { required = ["version"] }, { required = ["text"] }, { required = ["omit"] },
 ]
 
 [state.answer_schema.properties.answers.items.properties]
 number = { type = "integer", minimum = 1 }
-confirm = { const = true }
+version = { type = "integer", minimum = 1 }
 omit = { const = true }
 text = { type = "string", minLength = 1, pattern = "\\S" }
 
@@ -1937,13 +2014,36 @@ target = "wording_check"
 source = "wording_check"
 event = "rejected"
 target = "wording"
-hint = "Unpassende Nummern, einmal erneut beurteilen"
+hint = "Unpassende Nummern oder gleiche Fassungen, einmal erneut"
 
 [[transition]]
 source = "wording_check"
 event = "done"
+target = "wording_read"
+hint = "Fassungen an den Leser ohne Vorwissen"
+
+[[transition]]
+source = "wording_read"
+event = "done"
+target = "wording_read_check"
+
+[[transition]]
+source = "wording_read_check"
+event = "rejected"
+target = "wording_read"
+hint = "Unbrauchbare Lesung, einmal erneut"
+
+[[transition]]
+source = "wording_read_check"
+event = "read_again"
+target = "wording_read"
+hint = "Zweite Lesung"
+
+[[transition]]
+source = "wording_read_check"
+event = "done"
 target = "pre_wording"
-hint = "Fassung an den Menschen"
+hint = "Fassungen und Lesungen an den Menschen"
 
 [[transition]]
 source = "pre_wording"
@@ -1955,7 +2055,7 @@ hint = "Entscheidung ablegen"
 source = "wording_answering"
 event = "done"
 target = "brief"
-hint = "Bestätigte Fassung an den Schreiber"
+hint = "Gewählte Fassung an den Schreiber"
 
 [[transition]]
 source = "wording_answering"

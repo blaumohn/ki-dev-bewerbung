@@ -42,16 +42,21 @@ def read_entry_dir(folder, label, schema, root):
     Jede Datei wird geprüft. Ohne Ordner ist die Liste leer. Meldungen
     nennen ``label/DATEI``.
     """
-    if not os.path.lexists(folder):
-        return []
-    if not folder.is_dir():
-        raise ValueError(f"{label} ist kein Ordner")
     entries = []
-    for path in sorted(folder.glob("*.yaml")):
+    for path in list_entry_files(folder, label):
         entries.extend(
             read_entries(path, schema, root, f"{label}/{path.name}")
         )
     return entries
+
+
+def list_entry_files(folder, label):
+    """Die Pfade ``folder/*.yaml``, sortiert; ohne Ordner leer."""
+    if not os.path.lexists(folder):
+        return []
+    if not folder.is_dir():
+        raise ValueError(f"{label} ist kein Ordner")
+    return sorted(folder.glob("*.yaml"))
 
 
 def write_entries(path, entries):

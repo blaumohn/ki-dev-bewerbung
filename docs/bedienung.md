@@ -1,6 +1,6 @@
 # Bedienung
 
-Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, den Rat zur Passung einer Stelle, das Untersuchen und Bestätigen von Angaben, das Lesen eigener Projekte, das Prüfen und Suchen von Objekten, den Markdown-Befehl, die Hilfsbefehle ohne Konto und die Abgrenzung.
+Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, den Rat zur Passung einer Stelle, das Untersuchen und Bestätigen von Angaben, das Übernehmen und Beurteilen von Aussagen, das Lesen eigener Projekte, das Prüfen und Suchen von Objekten, den Markdown-Befehl, die Hilfsbefehle ohne Konto und die Abgrenzung.
 Zurück zum [README](../README.md).
 
 Ablauf-Paket für [ki-dev](https://github.com/blaumohn/ki-dev): Aus einer Stelle, den eigenen
@@ -712,6 +712,54 @@ als belegt. Deine Antwort steht danach in `angaben/NNNN-antwort.yaml`.
   `confirmed/` oder bei einer kleineren Nummer derselben Antwort, legt der
   Befehl sie nicht ab und meldet je Nummer „gleicher Text schon bestätigt,
   nicht abgelegt“; am Ende zählt er abgelegte und nicht abgelegte getrennt.
+
+## Aussagen übernehmen und beurteilen
+
+Zwei Befehle führen die [Ablage der Aussagen](daten.md#ablage-der-aussagen),
+ohne KI und ohne ki-dev. Sie ändern keine Fassung und keine Bewerbung.
+
+`uebernehmen` legt an, was unter `confirmed/`, `angaben/` und `antworten/`
+steht, als Aussagen mit Status und Quelle:
+
+```sh
+python -m bewerbung uebernehmen
+```
+
+Rufe es erneut auf, wenn etwas dazugekommen ist. Die Ausgabe zählt neue,
+bestätigte, abgelehnte und widersprüchliche Aussagen, ohne deren Text.
+
+- Bestätigt ist nur, was unter `confirmed/` steht. Eine Nummer unter
+  `rejected` in `angaben/NNNN-antwort.yaml` ist abgelehnt, alles andere offen.
+- Ist ein Text bestätigt und abgelehnt, gilt abgelehnt. Eine Zeile
+  „Widerspruch“ nennt Kennung und Dateien, bis du mit `urteil` entscheidest.
+- Eine vorhandene Aussage ändert sich nur, wenn du noch nicht mit `urteil`
+  geurteilt hast und der Eingang sie neu bestätigt oder ablehnt. Neue Quellen
+  kommen nur dabei dazu. Ohne neue Einträge ändert der Befehl keine Datei.
+- Ist die Datei einer Quelle nicht lesbar, fehlt etwa ihr Ordner, entsteht die
+  Aussage trotzdem. Eine Zeile „Zitat nicht geprüft“ nennt Kennung und Grund;
+  der Exitcode bleibt 0.
+- Ist eine Datei im Eingang oder in der Ablage ungültig, nennt der Befehl Datei
+  und Feldpfad, schreibt nichts und endet mit Exitcode 1.
+
+`urteil` zeigt eine Aussage mit Text, Status, Quellen und Zitaten oder hält
+dein Urteil fest. Die Kennung nennt `suchen --art aussage` hinter `aussage:`:
+
+```sh
+python -m bewerbung urteil 3f1c0a9d5b7e2468
+python -m bewerbung urteil 3f1c0a9d5b7e2468 --bestaetigt --grund "Selbst gezählt."
+python -m bewerbung urteil 3f1c0a9d5b7e2468 --abgelehnt --grund "Die Zahl stimmt nicht."
+```
+
+- `--grund` ist Pflicht und steht mit dem Tag von heute unter `urteil` in der
+  Datei. Dein Urteil gilt, bis du neu urteilst.
+- `--text "…"` setzt dazu einen neuen Wortlaut. Die Kennung bleibt, der alte
+  Wortlaut kommt in die Liste `frueher`; was dort steht, legt `uebernehmen`
+  nicht wieder an. Hat schon eine andere Aussage diesen Wortlaut, nennt der
+  Befehl sie und schreibt nichts.
+- Eine unbekannte Kennung nennt der Befehl und schreibt nichts.
+
+Neue Bewerbungen lesen die Ablage noch nicht: Dort gilt weiter `confirmed/`,
+auch wenn du eine Aussage hier abgelehnt hast.
 
 ## Eigene Projekte lesen
 

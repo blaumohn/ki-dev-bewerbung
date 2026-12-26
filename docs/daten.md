@@ -1,6 +1,6 @@
 # Daten
 
-Diese Datei beschreibt die eigenen Daten: Schema, Lebenslauf-Fassungen, Anschreiben-Bögen, Bausteine, Floskelliste, Leitlinien, die Felder der Bewerbung, die Objekte im Datenordner und die Projektdateien.
+Diese Datei beschreibt die eigenen Daten: Schema, Lebenslauf-Fassungen, Anschreiben-Bögen, Bausteine, Floskelliste, Leitlinien, die Felder der Bewerbung, die Objekte im Datenordner, die Ablage der Aussagen und die Projektdateien.
 Zurück zum [README](../README.md).
 
 ## Schema
@@ -464,8 +464,8 @@ Name ihres Ordners. Es gibt fünf Arten, jede an ihrem Ort im Datenordner:
 | --- | --- | --- | --- |
 | `bewerbung` | `bewerbungen/ID/akte.yaml` | `titel`, `angelegt`, `stelle` → stelle | `firma`, `sprache`, `vorher` → bewerbung |
 | `stelle` | `stellen/ID.yaml` | `text` | `firma`, `titel`, `url`, `firmenseite` |
-| `quelle` | `quellen/ID.yaml` | `typ`, `titel` | `projekt` → projekt, `fundstelle`, `zitat`, `datum`, `commit` |
-| `aussage` | `aussagen/ID.yaml` | `text`, `status` | `typ`, `umfang`, `datum`, `commit`, `projekt` → projekt, `quellen` → Liste aus quelle und projekt |
+| `quelle` | `quellen/ID.yaml` | `typ`, `titel` | `projekt` → projekt, `ordner`, `fundstelle`, `frage`, `zitat`, `gefunden`, `datum`, `commit` |
+| `aussage` | `aussagen/ID.yaml` | `text`, `status` | `typ`, `umfang`, `datum`, `commit`, `projekt` → projekt, `quellen` → Liste aus quelle und projekt, `frueher`, `urteil` |
 | `projekt` | `projekte/ID.yaml` | siehe [Projektdateien](#projektdateien) | |
 
 Ein Feld mit → ist ein **Verweis**: der Text `ART:ID` des anderen Objekts.
@@ -484,12 +484,19 @@ quellen:
 - projekt:kiesel
 ```
 
-- `typ` einer Quelle ist `projekt`, `empfehlung` oder `aeusserung`. Eine
-  Quelle ist keine bestätigte Aussage.
+- `typ` einer Quelle ist `projekt`, `empfehlung`, `aeusserung` oder
+  `dokument` (Datei aus einem Ordner ohne Git). Eine Quelle ist keine
+  bestätigte Aussage.
+- `ordner` einer Quelle ist ein Name aus `[quellen]` in `config.toml`; dann
+  ist `fundstelle` `PFAD` oder `PFAD:ZEILEN` in diesem Ordner. `frage` ist die
+  Frage, auf die du geantwortet hast. `gefunden` ist der Tag, an dem das Zitat
+  zuletzt dort stand, bei einem Git-Repo im Stand `commit`.
 - `status` einer Aussage ist `offen`, `bestaetigt` oder `abgelehnt`, ihr
   `typ` `rolle`, `tatsache` oder `zahl`, ihr `umfang` `grundentwurf`,
-  `wiederkehrende_rolle` oder `einzelbeispiel`.
-- `angelegt` und `datum` sind Text `JJJJ-MM-TT`, `commit` hat 40 Hexzeichen.
+  `wiederkehrende_rolle` oder `einzelbeispiel`. `urteil` ist dein Urteil mit
+  `grund` und `datum`, beide Pflicht; es kommt vom Befehl `urteil`.
+  `frueher` ist die Liste ersetzter Wortlaute, der älteste zuerst.
+- `angelegt`, `datum` und `gefunden` sind Text `JJJJ-MM-TT`, `commit` hat 40 Hexzeichen.
   Setze Tage und eine `id` nur aus Ziffern in Anführungszeichen, etwa
   `id: '0001'`; sonst liest YAML sie nicht als Text.
 - Ein unbekanntes Feld ist ein Fehler.
@@ -498,9 +505,43 @@ Andere Dateien in diesen Ordnern, etwa Markdown oder CSV, sind keine
 Objekte, ebenso alles unter `confirmed/`, `angaben/`, `antworten/` und
 `faelle/`. Die Befehle `objekte` und `suchen` prüfen, zählen und finden
 Objekte, siehe [Objekte prüfen und suchen](bedienung.md#objekte-prüfen-und-suchen).
-Akten, Stellen, Quellen und Aussagen legt noch kein Befehl an, und der
-Ablauf liest sie nicht: Eine Aussage hier gilt in einer Bewerbung nicht als
-belegt.
+Quellen und Aussagen legt `uebernehmen` an, siehe
+[Ablage der Aussagen](#ablage-der-aussagen); Akten und Stellen legt noch kein
+Befehl an. Der Ablauf liest keine davon: Eine Aussage hier gilt in einer
+Bewerbung nicht als belegt, dafür zählt weiter `confirmed/`.
+
+## Ablage der Aussagen
+
+`confirmed/`, `angaben/` und `antworten/` sind der **Eingang**: Läufe,
+`untersuchen` und `bestaetigen` schreiben dort. `aussagen/` und `quellen/` sind
+die **Ablage**: je Aussage eine Datei mit Status, Quellen und deinem Urteil.
+`python -m bewerbung uebernehmen` legt den Eingang dort ab und ändert ihn nie,
+siehe [Aussagen übernehmen und beurteilen](bedienung.md#aussagen-übernehmen-und-beurteilen).
+
+| Eingang | Status | Quelle |
+| --- | --- | --- |
+| `confirmed/*.yaml` | `bestaetigt` | aus `quelle` und `zitat`, ohne `quelle` eine `aeusserung` mit der Datei als `fundstelle` |
+| `angaben/NNNN.yaml` | `abgelehnt`, wenn die Nummer in `angaben/NNNN-antwort.yaml` unter `rejected` steht, sonst `offen` | wie bei `confirmed/` |
+| `antworten/*.yaml` | `offen`, auch mit bestätigter Fassung | `aeusserung` mit `frage`, dem Titel der Bewerbung und der Datei |
+
+- Der Text einer Aussage ist die Fassung (`wording`), wenn es eine gibt, sonst
+  der Text oder die Antwort. Derselbe Text aus mehreren Dateien ist eine
+  Aussage mit mehreren Quellen; Leerraum zählt nicht. Steht der Text schon in
+  einer Aussage, auch unter `frueher`, entsteht keine neue.
+- Die `id` einer Aussage ist der Hash ihres ersten Texts, die einer Quelle der
+  Hash ihrer Felder ohne `gefunden` und `commit`.
+- `projekt` wird ein Verweis, wenn es `projekte/NAME.yaml` gibt; sonst steht
+  der Name im Titel der Quelle.
+- Hat `quelle` die Form `/references/ORDNERNAME/PFAD` oder
+  `/references/ORDNERNAME/PFAD:ZEILEN` und heißt genau ein Ordner aus
+  `[quellen]` so, entstehen `ordner` und `fundstelle`. `typ` ist `projekt` bei
+  einem Git-Repo, sonst `dokument`. Jede andere Form, etwa „a.md Zeilen 3-4“,
+  bleibt Text in `fundstelle`, mit `typ` `aeusserung`.
+- Steht das Zitat in der Datei, kommt `gefunden` mit dem Tag von heute dazu,
+  bei einem Git-Repo auch `commit`. Gesucht wird in der ganzen Datei, bei
+  einem Git-Repo im Stand HEAD: im Rohtext und in jedem Textwert von JSON, JSONL
+  (je Zeile) und YAML. Leerraum und Umbrüche zählen nicht. Ist JSON oder YAML
+  nicht lesbar, zählt nur der Rohtext.
 
 ## Projektdateien
 

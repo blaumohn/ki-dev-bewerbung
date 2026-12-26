@@ -1,11 +1,11 @@
 """Befehle: ``python -m bewerbung`` mit ``start``, ``revise``, ``stand``,
-``probe``, ``rat``, ``untersuchen``, ``bestaetigen``, ``projekte``, ``objekte``,
-``suchen``, ``pfad`` oder ``markdown``."""
+``probe``, ``rat``, ``untersuchen``, ``bestaetigen``, ``projekte``, ``uebernehmen``,
+``urteil``, ``objekte``, ``suchen``, ``pfad`` oder ``markdown``."""
 
 import argparse
 import sys
 
-from bewerbung_ops.objects import KINDS, is_reference
+from bewerbung_ops.objects import CONFIRMED, KINDS, REJECTED, is_reference
 
 from .config_schema import MAX_ZEICHEN
 from .daten import StartFehler, orte_lesen
@@ -32,6 +32,10 @@ def main(argumente=None):
             return _bestaetigen(orte, optionen)
         if optionen.befehl == "projekte":
             return _projekte(orte)
+        if optionen.befehl == "uebernehmen":
+            return _uebernehmen(orte)
+        if optionen.befehl == "urteil":
+            return _urteil(orte, optionen)
         if optionen.befehl == "objekte":
             return _objekte(orte)
         if optionen.befehl == "suchen":
@@ -137,6 +141,22 @@ def _projekte(orte):
     from .projects import scan
 
     return scan(orte)
+
+
+def _uebernehmen(orte):
+    from .claim_import import import_claims
+
+    return import_claims(orte)
+
+
+def _urteil(orte, optionen):
+    from .claim_judgement import judge, show
+
+    if optionen.status is None and optionen.grund is None and optionen.text is None:
+        return show(orte, optionen.id)
+    return judge(
+        orte, optionen.id, optionen.status, optionen.grund, optionen.text,
+    )
 
 
 def _objekte(orte):
@@ -264,6 +284,27 @@ def _parser():
         "projekte",
         help="Git-Repos aus [quellen] ohne KI lesen (Stand HEAD); je Projekt "
              "entsteht projekte/NAME.yaml für jede neue Bewerbung",
+    )
+    befehle.add_parser(
+        "uebernehmen",
+        help="Aussagen aus confirmed/, angaben/ und antworten/ ohne KI nach "
+             "aussagen/ übernehmen, mit Status und Quelle",
+    )
+    urteil = befehle.add_parser(
+        "urteil",
+        help="Eine Aussage aus aussagen/ zeigen oder ohne KI bestätigen oder "
+             "ablehnen",
+    )
+    urteil.add_argument("id", metavar="ID", help="Kennung der Aussage")
+    entscheidung = urteil.add_mutually_exclusive_group()
+    for option, status in (("--bestaetigt", CONFIRMED), ("--abgelehnt", REJECTED)):
+        entscheidung.add_argument(
+            option, dest="status", action="store_const", const=status,
+            help="Urteil über die Aussage; braucht --grund",
+        )
+    urteil.add_argument("--grund", help="Warum du so urteilst")
+    urteil.add_argument(
+        "--text", help="Neuer Wortlaut zum Urteil; die Kennung bleibt",
     )
     befehle.add_parser(
         "objekte",

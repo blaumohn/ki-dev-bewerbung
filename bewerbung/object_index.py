@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from bewerbung_ops.objects import KINDS, object_files, read_object, references
 
 from .daten import StartFehler
+from .text_values import text_values
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,7 @@ class Index:
 
 def count(orte):
     """Zahl der gültigen Objekte je Art; Exitcode 1 bei Fehlern."""
-    index = _read_all(orte.daten)
+    index = read_all(orte.daten)
     for kind in KINDS:
         print(f"{kind}: {sum(o.kind == kind for o in index.objects)}")
     return _report([*index.errors, *_dangling(index)])
@@ -49,7 +50,7 @@ def search(orte, text=None, kind=None, reference=None):
     """Objekte, auf die jede Angabe zutrifft; Exitcode 1 bei Fehlern."""
     if not text and kind is None and reference is None:
         raise StartFehler("suchen braucht TEXT, --art oder --verweis")
-    index = _read_all(orte.daten)
+    index = read_all(orte.daten)
     hits = [o for o in index.objects if _matches(o, text, kind, reference)]
     for hit in hits:
         print(f"{hit.kind}:{hit.id}  {hit.file}")
@@ -58,9 +59,11 @@ def search(orte, text=None, kind=None, reference=None):
     return _report(index.errors)
 
 
-def _read_all(data_folder):
+def read_all(data_folder, kinds=tuple(KINDS)):
+    """Der Bestand der Arten ``kinds`` im Datenordner."""
     index = Index()
-    for name, kind in KINDS.items():
+    for name in kinds:
+        kind = KINDS[name]
         try:
             files = object_files(name, data_folder / kind.folder, kind.folder)
         except ValueError as error:
@@ -96,20 +99,8 @@ def _matches(stored, text, kind, reference):
     }:
         return False
     return not text or any(
-        text.casefold() in value.casefold() for value in _texts(stored.data)
+        text.casefold() in value.casefold() for value in text_values(stored.data)
     )
-
-
-def _texts(value):
-    """Alle Textwerte, auch in Listen und inneren Objekten."""
-    if isinstance(value, str):
-        yield value
-    elif isinstance(value, dict):
-        for inner in value.values():
-            yield from _texts(inner)
-    elif isinstance(value, list):
-        for inner in value:
-            yield from _texts(inner)
 
 
 def _report(errors):

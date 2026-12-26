@@ -10,6 +10,7 @@ Wert.
 import os
 import re
 from dataclasses import dataclass
+from datetime import date
 
 from .confirmed_entries import SCOPES
 from .entry_files import read_entries, write_entries
@@ -20,6 +21,8 @@ from .validierung import pruefen
 OBJECT_ID = re.compile(r"[\w-]+")
 # Schlüssel im Schema eines Verweises: die Arten, auf die er zeigen darf.
 REFERS_TO = "refers_to"
+# Die Werte von ``status`` einer Aussage.
+OPEN, CONFIRMED, REJECTED = "offen", "bestaetigt", "abgelehnt"
 
 
 @dataclass(frozen=True)
@@ -114,20 +117,32 @@ _JOB = _object(
 )
 _SOURCE = _object(
     "quelle",
-    {"typ": _one_of("projekt", "empfehlung", "aeusserung"), "titel": _TEXT},
     {
-        "projekt": _reference("projekt"), "fundstelle": _TEXT, "zitat": _TEXT,
+        "typ": _one_of("projekt", "empfehlung", "aeusserung", "dokument"),
+        "titel": _TEXT,
+    },
+    {
+        "projekt": _reference("projekt"), "frage": _TEXT,
+        # Name aus [quellen]; ``fundstelle`` ist dann PFAD[:ZEILEN] darin.
+        "ordner": _TEXT,
+        "fundstelle": _TEXT, "zitat": _TEXT,
+        # Tag, an dem das Zitat zuletzt an der Fundstelle stand.
+        "gefunden": _DAY,
         "datum": _DAY, "commit": _COMMIT,
     },
 )
 _CLAIM = _object(
     "aussage",
-    {"text": _TEXT, "status": _one_of("offen", "bestaetigt", "abgelehnt")},
+    {"text": _TEXT, "status": _one_of(OPEN, CONFIRMED, REJECTED)},
     {
         "typ": _one_of("rolle", "tatsache", "zahl"),
         "umfang": _one_of(*SCOPES), "datum": _DAY, "commit": _COMMIT,
         "projekt": _reference("projekt"),
         "quellen": _list(_reference("quelle", "projekt")),
+        # Ersetzte Wortlaute, der älteste zuerst.
+        "frueher": _list(_TEXT),
+        # Nur der Mensch urteilt (Befehl ``urteil``).
+        "urteil": _record({"grund": _TEXT, "datum": _DAY}),
     },
 )
 _PASSAGE = _record({
@@ -220,6 +235,11 @@ def _references(schema, value, path):
     if "items" in schema:
         for number, item in enumerate(value):
             yield from _references(schema["items"], item, (*path, str(number)))
+
+
+def today():
+    """Der heutige Tag in der Form der Felder ``datum`` und ``gefunden``."""
+    return date.today().isoformat()  # noqa: DTZ011  (Ortszeit des Anwenders)
 
 
 def is_reference(text):

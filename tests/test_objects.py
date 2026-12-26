@@ -31,13 +31,16 @@ VOLL = {
     "quelle": {
         "typ": "empfehlung", "titel": "Empfehlung", "projekt": "projekt:kiesel",
         "fundstelle": "brief.md:3", "zitat": "Sehr gut.",
-        "datum": "2026-11-03", "commit": COMMIT,
+        "datum": "2026-11-03", "commit": COMMIT, "ordner": "kiesel",
+        "frage": "Was lief gut?", "gefunden": "2026-12-01",
     },
     "aussage": {
         "text": "Baut Deploys.", "status": "offen", "typ": "tatsache",
         "umfang": "grundentwurf", "datum": "2026-11-03", "commit": COMMIT,
         "projekt": "projekt:kiesel",
         "quellen": ["quelle:empfehlung", "projekt:kiesel"],
+        "frueher": ["Baut alles."],
+        "urteil": {"grund": "Stimmt so.", "datum": "2026-12-01"},
     },
     "projekt": {
         "commit": COMMIT, "date": "2026-11-03",
@@ -119,7 +122,17 @@ def test_verstoss_gegen_die_gemeinsame_form(tmp_path, art, felder, meldung):
     ("bewerbung", {"sprache": "deutsch"}, "sprache: Sprache"),
     ("stelle", {"firma": ""}, "firma: nicht leerer Text"),
     ("stelle", {"url": None}, "url: nicht leerer Text"),
-    ("quelle", {"typ": GEHEIM}, "typ: einer von projekt, empfehlung, aeusserung"),
+    ("quelle", {"typ": GEHEIM},
+     "typ: einer von projekt, empfehlung, aeusserung, dokument"),
+    ("quelle", {"gefunden": "gestern"}, "gefunden: Tag als Text JJJJ-MM-TT"),
+    ("quelle", {"ordner": ""}, "ordner: nicht leerer Text"),
+    ("quelle", {"frage": None}, "frage: nicht leerer Text"),
+    ("aussage", {"frueher": ["Baut alles.", ""]}, "frueher.1: nicht leerer Text"),
+    ("aussage", {"frueher": "Baut alles."}, "frueher: Liste erwartet"),
+    ("aussage", {"urteil": {"datum": "2026-12-01"}}, "urteil.grund: fehlt"),
+    ("aussage", {"urteil": {"grund": "Passt."}}, "urteil.datum: fehlt"),
+    ("aussage", {"urteil": {"grund": "", "datum": "2026-12-01"}},
+     "urteil.grund: nicht leerer Text"),
     ("quelle", {"commit": GEHEIM}, "commit: 40 Hexzeichen"),
     ("aussage", {"status": GEHEIM}, "status: einer von offen, bestaetigt, abgelehnt"),
     ("aussage", {"typ": GEHEIM}, "typ: einer von rolle, tatsache, zahl"),
@@ -134,6 +147,12 @@ def test_verstoss_gegen_ein_feld_der_art(tmp_path, art, felder, meldung):
         _lesen(tmp_path, art, _objekt(art, **felder))
 
     assert GEHEIM not in str(fehler.value)
+
+
+def test_quelle_aus_einem_ordner_ohne_git(tmp_path):
+    quelle = _objekt("quelle", typ="dokument")
+
+    assert _lesen(tmp_path, "quelle", quelle) == quelle
 
 
 @pytest.mark.parametrize(("inhalt", "meldung"), [

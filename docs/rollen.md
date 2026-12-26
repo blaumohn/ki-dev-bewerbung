@@ -23,7 +23,9 @@ sieht nur, was sie braucht;
   bekommt er in frischer Sitzung dazu gebaute Fassung, Belege, bestätigte
   Angaben, entschiedene Punkte und die Fragen mit Vorschlägen und
   Antworten; er legt je eigener Antwort zwei Fassungen mit Absicht und Zitat der
-  Anzeige vor.
+  Anzeige vor. Für Vorabfragen und Abstimmung bekommt er zu seinen
+  Leitlinien die des Schreibers, denn seine Sätze können wörtlich in den
+  Brief gehen.
 - `schreiber`: Stelle, gewählten Bogen, Belege und gebaute Fassung,
   nach einem Befund der Ablage oder einem Hinweis (und in einem
   [nur prüfenden](bedienung.md#nur-prüfen-ohne-neuen-entwurf) Lauf) auch den letzten Brief.
@@ -90,7 +92,7 @@ sieht nur, was sie braucht;
   die Stelle und die Fassungen mit Kennung (`1a`, `1b`, `2a` …), bei einer
   Neufrage dazu die Befunde zu seiner letzten Antwort. Er sieht dort weder
   Absicht, Zitat der Anzeige, Vorabfrage, deine Antwort und Fehlendes noch
-  die andere Lesung.
+  die andere Lesung. Leitlinien bekommt er nie.
 
 **Fragenliste zum Brief.** Nach der Prüfung liest der `letter_checker` Brief und gebaute Fassung
 des Lebenslaufs mit den Einzelfragen aus

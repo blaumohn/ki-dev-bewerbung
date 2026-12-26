@@ -21,6 +21,7 @@ from bewerbung_ops import auswahl_ablegen, brief_ablegen, lesen_mit_previous
 from bewerbung_ops.translation import check_translation
 
 UEBERSETZER_TEXT = (VORLAGEN / "uebersetzung.txt").read_text("utf-8")
+FRAGEN_TEXT = (VORLAGEN / "pre-questions.txt").read_text("utf-8")
 FREIGABE = "Das Ergebnis liegt im Arbeitsordner:"
 KARTE = "web:titel"
 BOGEN = "anschreiben/de/web.md"
@@ -108,6 +109,10 @@ def test_lauf_ohne_kartentext_ruft_den_uebersetzer_einmal_und_haelt(mehrere):
     assert f"[en] {_quellen(fall.ordner)[BOGEN]}" in schreiber
     assert "en: Schreibe alle Texte in dieser Sprache" in schreiber
     assert "### Leitlinien des Menschen (de)" in schreiber
+    (fragen,) = fall.uebergaben(FRAGEN_TEXT)
+    assert "### Leitlinien des Menschen (de)" in fragen.partition(
+        "## Leitlinien für Sätze im Brief"
+    )[2]
     for text in (fall.uebergaben(PRUEFER_TEXT)[0], fall.uebergaben(FREIGABE)[-1]):
         assert "### web:titel" in text
         assert "Quelle (de):\n\nSoftwareentwicklung" in text

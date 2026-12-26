@@ -25,10 +25,22 @@ from ablauf_hilfen import (
     _antwort,
     _brief,
 )
+from blind_hilfen import BLIND_TEXT, OHNE_EINDRUCK
+from vorab_hilfen import _vorab_antwort
+from wording_hilfen import (
+    ABSTIMMUNG_TEXT,
+    LESER_TEXT,
+    STICHWORTE,
+    _lesung_eins,
+    _urteil,
+    _wording,
+)
 
 from bewerbung_ops.blocks import BLOCKS
 from bewerbung_ops.reading import eingaben_lesen
 
+FRAGEN_TEXT = (VORLAGEN / "pre-questions.txt").read_text("utf-8")
+BRIEFSAETZE = "\n## Leitlinien für Sätze im Brief\n"
 PAKET = {
     rolle: (VORLAGEN / f"leitlinien-{rolle}.txt").read_text("utf-8").strip()
     for rolle in ("schreiber", "auswaehler")
@@ -51,6 +63,7 @@ def _erwartet(uebergabe, rolle, *sprachen):
     """Die Paketdatei der Rolle, dahinter genau die Texte der Sprachen."""
     andere = {"schreiber": "auswaehler", "auswaehler": "schreiber"}[rolle]
     assert PAKET[andere] not in uebergabe
+    assert BRIEFSAETZE not in uebergabe
     ende = uebergabe.index(PAKET[rolle]) + len(PAKET[rolle])
     for sprache in ("de", "en"):
         text = f"### Leitlinien des Menschen ({sprache})\n\n- {rolle} {sprache}"
@@ -183,6 +196,81 @@ def test_jede_uebergabe_traegt_leitlinien_und_hinweis(mehrere):
         assert f"    {ERSTER}" in _hinweisblock(uebergabe)
 
 
+def _abschnitt(text):
+    """Der Text bis zur nächsten Überschrift zweiter Ebene."""
+    return text.partition("\n## ")[0].strip()
+
+
+def _beide_rollen(uebergabe):
+    """Die Abschnitte des Auswählers und des Schreibers, in dieser Folge."""
+    assert uebergabe.count("\n## Leitlinien\n") == 1
+    assert uebergabe.count(BRIEFSAETZE) == 1
+    eigene, _, briefsaetze = uebergabe.partition("\n## Leitlinien\n")[
+        2
+    ].partition(BRIEFSAETZE)
+    return _abschnitt(eigene), _abschnitt(briefsaetze)
+
+
+def _bis_zur_abstimmung(fall):
+    """Lauf über Vorabfragen, Abstimmung und beide Lesungen zum Halt."""
+    urteil = _urteil(_wording(1, zitate=(
+        "Webdienste in Python weiterentwickeln",
+        "Automatische Tests aufbauen und pflegen",
+    )))
+    fall.starte(
+        _gemischt(), vorab=[_vorab_antwort(fall.ordner), urteil],
+        blind_reader=(_lesung_eins(), _lesung_eins(), *OHNE_EINDRUCK),
+    )
+    status = fall.beantworte_vorab({"number": 1, "text": STICHWORTE})
+    assert status["state"] == "pre_wording", status
+
+
+def test_vorabfragen_und_fassungen_bekommen_beide_leitlinien(mehrere):
+    _eigene(mehrere.ordner)
+
+    _bis_zur_abstimmung(mehrere)
+
+    (fragen,) = mehrere.uebergaben(FRAGEN_TEXT)
+    (fassungen,) = mehrere.uebergaben(ABSTIMMUNG_TEXT)
+    for uebergabe in (fragen, fassungen):
+        assert _beide_rollen(uebergabe) == tuple(
+            f"{PAKET[rolle]}\n\n"
+            f"### Leitlinien des Menschen (de)\n\n- {rolle} de"
+            for rolle in ("auswaehler", "schreiber")
+        )
+
+
+def test_ohne_eigene_leitlinien_des_schreibers_nur_die_des_pakets(mehrere):
+    _eigene(mehrere.ordner)
+    (mehrere.ordner / "anschreiben" / "de" / "leitlinien-schreiber.md").unlink()
+
+    _bis_zur_abstimmung(mehrere)
+
+    for rollentext in (FRAGEN_TEXT, ABSTIMMUNG_TEXT):
+        (uebergabe,) = mehrere.uebergaben(rollentext)
+        eigene, briefsaetze = _beide_rollen(uebergabe)
+        assert "- auswaehler de" in eigene
+        assert briefsaetze == PAKET["schreiber"]
+
+
+def test_leser_ohne_vorwissen_bekommt_keine_leitlinien(mehrere):
+    _eigene(mehrere.ordner)
+    _bis_zur_abstimmung(mehrere)
+
+    status = mehrere.beantworte_vorab({"number": 1, "version": 1})
+
+    assert status["state"] == "freigabe", status
+    lesungen = mehrere.uebergaben(LESER_TEXT)
+    briefe = mehrere.uebergaben(BLIND_TEXT)
+    assert len(lesungen) == 2
+    assert briefe
+    for uebergabe in [*lesungen, *briefe]:
+        assert "Leitlinien" not in uebergabe
+        for rolle, paket in PAKET.items():
+            assert paket not in uebergabe
+            assert f"- {rolle} de" not in uebergabe
+
+
 @pytest.fixture
 def paketkopie(tmp_path, monkeypatch):
     """Eine Kopie des Pakets; der Lauf nutzt ihre Ablaufdatei."""
@@ -212,6 +300,16 @@ def test_fehlende_paketdatei_haelt_vor_dem_ersten_aufruf(
 
 
 # Rollentexte
+
+
+@pytest.mark.parametrize(("vorlage", "saetze"), [
+    (FRAGEN_TEXT, "Vorschläge"), (ABSTIMMUNG_TEXT, "Fassungen"),
+], ids=["pre-questions", "wording"])
+def test_vorlagen_verlangen_die_leitlinien_fuer_briefsaetze(vorlage, saetze):
+    assert (
+        f"- {saetze} halten die Leitlinien für Sätze im Brief ein; Regeln "
+        "über den ganzen Brief gelten dort nicht."
+    ) in " ".join(vorlage.split())
 
 
 @pytest.mark.parametrize(

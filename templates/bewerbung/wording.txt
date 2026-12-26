@@ -21,6 +21,8 @@ Je Antwort:
   - wording: ein bis zwei Sätze in der Ich-Form in der Sprache der Bewerbung.
 
 Regeln für wording:
+- Fassungen halten die Leitlinien für Sätze im Brief ein; Regeln über den
+  ganzen Brief gelten dort nicht.
 - Nur was die Antwort und die Daten des Menschen tragen: keine neuen
   Tatsachen, keine Wendungen der Anzeige.
 - Zahlen, Eigennamen und Einzelheiten nur, wenn ein Fremder sie einordnen

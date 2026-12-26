@@ -19,6 +19,8 @@ Fragen:
 Vorschläge:
 - Je Frage zwei bis drei, jeder ein Satz in der Ich-Form in der Sprache der
   Bewerbung, ohne Wendungen der Anzeige nachzusprechen.
+- Vorschläge halten die Leitlinien für Sätze im Brief ein; Regeln über den
+  ganzen Brief gelten dort nicht.
 - source nennt die eine Fundstelle, die den Satz trägt:
   - einen Verweis in die Lebenslauf-Daten wie datei:weg.zum.eintrag
     (Listenpositionen ab 0, ohne .yaml), oder

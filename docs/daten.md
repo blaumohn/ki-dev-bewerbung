@@ -215,7 +215,7 @@ entstehen Fassung und Brief, der Schreiber schreibt in der Sprache der
 Bewerbung. Prüfer und Freigabe sehen Quelle und Übersetzung. Deine Dateien
 ändern sich nicht; die Übersetzung gilt nur in diesem Lauf (ein Speicher
 je Sprache folgt). Ohne
-[Leitlinien](#leitlinien) der Sprache bekommt der Schreiber die der
+[Leitlinien](#leitlinien) der Sprache bekommen Schreiber, Vorabfragen und Abstimmung die der
 Sprache des übersetzten Bogens. Die [Floskelliste](#floskelliste) einer
 anderen Sprache prüft Übersetztes nicht; fehlt die der Sprache, nennt die
 Freigabe das. Ohne Bogen (`null`) gibt es weiterhin kein Anschreiben.
@@ -350,6 +350,16 @@ Brief sein sollen. Das Paket bringt sie in
 und `leitlinien-auswaehler.txt` mit. Eigene Urteile schreibst du in den
 Datenordner; sie stehen dahinter und gelten ab dem nächsten Lauf.
 
+| Übergabe | Leitlinien |
+| --- | --- |
+| Auswahl (Auswähler) | Auswähler |
+| Vorabfragen und Abstimmung (Auswähler) | Auswähler, dahinter die des Schreibers als „Leitlinien für Sätze im Brief“ |
+| Brief und Korrekturrunden (Schreiber, Korrektor) | Schreiber |
+
+Vorschläge und Fassungen können wörtlich in den Brief gehen; darum gelten
+für sie dieselben Regeln wie für den Schreiber. Die übrigen Rollen,
+auch der Leser ohne Vorwissen, bekommen keine Leitlinien.
+
 - **Ort:** `anschreiben/<sprache>/leitlinien-schreiber.md` und
   `anschreiben/<sprache>/leitlinien-auswaehler.md`, freiwillig, UTF-8.
   Sie sind keine Bögen. An jedem anderen Ort unter `anschreiben/` hält
@@ -357,7 +367,9 @@ Datenordner; sie stehen dahinter und gelten ab dem nächsten Lauf.
   Leitlinien des Pakets.
 - **Sprache:** Schreiber und Korrektor bekommen die Datei der Sprache
   der Bewerbung. Der Auswähler bekommt mit `--sprache` nur die dieser
-  Sprache, ohne `--sprache` die aller Sprachordner, je mit Sprachkopf.
+  Sprache, ohne `--sprache` die aller Sprachordner, je mit Sprachkopf;
+  in Vorabfragen und Abstimmung steht die Sprache fest, dort bekommt er
+  beide Dateien nur in der Sprache der Bewerbung.
 - **Beispiel:** `beispiele/mehrere/anschreiben/de/`.
 
 ## Felder der Bewerbung

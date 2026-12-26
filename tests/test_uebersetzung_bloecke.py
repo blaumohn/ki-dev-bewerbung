@@ -61,6 +61,33 @@ def test_leitlinien_der_sprache_gehen_vor():
     assert "### Leitlinien des Menschen (de)" not in zeilen
 
 
+@pytest.mark.parametrize("state", ["pre_questions", "wording"])
+@pytest.mark.parametrize(("translation", "schreiber", "sprachen"), [
+    (UEBERSETZUNG, {"de": "- de"}, ["de"]),
+    (UEBERSETZUNG, {"de": "- de", "en": "- en"}, ["en"]),
+    (None, {"de": "- de"}, []),
+], ids=["bogen", "eigene-sprache", "ohne-uebersetzung"])
+def test_leitlinien_fuer_briefsaetze_waehlen_ihre_sprache_selbst(
+    state, translation, schreiber, sprachen,
+):
+    """Der Auswähler hat hier immer einen Text der Sprache der Bewerbung."""
+    turn = _turn(
+        state, sprache="en", translation=translation,
+        leitlinien={
+            "auswaehler": {"paket": "Eigene.", "sprachen": {"en": "- a"}},
+            **_leitlinien(schreiber),
+        },
+    )
+
+    zeilen = BLOCKS["leitlinien"](turn)
+
+    grenze = zeilen.index("## Leitlinien für Sätze im Brief")
+    assert "### Leitlinien des Menschen (en)" in zeilen[:grenze]
+    assert [z for z in zeilen[grenze:] if z.startswith("### ")] == [
+        f"### Leitlinien des Menschen ({s})" for s in sprachen
+    ]
+
+
 @pytest.mark.parametrize(
     ("floskeln", "translation", "gemeldet"),
     [({}, UEBERSETZUNG, True), ({"en": ["x"]}, UEBERSETZUNG, False),

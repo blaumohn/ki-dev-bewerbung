@@ -28,6 +28,7 @@ from .findings_blocks import (
     missing_confirmed,
     open_findings,
 )
+from .guideline_blocks import role_guidelines
 from .letter_check_blocks import letter_questions
 from .pre_question_blocks import (
     answers_to_tune,
@@ -49,7 +50,7 @@ from .question_blocks import (
 from .reading import PAKETWURZEL
 from .resume_blocks import job_title, language, resume_changes
 from .selection_blocks import selection_files
-from .translation import letter_sheets, sheet_language
+from .translation import letter_sheets
 from .translation_blocks import TRANSLATION_BLOCKS
 from .wording_reads import reading_findings, texts_to_read
 
@@ -58,39 +59,24 @@ def _stelle(turn):
     return ["", "## Stelle", "", turn.data["stelle"]]
 
 
-# Die Leitlinien je Zustand; der Korrektor bekommt die des Schreibers.
+# Je Zustand die Rollen, deren Leitlinien die Übergabe zeigt, in der
+# Reihenfolge der Anzeige. Der Korrektor bekommt die des Schreibers; wer
+# Sätze für den Brief vorschlägt, bekommt sie zusätzlich zu den eigenen.
 GUIDELINE_ROLES = {
-    "auswahl": "auswaehler", "pre_questions": "auswaehler",
-    "wording": "auswaehler",
-    "brief": "schreiber",
-    "ueberarbeitung": "schreiber", "nachbesserung": "schreiber",
+    "auswahl": ("auswaehler",),
+    "pre_questions": ("auswaehler", "schreiber"),
+    "wording": ("auswaehler", "schreiber"),
+    "brief": ("schreiber",),
+    "ueberarbeitung": ("schreiber",), "nachbesserung": ("schreiber",),
 }
 
 
 def _leitlinien(turn):
-    """Leitlinien der Rolle: die des Pakets, dahinter die des Menschen.
-
-    In ``auswahl`` ist die Sprache ohne ``--sprache`` noch offen: Dann
-    stehen die Texte aller Sprachordner da, sonst nur der Text der
-    Sprache der Bewerbung. Ohne Text dieser Sprache gilt der der Sprache
-    eines übersetzten Bogens; ohne übersetzten Bogen keiner.
-    """
-    guidelines = turn.data["leitlinien"][GUIDELINE_ROLES[turn.state]]
-    if turn.state == "auswahl":
-        language_ = (turn.data.get("bewerbung") or {}).get("sprache")
-    else:
-        language_ = turn.data["sprache"]
-        if language_ not in guidelines["sprachen"]:
-            language_ = (
-                sheet_language(turn.data.get("translation")) or language_
-            )
-    lines = ["", "## Leitlinien", "", guidelines["paket"].strip()]
-    for folder, text in guidelines["sprachen"].items():
-        if language_ in (None, folder):
-            lines += [
-                "", f"### Leitlinien des Menschen ({folder})", "",
-                text.strip(),
-            ]
+    """Zuerst die eigenen Leitlinien, danach die für Sätze im Brief."""
+    own, *letter = GUIDELINE_ROLES[turn.state]
+    lines = role_guidelines(turn, own, "Leitlinien")
+    for role in letter:
+        lines += role_guidelines(turn, role, "Leitlinien für Sätze im Brief")
     return lines
 
 

@@ -14,7 +14,8 @@
 # bei freigeben wird der Rest
 # gestrichen. Auswähler, Schreiber und Korrektor bekommen in jeder
 # Übergabe die Leitlinien ihrer Rolle aus dem Paket und dahinter die aus
-# anschreiben/<sprache>/leitlinien-<rolle>.md; ein Hinweis des Menschen
+# anschreiben/<sprache>/leitlinien-<rolle>.md; in pre_questions und wording
+# bekommt der Auswähler dazu die des Schreibers. Ein Hinweis des Menschen
 # steht auch in den Korrekturrunden. Fehlt dem Schreiber eine Angabe,
 # fragt er den Menschen (Ereignis question), statt sie anzunehmen; die
 # Antwort gilt wie eine bestätigte Angabe, die Höchstzahl der Fragen je

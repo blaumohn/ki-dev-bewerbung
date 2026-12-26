@@ -1,9 +1,11 @@
-"""Belege des Vorschlags gegen die Lebenslauf-Daten prüfen; ohne KI."""
+"""Belege des Vorschlags gegen Daten und Projektdateien prüfen; ohne KI."""
+
+from .project_files import PROJECT_PREFIX, evidence_problem
 
 _FEHLT = object()
 
 
-def befunde(vorschlag, lebenslauf, gebaut=None):
+def befunde(vorschlag, lebenslauf, projects, gebaut=None):
     """Belege prüfen; eine leere Liste heißt in Ordnung.
 
     ``lebenslauf`` sind die Daten je Datei; ein Beleg nennt die Datei
@@ -14,19 +16,28 @@ def befunde(vorschlag, lebenslauf, gebaut=None):
     gegeben, muss jeder Beleg ein solcher Wert sein: ein Eintrag, der in
     die gebaute Fassung kommt, mit ihrem Wert.
 
+    Ein Beleg mit ``PROJECT_PREFIX`` zitiert eine Projektdatei aus
+    ``projects``; für ihn gilt nur ``evidence_problem``, er muss nicht in
+    der gebauten Fassung stehen.
+
     Die Belegprüfung erfasst nur die Aussagen des Vorschlags, nicht den
     freien Text des Anschreibens.
     """
-    return _beleg_befunde(vorschlag, lebenslauf, gebaut)
+    return _beleg_befunde(vorschlag, lebenslauf, projects, gebaut)
 
 
-def _beleg_befunde(vorschlag, lebenslauf, gebaut):
+def _beleg_befunde(vorschlag, lebenslauf, projects, gebaut):
     aussagen = vorschlag.get("aussagen")
     if not aussagen:
         return ["Der Vorschlag enthält keine Aussage."]
     ergebnis = []
     for aussage in aussagen:
         text, beleg = aussage["text"], aussage["beleg"]
+        if beleg.startswith(PROJECT_PREFIX):
+            problem = evidence_problem(projects, beleg, aussage["wert"])
+            if problem:
+                ergebnis.append(f"Aussage „{text}“: {problem}.")
+            continue
         datei = beleg.partition(":")[0]
         if ":" not in beleg or datei not in lebenslauf:
             ergebnis.append(

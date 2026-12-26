@@ -3,6 +3,7 @@
 import copy
 
 import pytest
+from projekt_hilfen import ANDERE_FUNDSTELLE, BAU, projekt, verweis
 
 from bewerbung_ops.anschreiben import bogen_sprache_befunde
 from bewerbung_ops.auswahl import bauen_mit_werten
@@ -24,6 +25,7 @@ DATA = {
     "test": {"kenntnisse": ["Python"], "punkte": []},
 }
 POINT = "web:stationen.0.punkte.0"
+PROJECTS = {"kiesel": projekt("kiesel")}
 PYTHON = {"beleg": "test:kenntnisse.0", "wert": "Python"}
 CONFIRMED = {
     "beleg": "bestaetigt",
@@ -39,7 +41,7 @@ def _check(*changes, language="de"):
     resume = {
         "basis": "web", "auswahl": {}, "frei": {}, "aenderungen": [*changes],
     }
-    return check_changes(DATA, resume, language, [CLAIM])
+    return check_changes(DATA, resume, language, [CLAIM], PROJECTS)
 
 
 def _built(*changes, language="de"):
@@ -51,7 +53,7 @@ def _built(*changes, language="de"):
 
 def test_ohne_aenderungen_bleibt_die_fassung():
     assert check_changes(
-        DATA, {"basis": "web", "auswahl": {}, "frei": {}}, "de", []
+        DATA, {"basis": "web", "auswahl": {}, "frei": {}}, "de", [], {}
     ) == ([], None, [])
 
 
@@ -85,6 +87,15 @@ def test_bestaetigte_angabe_ergaenzt_einen_punkt_an_der_position():
     assert "vorher: (neuer Eintrag)" in lines
     assert "nachher: Ticketsystem eingeführt" in lines
     assert "Beleg bestätigte Angabe: Ich habe 2021" in lines
+
+
+def test_projektdatei_belegt_eine_aenderung():
+    evidence = {"beleg": verweis(), "wert": BAU}
+
+    built, report = _built(_change(f"{POINT}.tags", "Python", evidence))
+
+    assert "Python" in built["stationen"][0]["punkte"][0]["tags"]
+    assert f"    Beleg {verweis()}: {BAU}" in report_lines(report)
 
 
 def test_tag_bekommt_die_form_der_liste():
@@ -129,6 +140,9 @@ def test_ziel_ausserhalb_der_gebauten_fassung_ist_ein_befund(target):
     ({"beleg": "test:kenntnisse.9", "wert": "x"}, "fehlt"),
     ({"beleg": "web:titel", "wert": "x"}, "kein einzelner Wert"),
     ({"beleg": "bestaetigt", "wert": "Ich kann alles."}, "nicht wörtlich"),
+    ({"beleg": verweis(fundstelle=ANDERE_FUNDSTELLE), "wert": BAU},
+     "nicht wörtlich"),
+    ({"beleg": verweis("moos"), "wert": BAU}, "ohne Projektdatei"),
 ])
 def test_beleg_muss_stimmen(evidence, expected):
     [finding] = _check(_change("web:titel", evidence=evidence))[0]

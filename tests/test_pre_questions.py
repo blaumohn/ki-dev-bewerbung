@@ -13,6 +13,14 @@ from ablauf_hilfen import (
     _antwort,
     _ohne_bogen,
 )
+from projekt_hilfen import (
+    BAU,
+    FUNDSTELLE,
+    NUTZUNG,
+    projekt,
+    projekt_schreiben,
+    verweis,
+)
 from test_check_only import _starte, _veraltet, _zweiter_bogen
 from test_confirmation import _message
 from vorab_hilfen import _vorab_antwort
@@ -163,6 +171,32 @@ def test_unknown_source_is_retried_and_then_only_it_is_dropped(fall):
     assert "Warum dieses Unternehmen?" in meldung
     assert "Ich nenne Grund 1." not in meldung
     assert "Vorschlag 1:\n\n    Ich nenne Grund 2." in meldung
+
+
+def test_project_passage_is_shown_with_project_place_and_commit(fall):
+    projekt_schreiben(fall.ordner, projekt("kiesel"))
+
+    _halt(fall, _vorab_antwort(fall.ordner, verweis(), "lebenslauf:kenntnisse"))
+
+    meldung = _message(fall)
+    assert f"Fundstelle: Projekt kiesel, {FUNDSTELLE} (Commit 1a2b3c4)\n" in (
+        meldung
+    )
+    assert NUTZUNG in meldung
+    assert BAU in meldung
+
+
+@pytest.mark.parametrize("source", [
+    verweis(fundstelle="README.md:3"), verweis("moos"),
+], ids=["fundstelle", "projekt"])
+def test_unknown_project_passage_is_reported(fall, source):
+    projekt_schreiben(fall.ordner, projekt("kiesel"))
+    schlecht = _vorab_antwort(fall.ordner, source, "lebenslauf:kenntnisse")
+
+    _halt(fall, schlecht, _vorab_antwort(fall.ordner))
+
+    zweite = fall.uebergaben(FRAGEN_TEXT)[1]
+    assert f"Die source „{source}“" in zweite
 
 
 @pytest.mark.parametrize("antworten", [

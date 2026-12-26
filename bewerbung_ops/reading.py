@@ -12,6 +12,7 @@ import yaml
 
 from .anschreiben import baustein_pruefen, bogen_pruefen, genannte_bausteine
 from .decided import decided_points
+from .objects import KINDS
 from .phrases import parse_phrases
 from .sprachen import SPRACHE
 
@@ -135,6 +136,12 @@ def _fassungen_lesen(ordner):
             raise ValueError(
                 f"{name}: Der Name darf nur Buchstaben, Ziffern, Binde- "
                 "und Unterstrich enthalten."
+            )
+        if pfad.stem in KINDS:
+            raise ValueError(
+                f"{name}: Eine Fassung darf nicht {pfad.stem} heißen; so "
+                f"beginnt ein Verweis auf ein Objekt ({pfad.stem}:ID). "
+                "Benenne die Datei um."
             )
         daten, text = _yaml_lesen(pfad, name)
         fassungen.append((pfad.stem, name, daten))

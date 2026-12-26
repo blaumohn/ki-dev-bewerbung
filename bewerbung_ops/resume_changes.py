@@ -2,10 +2,10 @@
 
 Der Auswähler passt die Fassung an die Stelle an: Er ersetzt einzelne
 Texte oder ergänzt einen Eintrag, jeweils mit Beleg. Ein Beleg ist ein
-Wert der Lebenslauf-Daten (``datei:weg`` mit genau diesem Wert) oder eine
-vom Menschen bestätigte Angabe (``bestaetigt`` mit ihrem Wortlaut). Der
-Wortlaut steht statt einer Nummer, weil sich Nummern zwischen Läufen
-verschieben.
+Wert der Lebenslauf-Daten (``datei:weg`` mit genau diesem Wert), ein Zitat
+aus einer Projektdatei (``projekt:NAME:FUNDSTELLE``) oder eine vom Menschen
+bestätigte Angabe (``bestaetigt`` mit ihrem Wortlaut). Der Wortlaut steht
+statt einer Nummer, weil sich Nummern zwischen Läufen verschieben.
 
 Änderbar sind nur Titel und Motivation der Fassung sowie Einträge unter
 ``tags`` und ``punkte``. Alles andere (Arbeitgeber, Stellentitel,
@@ -15,6 +15,7 @@ des Menschen ändert der Ablauf nie.
 
 from .auswahl import fassung_ziele, text_mangel
 from .lang_map import is_lang_map, lookup
+from .project_files import PROJECT_PREFIX, evidence_problem
 from .quotes import normalized
 from .verweise import aufloesen
 
@@ -45,7 +46,7 @@ class Changes:
             entries.insert(place, entry)
 
 
-def check_changes(sources, resume, language, confirmed):
+def check_changes(sources, resume, language, confirmed, projects):
     """(Befunde, ``Changes``, Bericht) zu ``resume["aenderungen"]``.
 
     Setzt eine Auswahl ohne Befund voraus. Der Bericht nennt je Änderung
@@ -67,7 +68,9 @@ def check_changes(sources, resume, language, confirmed):
             problems.append(f"{target} ist schon geändert")
         if problem := text_mangel(change["neu"]):
             problems.append(f"neu {problem}")
-        problems += _evidence_problems(sources, change["belege"], confirmed)
+        problems += _evidence_problems(
+            sources, change["belege"], confirmed, projects
+        )
         if problems:
             findings += [f"Änderung {number}: {text}." for text in problems]
             continue
@@ -144,7 +147,7 @@ def _changeable(path, is_list):
     return len(rest) <= 1
 
 
-def _evidence_problems(sources, evidence, confirmed):
+def _evidence_problems(sources, evidence, confirmed, projects):
     known = {normalized(text) for text in confirmed}
     problems = []
     for entry in evidence:
@@ -155,6 +158,10 @@ def _evidence_problems(sources, evidence, confirmed):
                     f"der Beleg {CONFIRMED} steht nicht wörtlich unter den "
                     f"bestätigten Angaben: {value!r}"
                 )
+            continue
+        if reference.startswith(PROJECT_PREFIX):
+            if problem := evidence_problem(projects, reference, value):
+                problems.append(problem)
             continue
         found = aufloesen(sources, reference)
         if found is None:

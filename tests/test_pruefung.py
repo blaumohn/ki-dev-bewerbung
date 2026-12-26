@@ -51,7 +51,7 @@ def _vorschlag():
 def _befunde(eingaben, vorschlag=None):
     return befunde(
         vorschlag or _vorschlag(),
-        {name: daten for name, _, daten in eingaben["lebenslauf"]},
+        {name: daten for name, _, daten in eingaben["lebenslauf"]}, {},
     )
 
 

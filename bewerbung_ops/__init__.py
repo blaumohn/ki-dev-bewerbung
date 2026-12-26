@@ -78,8 +78,8 @@ from .wordings import store_wordings as store_wordings
 def auswahl_ablegen(context):
     """Auswahl prüfen; nur ohne Befund Fassung und Vorschlag ablegen.
 
-    Jeder Beleg muss in der gebauten Fassung liegen. Ist ein Schema
-    eingestellt, ist jeder Verstoß der gebauten Fassung ein Befund. Das
+    Jeder Beleg muss in der gebauten Fassung liegen oder eine Projektdatei
+    aus ``projects`` wörtlich zitieren. Ist ein Schema eingestellt, ist jeder Verstoß der gebauten Fassung ein Befund. Das
     Schema kommt nur aus den Laufdaten; liegt im Arbeitsordner ein
     Schema, die Laufdaten haben aber keines, hält der Lauf, statt ohne
     Prüfung abzulegen.
@@ -130,7 +130,8 @@ def auswahl_ablegen(context):
     gefunden, bericht, bedarf = [], [], {}
     if not zur_auswahl:
         zur_auswahl, changes, bericht = check_changes(
-            quelle, daten["lebenslauf"], sprache, daten["confirmed_claims"]
+            quelle, daten["lebenslauf"], sprache, daten["confirmed_claims"],
+            daten["projects"],
         )
     if not zur_auswahl:
         bedarf = needed(
@@ -149,7 +150,7 @@ def auswahl_ablegen(context):
         )
         gefunden += _ausgabe_befunde(schema, gebaut)
     gefunden = [
-        *befunde(daten["vorschlag"], quelle, werte),
+        *befunde(daten["vorschlag"], quelle, daten["projects"], werte),
         *bogen_befunde(daten["vorlage"], daten["bogen"]),
         *bogen_sprache_befunde(daten["vorlage"], daten["bogen"], sprache),
         *gefunden, *zur_auswahl,

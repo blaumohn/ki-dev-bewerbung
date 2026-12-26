@@ -66,6 +66,17 @@ def test_datumswerte_in_belegen_sind_iso_text():
     assert "typgenau" in text
 
 
+def test_projektbeleg_nennt_anwendungen_vor_dem_bau_an_sich_selbst():
+    text = _text()
+
+    assert "projekt:NAME:FUNDSTELLE" in text
+    assert "zuerst, wofür es benutzt wird und was damit entstand" in text
+    assert text.index("wofür es benutzt wird") < text.index(
+        "an sich selbst gebaut wurde, ist kein Hauptbeleg"
+    )
+    assert "nicht, was der Bewerber selbst getan hat" in text
+
+
 def test_readme_nennt_gezieltes_lesen_unter_rollen_und_kosten():
     readme = " ".join((WURZEL / "docs" / "rollen.md").read_text("utf-8").split())
     rollen = readme.partition("## Rollen und Kosten")[2].partition(" ## ")[0]

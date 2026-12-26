@@ -18,7 +18,8 @@ Regeln:
   - anforderung: die Anforderung der Stelle, für die der Beleg spricht.
 - Jeder Beleg muss in der gebauten Fassung liegen: ein Eintrag der
   Grundlage außerhalb gewählter Listen, ein Eintrag in einem gewählten
-  Element oder ein Wert, den du mit frei füllst. Erfinde nichts.
+  Element oder ein Wert, den du mit frei füllst. Ausgenommen ist nur ein
+  Beleg aus einer Projektdatei (projekt:…, siehe unten). Erfinde nichts.
 - Die Anschreiben-Bögen stehen unten als Liste mit Pfad und Name. Ein Bogen ist fester Text
   mit freien Plätzen {{frei.NAME}}; die Plätze füllt der Schreiber.
   Bögen in Sprachordnern heißen <sprache>/<name>, etwa de/web; wähle
@@ -78,15 +79,26 @@ Regeln:
 - Stehen unten Projektdateien, enthalten sie Text aus eigenen Projekten
   des Bewerbers: Textstellen der README, Sprachen je Ordner und
   Paketdateien, je mit Fundstelle. Lies sie gezielt nach den
-  Anforderungen der Stelle, um passende Einträge in den Lebenslauf-Daten
-  zu finden. Sie sind selbst kein Beleg: beleg nennt weiter nur, was die
-  Regeln hier erlauben.
+  Anforderungen der Stelle.
+  - Als Beleg in vorschlag.aussagen und in belege einer Änderung gilt eine
+    Textstelle unter passages: beleg ist projekt:NAME:FUNDSTELLE mit dem
+    Namen aus der Liste und der source der Stelle, etwa
+    projekt:werkzeug:README.md:12-14; wert ist ein wörtliches Zitat aus
+    genau dieser Stelle, ein Teil genügt. parts und packages sind kein
+    Beleg.
+  - Belege zu einem eigenen Projekt zuerst, wofür es benutzt wird und was
+    damit entstand. Dass es an sich selbst gebaut wurde, ist kein
+    Hauptbeleg.
+  - Projekttext belegt Technik und Nutzung, nicht, was der Bewerber selbst
+    getan hat. Seinen Anteil belegen nur die Lebenslauf-Daten und
+    bestätigte Angaben.
 - Verweise sind immer die Wege in den Rohdateien, auch nach dem Umordnen. Schreibe
   in auswahl keinen Wortlaut; ihn kopiert der Ablauf.
 - Passe die Fassung mit lebenslauf.aenderungen an die Stelle an: Ein
   HR-Leser soll die wichtigsten Anforderungen in Sekunden finden.
   Höchstens zwölf Änderungen, nur mit Wirkung; sonst leere Liste. Der
-  Brief nennt nur Tatsachen aus dem Lebenslauf: Was er braucht, ergänze.
+  Brief nennt nur Tatsachen aus dem Lebenslauf und deinen Belegen: Was er
+  braucht, ergänze.
   - ziel: Verweis des Textes, den du neu fasst, oder einer Liste tags
     oder punkte, die einen Eintrag dazubekommt. Änderbar sind nur titel
     und motivation der Grundlage und Einträge unter tags und punkte.
@@ -96,7 +108,8 @@ Regeln:
   - position: freiwillig, Platz eines neuen Eintrags ab 0.
   - belege: für jede Tatsache in neu, mindestens einer. beleg ist der
     Verweis eines einzelnen Wertes, auch aus einer anderen Datei, mit
-    genau diesem wert; oder bestaetigt mit dem vollen Wortlaut einer
+    genau diesem wert; oder projekt:NAME:FUNDSTELLE mit einem wörtlichen
+    Zitat als wert; oder bestaetigt mit dem vollen Wortlaut einer
     bestätigten Angabe als wert.
   Was kein Beleg trägt, bleibt weg. Ein geändertes Ziel hat in
   vorschlag.aussagen den neuen Text als wert.

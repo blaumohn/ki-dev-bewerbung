@@ -17,7 +17,7 @@ from .confirmed_entries import read_confirmed_dir
 from .letter_check import letter_check_reset
 from .pre_questions import read_answers_dir
 from .previous import previous_pruefen
-from .project_files import project_list
+from .project_files import project_list, read_projects
 from .reading import eingaben_lesen
 from .schema import (
     SCHEMA_ORDNER,
@@ -45,7 +45,8 @@ def lesen(context):
     unter ``eingabe/schema/``, ohne eingestelltes Schema ``None``.
     ``projects`` sind die Projektdateien ``eingabe/projekte/*.yaml``, ohne
     den Ordner leer; eine ungültige hält den Lauf vor dem ersten Aufruf der
-    KI.
+    KI. Ihr Inhalt steht je Name in ``projects``; nur die Prüfung der Belege
+    und Vorabfragen liest ihn.
 
     Die Bausteine der Sprachordner gehen geprüft in ``bausteine``; nur
     die Ablage liest sie. Ein Fehler in Bogen oder Baustein hält den
@@ -116,6 +117,7 @@ def lesen(context):
             **dateien, "projects": project_list(context.workdir),
             "schema": _schema_pfad(schema),
         },
+        "projects": read_projects(context.workdir),
         "sprachen": sprachen, "bewerbung": bewerbung,
         "korrekturrunden": ablauf["korrekturrunden"],
         "reader_rounds": ablauf["reader_rounds"],

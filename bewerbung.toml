@@ -177,6 +177,9 @@ output.lebenslauf_schema = ["lebenslauf_schema"]
 # Die Übergabe an die Auswahl: Fassungen und Bögen als Liste (Pfad, Name,
 # Zeichen) und der Pfad des Schemas statt des Inhalts.
 output.selection_files = ["selection_files"]
+# Der Inhalt der Projektdateien aus eingabe/projekte/ je Name, ohne sie leer;
+# nur auswahl_ablage und check_suggestions prüfen Zitate damit.
+output.projects = ["projects"]
 # Die Bausteine je Sprache und Name; nur die Ablage des Briefs setzt sie ein.
 output.bausteine = ["bausteine"]
 # Die Floskeln je Sprache aus anschreiben/<sprache>/floskeln.txt; nur die
@@ -294,7 +297,9 @@ output.confirmed_claims = ["confirmed_claims"]
 events = ["done", "select", "check_only"]
 
 # Prüft Belege, Auswahl, Schema und Bogen, baut die Fassung und legt
-# Vorschlag und Lebenslauf ab. Die gebaute Fassung geht als fassung
+# Vorschlag und Lebenslauf ab. Ein Beleg projekt:NAME:FUNDSTELLE zitiert
+# wörtlich eine Projektdatei (projects) und muss nicht in der Fassung stehen.
+# Die gebaute Fassung geht als fassung
 # weiter; nur sie sieht der Schreiber. sprache ist die Sprache der
 # Bewerbung: die vorgegebene aus bewerbung, sonst die des Auswählers.
 # resume_changes nennt jede Änderung am Lebenslauf mit vorher, nachher
@@ -315,7 +320,7 @@ input = [
   "lebenslauf_daten", "vorlage", "lebenslauf_schema", "sprache",
   "bewerbung", "sprachen", "confirmed_claims", "previous", "hinweise",
   "brief_bogen", "brief_befunde", "bausteine", "translation",
-  "language_quote", "stelle", "letter_changes",
+  "language_quote", "stelle", "letter_changes", "projects",
 ]
 output.translation = ["translation"]
 output.language_quote = ["language_quote"]
@@ -377,7 +382,7 @@ events = ["ask_first", "skip_questions"]
 do = "check_suggestions"
 input = [
   "proposal", "lebenslauf_daten", "confirmed_claims", "earlier_answers",
-  "suggestion_rejections",
+  "suggestion_rejections", "projects",
 ]
 output.pre_questions = ["pre_questions"]
 output.suggestion_findings = ["suggestion_findings"]
@@ -840,7 +845,8 @@ additionalProperties = false
 [state.answer_schema.properties.vorschlag.properties.aussagen.items.properties]
 text = { type = "string", minLength = 1 }
 beleg = { type = "string", minLength = 1 }
-# Ein einzelner Eintrag der gebauten Fassung, keine Liste oder Zuordnung.
+# Ein einzelner Eintrag der gebauten Fassung, keine Liste oder Zuordnung;
+# bei projekt:NAME:FUNDSTELLE ein Zitat aus dieser Textstelle.
 wert = { type = ["string", "number", "boolean", "null"] }
 # Die Anforderung der Stelle, zu der der Beleg spricht.
 anforderung = { type = "string", minLength = 1 }
@@ -882,8 +888,9 @@ ziel = { type = "string", minLength = 1 }
 neu = { type = "string", minLength = 1 }
 position = { type = "integer", minimum = 0 }
 
-# beleg ist ein Verweis der Lebenslauf-Daten oder bestaetigt; wert ist
-# der Wert dort oder der Wortlaut der bestätigten Angabe.
+# beleg ist ein Verweis der Lebenslauf-Daten, projekt:NAME:FUNDSTELLE oder
+# bestaetigt; wert ist der Wert dort, ein Zitat aus der Textstelle oder der
+# Wortlaut der bestätigten Angabe.
 [state.answer_schema.properties.lebenslauf.properties.aenderungen.items.properties.belege]
 type = "array"
 minItems = 1

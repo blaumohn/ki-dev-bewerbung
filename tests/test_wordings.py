@@ -271,7 +271,7 @@ def test_confirmed_wording_of_earlier_answer_is_a_source():
             "suggestions": [{"text": "Ich …", "source": FASSUNG}],
         }},
         confirmed_claims=[], earlier_answers=[frueher], lebenslauf_daten={},
-        suggestion_rejections=0,
+        suggestion_rejections=0, projects={},
     )
 
     (frage,) = check_suggestions(context)["pre_questions"]

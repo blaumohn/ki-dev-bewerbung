@@ -4,11 +4,25 @@ import json
 import re
 
 import pytest
-import yaml
 from ablauf_hilfen import ROLLENTEXT, _antwort
+from projekt_hilfen import (
+    ANDERE_FUNDSTELLE,
+    ANDERER_TEXT,
+    BAU,
+    FUNDSTELLE,
+    NUTZUNG,
+    projekt,
+    verweis,
+)
+from projekt_hilfen import projekt_schreiben as _eingabe
 
 from bewerbung_ops.entry_files import write_entries
-from bewerbung_ops.project_files import project_list, read_project_dir
+from bewerbung_ops.project_files import (
+    evidence_problem,
+    locate,
+    project_list,
+    read_project_dir,
+)
 
 GEHEIM = "Streng vertraulicher Absatz"
 PROJEKT = {
@@ -18,14 +32,6 @@ PROJEKT = {
                "source": "build/deploy.py"}],
     "packages": ["build/requirements.txt"],
 }
-
-
-def _eingabe(ordner, inhalt, name="kiesel.yaml"):
-    ziel = ordner / "eingabe" / "projekte"
-    ziel.mkdir(parents=True, exist_ok=True)
-    text = inhalt if isinstance(inhalt, str) else yaml.safe_dump(inhalt)
-    (ziel / name).write_text(text, "utf-8")
-    return ziel / name
 
 
 def test_auswaehler_bekommt_pfad_name_und_zeichenzahl(fall):
@@ -114,3 +120,47 @@ def test_liste_ist_nach_namen_sortiert_und_ohne_ordner_leer(tmp_path):
         ("eingabe/projekte/kiesel.yaml", "kiesel"),
         ("eingabe/projekte/moos.yaml", "moos"),
     ]
+
+
+def test_locate_nennt_projekt_fundstelle_commit_und_wortlaut():
+    assert locate({"moos": projekt("moos")}, verweis("moos")) == {
+        "origin": f"Projekt moos, {FUNDSTELLE} (Commit 1a2b3c4)",
+        "text": f"{NUTZUNG}\n{BAU}",
+    }
+
+
+@pytest.mark.parametrize("reference", [
+    verweis("moos"), verweis(fundstelle="README.md:3"),
+    verweis(fundstelle="build/deploy.py"), "projekt:kiesel", "projekt:",
+    f"kiesel:{FUNDSTELLE}",
+])
+def test_locate_findet_nur_den_genauen_verweis(reference):
+    assert locate({"kiesel": projekt("kiesel")}, reference) is None
+
+
+@pytest.mark.parametrize("wert", [
+    f"{NUTZUNG}\n{BAU}", BAU, f"Werkstätten.  {BAU}",
+], ids=["ganz", "teil", "leerraum"])
+def test_zitat_aus_der_stelle_ist_ein_beleg(wert):
+    projekte = {"kiesel": projekt("kiesel")}
+
+    assert evidence_problem(projekte, verweis(), wert) is None
+
+
+@pytest.mark.parametrize(("reference", "wert", "meldung"), [
+    (verweis("moos"), BAU, "Projekt ohne Projektdatei"),
+    (verweis(fundstelle="README.md:9"), BAU, "keine Fundstelle"),
+    (verweis(fundstelle="build/deploy.py"), "Python", "keine Fundstelle"),
+    ("projekt:kiesel", BAU, "keine Fundstelle"),
+    (verweis(fundstelle=ANDERE_FUNDSTELLE), BAU, "nicht wörtlich"),
+    (verweis(), ANDERER_TEXT, "nicht wörtlich"),
+    (verweis(), "Build läuft in Python.", "nicht wörtlich"),
+    (verweis(), " ", "nicht wörtlich"),
+    (verweis(), None, "nicht wörtlich"),
+    (verweis(), 3, "nicht wörtlich"),
+])
+def test_ungueltiger_projektbeleg_nennt_den_verweis(reference, wert, meldung):
+    problem = evidence_problem({"kiesel": projekt("kiesel")}, reference, wert)
+
+    assert f"Beleg {reference} " in problem
+    assert meldung in problem

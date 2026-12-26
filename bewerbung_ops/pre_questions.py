@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .confirmation import check_numbers, extend_claims
 from .entry_files import read_entries, read_entry_dir, write_entries
+from .project_files import PROJECT_PREFIX, locate
 from .verweise import aufloesen
 
 # Reihenfolge der Fragen am Halt.
@@ -97,9 +98,9 @@ def question_gate(context):
 def check_suggestions(context):
     """Die Fundstelle jedes Vorschlags prüfen.
 
-    ``source`` ist ein Verweis in die Lebenslauf-Daten, eine bestätigte
-    Angabe im Wortlaut oder eine frühere Antwort oder deren Fassung im
-    Wortlaut. Bei der ersten
+    ``source`` ist ein Verweis in die Lebenslauf-Daten oder auf eine
+    Textstelle einer Projektdatei, eine bestätigte Angabe im Wortlaut oder
+    eine frühere Antwort oder deren Fassung im Wortlaut. Bei der ersten
     Antwort mit ungültiger ``source`` ist das Ereignis ``rejected``, und die
     Rolle antwortet einmal erneut. Danach entfallen nur die Vorschläge ohne
     gültige ``source``; die Frage bleibt (``done``). ``pre_questions`` nennt
@@ -142,6 +143,11 @@ def _locate(source, data):
     for entry in reversed(data["earlier_answers"]):
         if source in (entry["answer"], entry.get("wording")):
             return {"origin": _earlier_origin(entry), "value": source}
+    if source.startswith(PROJECT_PREFIX):
+        passage = locate(data["projects"], source)
+        if passage is None:
+            return None
+        return {"origin": passage["origin"], "value": passage["text"]}
     found = aufloesen(data["lebenslauf_daten"], source)
     # Ein leerer Weg wäre die ganze Datei und keine Fundstelle.
     if found is None or not found[1]:
@@ -159,8 +165,9 @@ def _source_message(kind, suggestion):
     return (
         f"Frage {kind}: Die source „{suggestion['source']}“ zum Vorschlag "
         f"„{suggestion['text']}“ ist weder ein Verweis in die "
-        "Lebenslauf-Daten noch eine bestätigte Angabe oder eine frühere "
-        "Antwort oder deren bestätigte Fassung im Wortlaut."
+        "Lebenslauf-Daten noch eine Textstelle einer Projektdatei "
+        "(projekt:NAME:FUNDSTELLE) noch eine bestätigte Angabe oder eine "
+        "frühere Antwort oder deren bestätigte Fassung im Wortlaut."
     )
 
 

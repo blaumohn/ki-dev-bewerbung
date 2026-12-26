@@ -77,7 +77,9 @@ YAML-Datei, etwa `lebenslauf/web.yaml` und `lebenslauf/test.yaml`
 (Muster: `beispiele/mehrere`). Beides zugleich ist ein Fehler. Im Ordner
 zählen alle Dateien `*.yaml`, nach Namen sortiert, mindestens eine. Ihr
 Name ohne Endung besteht nur aus Buchstaben, Ziffern, Binde- und
-Unterstrich. Symbolische Links im Ordner sind ein Fehler. Jeden dieser
+Unterstrich. Er darf nicht wie eine Art der
+[Objekte im Datenordner](#objekte-im-datenordner) heißen, etwa
+`projekt.yaml`: So beginnt ein Verweis auf ein Objekt. Symbolische Links im Ordner sind ein Fehler. Jeden dieser
 Fehler meldet der Lauf beim Einlesen mit dem Dateinamen, vor dem ersten
 Aufruf der KI.
 
@@ -87,7 +89,9 @@ Verweise aus Dateiname ohne Endung und Weg, etwa
 `web:berufserfahrung.1` (gezählt ab 0); bei `lebenslauf.yaml` heißt es
 `lebenslauf:berufserfahrung.1`.
 Belege im Vorschlag haben dieselbe Form, etwa
-`lebenslauf:kenntnisse.0.wert`, und dürfen aus jeder Datei kommen.
+`lebenslauf:kenntnisse.0.wert`, und dürfen aus jeder Datei kommen. Auch
+eine Textstelle deiner Projekte kann Beleg sein, siehe
+[Projektdatei als Beleg](#projektdatei-als-beleg).
 Das Programm kopiert die Werte in `ausgabe/lebenslauf.yaml`.
 Platzhalter wie `{{kontakt.name}}` in Texten bleiben stehen. Ein Datum ohne
 Anführungszeichen wird zu Text.
@@ -150,8 +154,10 @@ Stellentitel, Zeiträume, Orte und Abschlüsse bleiben, wie sie in deinen
 Daten stehen.
 
 Jede Änderung braucht einen Beleg: einen Wert aus deinen
-Lebenslauf-Dateien oder eine Angabe, die du bestätigt hast. Das Programm
-prüft, dass es den Beleg mit genau diesem Wert gibt; ob er die Änderung
+Lebenslauf-Dateien, ein Zitat aus einer
+[Projektdatei](#projektdatei-als-beleg) oder eine Angabe, die du bestätigt
+hast. Das Programm prüft, dass es den Beleg mit genau diesem Wert oder Zitat
+gibt; ob er die Änderung
 auch trägt, liest der Prüfer. Ohne gültigen Beleg geht die Auswahl zurück
 an die KI. An der Freigabe siehst du jede Änderung als vorher und nachher
 mit ihrem Beleg. Deine Dateien ändert der Ablauf nie.
@@ -554,3 +560,28 @@ den Wert.
 
 Eine Projektdatei alter Form, mit `name` statt `art` und `id`, ist ungültig.
 Rufe `python -m bewerbung projekte` erneut auf; der Befehl ersetzt sie.
+
+### Projektdatei als Beleg
+
+Eine Textstelle unter `passages` gilt als Beleg: in den Belegen der Auswahl,
+bei Änderungen am Lebenslauf und als Fundstelle eines Vorschlags der
+Vorabfragen. Der Verweis ist `projekt:NAME:FUNDSTELLE`, also der Verweis
+`ART:ID` auf die Projektdatei und dahinter die `source` der Stelle. Zum
+Beispiel oben:
+
+```yaml
+beleg: projekt:kiesel:README.md:3-4
+wert: Build und Deploy laufen in Python.
+```
+
+- `wert` ist ein wörtliches Zitat aus genau dieser Stelle. Ein Teil genügt;
+  Leerraum und Zeilenumbrüche zählen nicht. `parts` und `packages` sind kein
+  Beleg.
+- Fehlt das Projekt oder die Fundstelle oder steht das Zitat dort nicht,
+  geht das als Befund mit dem Verweis an den Auswähler zurück.
+- Geprüft wird gegen die Kopie unter `eingabe/projekte/`, nicht gegen das
+  Repo: Der Beleg gilt für den `commit`, der darin steht.
+- Anders als ein Beleg aus dem Lebenslauf muss ein Projektbeleg nicht in der
+  gebauten Fassung stehen. Schreiber und Prüfer sehen Verweis und Zitat unter
+  den Belegen.
+- Projekttext belegt Technik und Nutzung, nicht deinen Anteil daran.

@@ -24,12 +24,14 @@ Vorschläge:
 - source nennt die eine Fundstelle, die den Satz trägt:
   - einen Verweis in die Lebenslauf-Daten wie datei:weg.zum.eintrag
     (Listenpositionen ab 0, ohne .yaml), oder
+  - eine Textstelle einer Projektdatei als projekt:NAME:FUNDSTELLE mit der
+    source unter passages, etwa projekt:werkzeug:README.md:12-14, oder
   - eine bestätigte Angabe im Wortlaut, oder
   - eine frühere Antwort oder deren bestätigte Fassung im Wortlaut.
 - Stehen unten Projektdateien (README, Sprachen und Paketdateien eigener
   Projekte des Bewerbers), lies sie gezielt nach den Anforderungen der
-  Stelle, um passende Einträge in den Lebenslauf-Daten zu finden. Sie
-  selbst sind keine source.
+  Stelle. Ihr Text belegt Technik und Nutzung, nicht, was der Bewerber
+  selbst getan hat.
 - Das Programm prüft jede source.
 - Stelle die Frage auf Deutsch.
 

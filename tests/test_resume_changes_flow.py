@@ -3,6 +3,7 @@
 import yaml
 from ablauf_beispiele import FREIGABE_TEXT
 from ablauf_hilfen import PRUEFER_TEXT, _antwort
+from projekt_hilfen import BAU, projekt, projekt_schreiben, verweis
 
 TITEL = "lebenslauf:titel"
 
@@ -58,6 +59,18 @@ def test_aenderung_steht_in_ausgabe_pruefung_und_freigabe(fall):
         handoff = fall.uebergaben(role)[0]
         assert "vorher: Alter Titel" in handoff
         assert "nachher: Neuer Titel" in handoff
+
+
+def test_aenderung_mit_projektbeleg_steht_in_pruefung_und_freigabe(fall):
+    _add_title(fall)
+    projekt_schreiben(fall.ordner, projekt("kiesel"))
+    evidence = {"beleg": verweis(), "wert": BAU}
+
+    status = fall.starte(_with_change(evidence, TITEL, "Neuer Titel"))
+
+    assert status["state"] == "freigabe", status
+    for role in (PRUEFER_TEXT, FREIGABE_TEXT):
+        assert f"Beleg {verweis()}: {BAU}" in fall.uebergaben(role)[0]
 
 
 def test_aenderung_ohne_gueltigen_beleg_geht_an_den_auswaehler(fall):

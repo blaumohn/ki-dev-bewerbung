@@ -337,6 +337,7 @@ Fragen vor, die dein Urteil brauchen: genau eine zur Motivation, freiwillig
 eine zum tragenden Beleg und eine zum stärksten Einwand eines HR-Lesers. Zu
 jeder Frage stehen zwei bis drei Vorschläge mit Fundstelle und dem Wert dort.
 Die Fundstelle (`source`) ist ein Verweis in deine Lebenslauf-Daten, eine
+Textstelle einer [Projektdatei](daten.md#projektdatei-als-beleg), eine
 bestätigte Angabe oder eine frühere Antwort oder deren bestätigte Fassung im
 Wortlaut; das Programm prüft sie. Ist eine ungültig, schlägt die Rolle einmal
 erneut vor, danach entfällt nur der ungültige Vorschlag. Du antwortest je Frage
@@ -752,7 +753,9 @@ gelesen: kein Git-Repo“; das ist kein Fehler.
 
 `start` und `revise` kopieren `projekte/*.yaml` nach `eingabe/projekte/` der
 neuen Bewerbung. Der Auswähler bekommt je Datei Pfad, Name und Zeichenzahl
-und liest gezielt nach. Als Beleg gelten Projektdateien nicht.
+und liest gezielt nach. Eine Textstelle daraus gilt mit Fundstelle und
+wörtlichem Zitat als Beleg, siehe
+[Projektdatei als Beleg](daten.md#projektdatei-als-beleg).
 
 ## Objekte prüfen und suchen
 

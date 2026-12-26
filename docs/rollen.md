@@ -19,6 +19,8 @@ sieht nur, was sie braucht;
   Fassungen und Bögen nach eigenem Urteil, ohne nach Sprache
   vorzufiltern. Er liest nur; die Shell (etwa Python und `jq` für
   Listenpositionen) hat er nur im Container, sonst das Lesewerkzeug.
+  Seine Belege sind Werte der gebauten Fassung oder wörtliche Zitate aus
+  einer [Projektdatei](daten.md#projektdatei-als-beleg) mit Fundstelle.
   Die Grenze von `--max-zeichen` gilt für seine Übergabe, die von
   den Dateien nur die Liste enthält, dazu die Leitlinien. Zur
   [Abstimmung](bedienung.md) eigener Antworten auf die Vorabfragen
@@ -45,7 +47,8 @@ sieht nur, was sie braucht;
   Kennzahl, eine Adresse oder einen Ausschluss der Stelle, ist das ein
   Befund zum Brief. Eine unbelegte Tatsache meldet er nicht als Befund,
   sondern in `unsupported` mit wörtlichem Zitat; sie steht in der
-  Freigabe. Bestätigte Angaben gelten ihm als belegt. Nach einer
+  Freigabe. Bestätigte Angaben gelten ihm als belegt, ein Zitat aus einer
+  Projektdatei nur für das, was es sagt, nicht für deinen Anteil. Nach einer
   Streichung an der Freigabe sieht er die nicht bestätigten Aussagen mit
   derselben Quelle wie der Mensch und meldet einen Befund, wenn Brief oder
   Belege mehr sagen als der belegte Wert. Hat eine Korrektur einen

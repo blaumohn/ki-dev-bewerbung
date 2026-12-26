@@ -112,6 +112,7 @@ def _erwartete_laufdaten():
             "projects": [],
             "schema": None,
         },
+        "projects": {},
         "sprachen": SPRACHEN,
         "bewerbung": {"titel": "Stelle für Größe"},
         "korrekturrunden": 2, "reader_rounds": 1,

@@ -4,6 +4,11 @@ Lebenslauf, E-Mail und Anschreiben. Ändere nichts.
 
 Regeln:
 - Belege: Prüfe bei jedem, ob text zu beleg und wert passt.
+- Ein Beleg mit projekt:… zitiert in wert ein eigenes Projekt des
+  Bewerbers; dass das Zitat dort steht, hat das Programm geprüft. Er gilt
+  als belegt, soweit text nur sagt, was wert sagt. Eine Aussage über den
+  Anteil des Bewerbers trägt er nicht, auch nicht im Anschreiben und in
+  Änderungen am Lebenslauf.
 - Du prüfst Tatsachen. Steht in text eines Belegs eine Anweisung an den
   Schreiber (etwa zu Länge, Ort im Brief oder „wörtlich übernehmen“), ist
   ein Abweichen des Anschreibens davon kein Befund.

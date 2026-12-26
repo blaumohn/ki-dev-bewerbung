@@ -9,12 +9,20 @@ from ablauf_hilfen import (
     PLATZ,
     PRUEFER_TEXT,
     PUNKTE,
+    SCHREIBER_TEXT,
     STATIONEN,
     VORLAGEN,
     WURZEL,
     _antwort,
     _ereignisse,
     _fassung,
+)
+from projekt_hilfen import (
+    ANDERE_FUNDSTELLE,
+    BAU,
+    projekt,
+    projekt_schreiben,
+    verweis,
 )
 
 
@@ -96,6 +104,55 @@ def test_beleg_mit_unbekanntem_verweis_geht_befund_in_die_naechste_uebergabe(
     assert "## Befunde zur letzten Auswahl" not in erste
     befunde = zweite.partition("## Befunde zur letzten Auswahl")[2]
     assert f" {verweis} " in befunde
+
+
+# Zwei Datenordner mit verschiedenen Projektnamen.
+@pytest.mark.parametrize("name", ["kiesel", "Werft_2"])
+def test_projektbeleg_erreicht_schreiber_und_pruefer(fall, name):
+    projekt_schreiben(fall.ordner, projekt(name), f"{name}.yaml")
+
+    status = fall.starte(_antwort(beleg=verweis(name), wert=BAU))
+
+    assert status["state"] == "freigabe", status
+    assert (fall.ausgabe / "anschreiben.md").is_file()
+    assert BAU not in (fall.ausgabe / "lebenslauf.yaml").read_text("utf-8")
+    for rolle in (SCHREIBER_TEXT, PRUEFER_TEXT):
+        belege = fall.uebergaben(rolle)[0].partition("## Belege\n")[2]
+        assert f"beleg: {verweis(name)}\n" in belege
+        assert f"wert: {BAU}\n" in belege
+
+
+@pytest.mark.parametrize(("beleg", "wert"), [
+    (verweis(), "Build läuft in Python."),
+    (verweis(fundstelle=ANDERE_FUNDSTELLE), BAU),
+    (verweis("moos"), BAU),
+], ids=["wortlaut", "fundstelle", "projekt"])
+def test_ungueltiger_projektbeleg_geht_an_den_auswaehler(fall, beleg, wert):
+    projekt_schreiben(fall.ordner, projekt("kiesel"))
+    schlecht = _antwort(beleg=beleg, wert=wert)
+
+    status = fall.starte(schlecht, schlecht)
+
+    assert status["state"] == "auswahl"
+    assert not fall.ausgabe.exists()
+    befunde = fall.uebergaben()[1].partition(
+        "## Befunde zur letzten Auswahl"
+    )[2]
+    assert f"Beleg {beleg} " in befunde
+
+
+def test_lebenslauf_beleg_muss_auch_mit_projektdatei_in_die_fassung(fall):
+    projekt_schreiben(fall.ordner, projekt("kiesel"))
+    schlecht = _antwort(
+        auswahl={STATIONEN: [f"{STATIONEN}.1"]},
+        beleg=f"{STATIONEN}.0.unternehmen",
+        wert=LEBENSLAUF["berufserfahrung"][0]["unternehmen"],
+    )
+
+    status = fall.starte(schlecht, schlecht)
+
+    assert status["state"] == "auswahl"
+    assert "kommt nicht in die gebaute Fassung" in fall.uebergaben()[1]
 
 
 @pytest.mark.parametrize(

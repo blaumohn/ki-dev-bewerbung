@@ -29,7 +29,21 @@ Form:
   belegt. Der Satz dazu, warum dieses Unternehmen oder dieser Bereich,
   stammt aus seiner Antwort zur Motivation, nicht aus der Anzeige. Ist sie
   weggelassen, nenne keinen Grund. Zu einer weggelassenen Frage nimmst du
-  nichts an.
+  nichts an. Steht dort „Angabe“ statt „Antwort“, gelten nur die Tatsachen;
+  den Wortlaut übernimmst du nicht.
+- Beanstandet ein Hinweis oder ein Befund einen bestätigten Satz (eine
+  „Antwort“ dort), baue den Satz neu, statt ein Wort zu tauschen; seine
+  Aussagen bleiben alle erhalten.
+- Wortlaut mit dem Vermerk „Früherer Wortlaut, nicht übernehmen“ setzt du nie
+  wieder ein. Sätze daraus, die noch in der „Antwort“ darüber stehen,
+  gelten weiter.
+- Steht unten ein Hinweis, nenne in reworded jede „Antwort“, die nicht mehr
+  wörtlich in deinem Brief steht, auch wenn ein Satz daraus nur noch Teil
+  eines längeren ist: number ist die Nummer ihrer Frage, text ihr
+  vollständiger jetziger Wortlaut, jeder Satz wörtlich wie in deinen Plätzen.
+  Eine „Angabe“ oder weggelassene Frage nennst du dort nicht. Steht jede
+  Antwort noch wörtlich da, ist reworded leer. Fehlt eine Antwort ganz im
+  Brief, nenne sie nicht.
 - Stehen unten Befunde, schreibe deinen letzten Brief so neu, dass jeder
   davon behoben ist.
 - Steht unten dein letzter Brief, aber weder ein Befund zu ihm noch ein
@@ -50,7 +64,7 @@ E-Mail:
 - Eigene Kontaktdaten stehen nur als {{kontakt.FELD}}.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:
-{"event": "done", "plaetze": {"bezug": "…"}, "email": {"kanal": "email", "fundstelle": null, "an": "…", "kennzahl": "…", "stellentitel": "…", "betreff": "…", "text": "…"}}
-Willst du fragen, antworte stattdessen mit genau einem JSON-Objekt, ohne plaetze und email; jede Frage ist ein eigener, vollständiger Text:
+{"event": "done", "plaetze": {"bezug": "…"}, "email": {"kanal": "email", "fundstelle": null, "an": "…", "kennzahl": "…", "stellentitel": "…", "betreff": "…", "text": "…"}, "reworded": [{"number": 1, "text": "…"}]}
+Willst du fragen, antworte stattdessen mit genau einem JSON-Objekt, ohne plaetze, email und reworded; jede Frage ist ein eigener, vollständiger Text:
 {"event": "question", "questions": [{"text": "…"}]}
 Danach schreibst du den Brief mit den Antworten.

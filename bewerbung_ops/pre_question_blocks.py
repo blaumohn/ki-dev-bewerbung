@@ -10,10 +10,11 @@ dieses Modul kein ki_dev.
 
 import yaml
 
-from .block_teile import befundliste
+from .block_teile import FORMER_WORDING, befundliste
 from .block_teile import indented as _indented
 from .concerns import open_hit_lines, short_concern_lines
 from .quotes import normalized
+from .reworded_answers import is_demoted
 from .wording_reads import short_reading_lines
 from .wordings import missing_text
 
@@ -166,21 +167,40 @@ def pre_answer_findings(turn):
     )
 
 
+CONFIRMED_LABEL = "Antwort:"
+FACTS_LABEL = "Angabe (kein bestätigter Wortlaut):"
+DEMOTED_LABEL = (
+    "Angabe: Nur die Tatsachen gelten, der Wortlaut wird nicht übernommen:"
+)
+
+
 def pre_answers(turn):
-    """Die Antworten auf die Vorabfragen; ohne Vorabfragen nichts."""
+    """Die Antworten auf die Vorabfragen; ohne Vorabfragen nichts.
+
+    Mit der Nummer nennt der Schreiber eine Antwort in ``reworded``. Unter
+    einer Antwort steht jeder frühere Wortlaut als nicht zu übernehmen.
+    """
     entries = turn.data["pre_answers"]
     if not entries:
         return []
     lines = ["", "## Antworten des Menschen vor dem Schreiben"]
-    for entry in entries:
+    for number, entry in enumerate(entries, 1):
         lines += [
-            "", f"Frage ({entry['kind']}):",
+            "", f"Frage {number} ({entry['kind']}):",
             "", *_indented(entry["question"]), "",
         ]
         if entry["answer"] is not None:
-            lines += ["Antwort:", "", *_indented(entry["answer"])]
+            lines += [_wording_label(entry), "", *_indented(entry["answer"])]
         else:
             lines.append(
                 NO_REASON if entry["kind"] == "motivation" else OMITTED
             )
+        for text in entry.get("former_wordings", []):
+            lines += ["", f"{FORMER_WORDING}:", "", *_indented(text)]
     return lines
+
+
+def _wording_label(entry):
+    if entry["confirmed"]:
+        return CONFIRMED_LABEL
+    return DEMOTED_LABEL if is_demoted(entry) else FACTS_LABEL

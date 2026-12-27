@@ -160,7 +160,9 @@ def test_confirmed_sentence_in_a_hint_keeps_the_mark_of_the_confirmation():
 
     (aenderung,) = ergebnis["letter_changes"]
     assert (aenderung["confirmed"], aenderung["from_hint"]) == (True, False)
-    assert ergebnis["pre_answers"] == [weggelassen, {**antwort, "answer": NEU}]
+    assert ergebnis["pre_answers"] == [
+        weggelassen, {**antwort, "answer": NEU, "former_wordings": [SATZ]},
+    ]
 
 
 def test_finding_that_cites_a_sentence_of_a_hint_carries_the_note():

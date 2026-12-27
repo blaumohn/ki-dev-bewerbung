@@ -15,6 +15,7 @@ import yaml
 from bewerbung_ops.anschreiben import brief_zuordnen
 from bewerbung_ops.previous import EARLIER_HINTS_SCHEMA, previous_pruefen
 from bewerbung_ops.reading import boegen_lesen
+from bewerbung_ops.reworded_answers import settle_answers
 from bewerbung_ops.sprachen import SPRACHE_SCHEMA
 from bewerbung_ops.store import AUSGABE_ORDNER, HINWEISE_DATEI, hinweise_lesen
 from bewerbung_ops.validierung import pruefen
@@ -38,6 +39,10 @@ _RECORD = {
             "properties": {
                 "sprache": SPRACHE_SCHEMA,
                 "earlier_hints": EARLIER_HINTS_SCHEMA,
+                "hint_after_answers": {
+                    "type": "boolean",
+                    "description": "true oder false erwartet",
+                },
             },
         },
     },
@@ -81,7 +86,9 @@ def frueher_lesen(
     ``brief`` (``--brief``) den Text dieser Datei; er muss zum Bogen passen.
     Die Antworten auf die Vorabfragen (``pre_answers``) kommen immer mit; ein
     älterer Datensatz hat keine. Ebenso kommen die Hinweise des Menschen mit
-    (``earlier_hints``); ohne Hinweis fehlt das Feld.
+    (``earlier_hints``); ohne Hinweis fehlt das Feld. Ist ein Hinweis jünger
+    als die Antworten, gelten von ihnen nur die Sätze, die noch als ganze
+    in ihrem Brief stehen (``_geltende_antworten``).
 
     Prüft alles, bevor der Aufrufer etwas anlegt; ein Fehler nennt die
     Datei oder den Feldpfad, nie einen Wert.
@@ -116,6 +123,8 @@ def frueher_lesen(
         raise StartFehler(
             f"Bewerbung {nummer} lässt sich nicht überarbeiten: {fehler}"
         ) from fehler
+    if "pre_answers" in previous:
+        previous["pre_answers"] = _geltende_antworten(daten, hints)
     if text is not None:
         previous["plaetze"] = _brief_plaetze(
             orte, daten["bogen"], bewerbung["titel"], brief, text
@@ -193,6 +202,17 @@ def _earlier_hints(arbeit, daten):
     return list(dict.fromkeys(
         [*daten.get("earlier_hints", []), *_own_hints(arbeit)]
     ))
+
+
+def _geltende_antworten(daten, hints):
+    """Die Antworten im Wortlaut, der nach dem letzten Hinweis noch gilt.
+
+    Bewerbungen von vor ``hint_after_answers`` tragen nach einem Hinweis noch
+    den alten Satz; bei ihnen zählt, ob es Hinweise gibt.
+    """
+    if not daten.get("hint_after_answers", bool(hints)):
+        return daten["pre_answers"]
+    return settle_answers(daten["pre_answers"], [], daten["plaetze"])
 
 
 def _own_hints(arbeit):

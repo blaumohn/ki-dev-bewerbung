@@ -38,7 +38,9 @@ sieht nur, was sie braucht;
   noch in der früheren Bewerbung stehen, als nicht zu übernehmen, er auch in
   seinen Korrekturrunden.
   Er schreibt die erste Näherung und ist als teure Rolle gedacht. Zum
-  Brief gibt er die E-Mail an, siehe unten. In
+  Brief gibt er die E-Mail an, siehe unten, und nach einem Hinweis in
+  `reworded` den neuen Wortlaut [bestätigter
+  Antworten](#bestätigter-text-und-hinweise). In
   seinen Korrekturrunden sieht er nur Stelle, Belege, gebaute Fassung,
   die Plätze des Briefs, die E-Mail, die Befunde und deine Hinweise und
   antwortet nur
@@ -259,6 +261,26 @@ einer bekannten Abkürzung („Dr.“) beendet keinen Satz.
 - Der neue Wortlaut tritt im Lauf an die Stelle des alten: Er ist ebenso
   geschützt und gilt nicht als fehlend; auch `revise` übernimmt ihn. Die Dateien unter `antworten/` und
   `confirmed/` behalten den alten.
+- Dein jüngstes Wort geht vor: Gibst du nach deinen Antworten einen Hinweis,
+  darf der Schreiber auch bestätigte Sätze neu fassen, und dann gilt der neue
+  Wortlaut. Der Schreiber nennt ihn in `reworded` (`number` der Antwort und
+  `text`); das Programm prüft jeden Satz wörtlich am Brief und vergleicht nicht
+  nach Ähnlichkeit. Eine falsche Nummer oder ein fehlender Satz ist ein Befund
+  an ihn. Nennt er nichts, bleiben die Sätze der Antwort bestätigt, die noch als
+  ganze Sätze im Brief stehen, nicht nur als Teil eines längeren; steht keiner
+  mehr da, ist sie nur noch Angabe: Ihre Tatsachen gelten, ihr Wortlaut nicht. Antworten, die du erst nach dem Hinweis gibst,
+  bleiben bestätigt.
+- Den neuen Wortlaut hat die KI geschrieben: Er ist geschützt, belegt im selben
+  Lauf aber nichts. Beleg bleibt der alte.
+- Jeder ersetzte bestätigte Wortlaut bleibt in `former_wordings` vermerkt, auch
+  einer, den eine Korrektur ersetzte. Schreiber und Korrektor sehen ihn als
+  „Früherer Wortlaut, nicht übernehmen“, auch unter den bestätigten Angaben.
+  Einen beanstandeten bestätigten Satz bauen sie neu, statt ein Wort zu
+  tauschen, und behalten seine Aussagen. Ob sie das befolgen, prüft kein
+  Programm.
+- Nach einem Hinweis nennt die Freigabe unter „Bestätigte Antworten mit neuem
+  Wortlaut“ je geänderter Antwort die Frage, die früheren und den jetzigen
+  Wortlaut oder dass sie nur noch Angabe ist.
 - Nach `brief_aendern` laufen Fragenliste und HR-Leser wie sonst, auch mit
   Korrektur. Bis zur nächsten Auswahl darf eine solche Runde aber jeden Satz
   nur umformulieren oder kürzen: Eine Ersetzung, die einen Satz ersatzlos

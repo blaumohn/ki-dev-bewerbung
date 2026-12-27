@@ -76,7 +76,11 @@ def test_revise_with_a_hint_hands_on_the_answers_without_asking(frueher):
         (_eingabe(frueher, "0002") / "previous.json").read_text("utf-8")
     )
     assert previous["pre_answers"] == ANTWORTEN
-    assert _record(frueher, "0002")["data"]["pre_answers"] == ANTWORTEN
+    # Der Entwurf nach dem Hinweis nennt sie nicht: nur noch Angabe.
+    assert _record(frueher, "0002")["data"]["pre_answers"] == [
+        {**ANTWORTEN[0], "confirmed": False, "former_wordings": [GRUND]},
+        ANTWORTEN[1],
+    ]
     _sehen_die_antwort(
         frueher, SCHREIBER_TEXT, _uebergabe(frueher, PRUEFER_TEXT)
     )

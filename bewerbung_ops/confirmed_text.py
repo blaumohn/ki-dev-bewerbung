@@ -375,10 +375,22 @@ def _change(ersetzung, old, new, findings, lost):
 
 
 def missing_confirmed(pre_answers, letter):
-    """Je bestätigtem Text, der nicht wörtlich im Brief steht, Frage und Text."""
+    """Je bestätigtem Text, der nicht wörtlich im Brief steht, Frage und Text.
+
+    Ein geänderter Text (``former_wordings``) gilt satzweise: Seine Sätze
+    stehen nicht mehr unbedingt hintereinander.
+    """
     text = normalized(letter)
     return [
         {"question": entry["question"], "text": entry["answer"]}
         for entry in pre_answers
-        if entry["confirmed"] and normalized(entry["answer"]) not in text
+        if entry["confirmed"] and not all(
+            part in text for part in _compared_parts(entry)
+        )
     ]
+
+
+def _compared_parts(entry):
+    if "former_wordings" in entry:
+        return sentences(entry["answer"])
+    return [normalized(entry["answer"])]

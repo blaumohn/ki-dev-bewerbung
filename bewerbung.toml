@@ -61,7 +61,17 @@
 # jeder angewandten Ersetzung (letter_changes) und bestätigte Texte, die
 # nicht wörtlich im Anschreiben stehen (missing_confirmed). Der
 # Prüfer sieht zu jedem geänderten geschützten Satz beide Wortlaute und
-# meldet, was im neuen fehlt (confirmed_changes). Kein Fund einer prüfenden
+# meldet, was im neuen fehlt (confirmed_changes). Das jüngste Wort des
+# Menschen geht vor: Ist ein Hinweis jünger als die Antworten
+# (hint_after_answers), führt die Ablage des Briefs pre_answers nach jedem
+# Entwurf nach. Den neuen Wortlaut einer Antwort nennt der Schreiber in
+# reworded, das Programm prüft ihn wörtlich am Brief. Ohne Zuordnung bleiben
+# die Sätze bestätigt, die noch als ganze dastehen; steht keiner mehr da, ist
+# die Antwort nur noch Angabe (confirmed false): Ihre Tatsachen gelten, ihr
+# Wortlaut nicht. Jeder ersetzte Wortlaut, auch der einer Korrektur, bleibt in
+# former_wordings erhalten; Schreiber und Korrektor sehen ihn als nicht zu
+# übernehmen, und die Freigabe nennt nach einem Hinweis frühere und jetzigen
+# (reworded_answers). Kein Fund einer prüfenden
 # Rolle geht verloren: Vor der Freigabe bildet der Zustand open_findings ohne KI die
 # offenen Funde (übrige Alarme, offene und stehen gelassene Einwände, die
 # Antwort auf stumbles ohne Korrektur, Einwände mit decided), die die Freigabe
@@ -133,7 +143,7 @@ context = [
   "texts_to_read", "reading_findings", "concerns_to_check",
   "concern_check_findings",
   "struck_claims", "translation_request", "translation_findings",
-  "translations", "phrase_notice", "language_source",
+  "translations", "phrase_notice", "language_source", "reworded_answers",
 ]
 
 [roles.auswaehler]
@@ -269,6 +279,11 @@ output.pre_answers = ["pre_answers"]
 # Sätze aus Hinweisen; beginnt leer. Sie schützen nur Sätze im Brief: keine
 # Rolle sieht sie als Anweisung, und sie belegen nichts.
 output.earlier_hints = ["earlier_hints"]
+# hint_after_answers: Ein Hinweis ist jünger als pre_answers; beginnt false.
+# reworded ist die Zuordnung des Schreibers und beginnt leer; seine Antwort
+# setzt es, brief_ablage leert es.
+output.hint_after_answers = ["hint_after_answers"]
+output.reworded = ["reworded"]
 output.suggestion_findings = ["suggestion_findings"]
 output.suggestion_rejections = ["suggestion_rejections"]
 # Die geprüfte Übersetzung des Laufs beginnt leer; auswahl_ablage und
@@ -287,7 +302,9 @@ events = ["eingelesen", "revise"]
 # Bewerbung im letzten Wortlaut, ohne welche leer; sie gelten wie nach den
 # Vorabfragen als bestätigte Angaben, dazu aus earlier_answers der alte
 # Wortlaut, den die übernommene Auswahl noch als Beleg nennt. earlier_hints
-# sind die Hinweise zur früheren Bewerbung, getrennt von hinweise.
+# sind die Hinweise zur früheren Bewerbung, getrennt von hinweise. Der alte
+# Wortlaut steht auch in former_wordings seiner Antwort. hint_after_answers
+# ist mit hinweis true, mit entry false.
 [op.load_previous]
 do = "load_previous"
 input = ["previous", "confirmed_claims", "earlier_answers"]
@@ -300,6 +317,7 @@ output.email = ["email"]
 output.hinweise = ["hinweise"]
 output.pre_answers = ["pre_answers"]
 output.earlier_hints = ["earlier_hints"]
+output.hint_after_answers = ["hint_after_answers"]
 output.confirmed_claims = ["confirmed_claims"]
 events = ["done", "select", "check_only"]
 
@@ -400,16 +418,18 @@ events = ["done", "rejected"]
 # gegen einen Vorschlag tune: erst die Abstimmung, abgelegt wird noch nichts;
 # concern_returns beginnt bei 0. Sonst legt sie in answers_file ab;
 # die Antworten gelten im Lauf als bestätigte Angaben. Eine unbekannte oder
-# doppelte Nummer ist unclear.
+# doppelte Nummer ist unclear. Abgelegte Antworten sind jünger als jeder
+# Hinweis davor (hint_after_answers false), sonst bleibt der Wert.
 [op.store_answers]
 do = "store_answers"
 input = [
   "pre_questions", "answers", "answers_file", "bewerbung",
-  "confirmed_claims", "pre_answers",
+  "confirmed_claims", "pre_answers", "hint_after_answers",
 ]
 output.pre_answers = ["pre_answers"]
 output.pre_answer_findings = ["pre_answer_findings"]
 output.confirmed_claims = ["confirmed_claims"]
+output.hint_after_answers = ["hint_after_answers"]
 output.pre_drafts = ["pre_drafts"]
 output.wording_findings = ["wording_findings"]
 output.wording_rejections = ["wording_rejections"]
@@ -479,16 +499,17 @@ events = ["done"]
 # Legt ab, was der Mensch gewählt oder geändert hat; die Fassung gilt im
 # Lauf als bestätigte Angabe. Zu einem Einwand legt sie nur die Fassung ab,
 # weder den Vorschlag noch den Einwand. Jede Nummer der Abstimmung genau einmal,
-# sonst unclear.
+# sonst unclear. hint_after_answers wie bei store_answers.
 [op.store_wordings]
 do = "store_wordings"
 input = [
   "pre_drafts", "pre_wordings", "answers", "answers_file", "bewerbung",
-  "confirmed_claims", "pre_answers",
+  "confirmed_claims", "pre_answers", "hint_after_answers",
 ]
 output.pre_answers = ["pre_answers"]
 output.pre_answer_findings = ["pre_answer_findings"]
 output.confirmed_claims = ["confirmed_claims"]
+output.hint_after_answers = ["hint_after_answers"]
 events = ["done", "unclear"]
 
 # Prüft Plätze und E-Mail, setzt Bausteine und Felder ein und schreibt
@@ -498,13 +519,17 @@ events = ["done", "unclear"]
 # Plätzen und E-Mail (korrektur, zurück an den Schreiber) vergleicht sie
 # die Plätze mit den Floskeln der Sprache der Bewerbung: Ein Treffer geht wie
 # ein Befund der Prüfung in die Korrekturrunde (ueberarbeiten oder
-# nachbessern, zählt eine Runde), auch nach anwenden.
+# nachbessern, zählt eine Runde), auch nach anwenden. Ist ein Hinweis jünger
+# als die Antworten (hint_after_answers), prüft sie reworded: Eine falsche
+# Nummer oder ein Satz, der nicht wörtlich im Brief steht, ist ein Befund wie
+# zu den Plätzen (korrektur). Sonst führt sie pre_answers nach.
 [op.brief_ablage]
 do = "brief_ablegen"
 input = [
   "bogen", "plaetze", "vorlage", "bausteine", "sprachen", "bewerbung",
   "stelle", "email", "floskeln", "runde", "korrekturrunden", "sprache",
-  "confirmed_claims", "translation",
+  "confirmed_claims", "translation", "pre_answers", "reworded",
+  "hint_after_answers",
 ]
 output.brief_befunde = ["brief_befunde"]
 output.runde = ["runde"]
@@ -514,6 +539,9 @@ output.brief_bogen = ["brief_bogen"]
 # Ein Brief erledigt den Befund zur Höchstzahl der Fragen; die Ablage leert
 # ihn, damit spätere Übergaben an den Schreiber ihn nicht erneut zeigen.
 output.question_findings = ["question_findings"]
+output.pre_answers = ["pre_answers"]
+# Immer leer: Eine Zuordnung gilt nur für ihren Entwurf.
+output.reworded = ["reworded"]
 events = ["done", "korrektur", "ueberarbeiten", "nachbessern"]
 
 # Hängt den Hinweis des Menschen an ausgabe/hinweise.yaml an und gibt
@@ -524,6 +552,8 @@ input = ["hinweis"]
 output.hinweise = ["hinweise"]
 # Die Meldung einer früheren Auswahl ohne Anschreiben ist erledigt.
 output.hint_findings = ["hint_findings"]
+# true: Der Hinweis ist jünger als die Antworten auf die Vorabfragen.
+output.hint_after_answers = ["hint_after_answers"]
 success = "gemerkt"
 
 # Hinweis nur zum Brief: Mit Bogen legt es den Hinweis wie merken ab, gibt
@@ -534,9 +564,11 @@ success = "gemerkt"
 # Fragenliste zum Brief beginnt in beiden Fällen bei 0, letter_notes wird
 # geleert. Mit Bogen gilt after_letter_hint bis zur nächsten Auswahl: Eine
 # Korrektur nach Alarmen oder Einwänden streicht dann keinen Satz ersatzlos.
+# hint_after_answers wird mit Bogen true wie bei merken, ohne bleibt es.
 [op.remember_letter_hint]
 do = "remember_letter_hint"
-input = ["hinweis", "bogen", "runde", "letter_changes"]
+input = ["hinweis", "bogen", "runde", "letter_changes", "hint_after_answers"]
+output.hint_after_answers = ["hint_after_answers"]
 output.hinweise = ["hinweise"]
 output.runde = ["runde"]
 output.hint_findings = ["hint_findings"]
@@ -795,7 +827,8 @@ output.checker_findings = ["checker_findings"]
 # Je angewandter Ersetzung alter und neuer Wortlaut und Befund.
 output.letter_changes = ["letter_changes"]
 # Bestätigte Sätze im neuen Wortlaut; answers_file und confirmed_file
-# behalten den alten. Der zu Sätzen aus Hinweisen kommt an earlier_hints.
+# behalten den alten, ebenso former_wordings der Antwort. Der zu Sätzen aus
+# Hinweisen kommt an earlier_hints.
 output.pre_answers = ["pre_answers"]
 output.earlier_hints = ["earlier_hints"]
 events = ["done", "ueberarbeiten", "nachbessern"]
@@ -1384,7 +1417,8 @@ confirmed_claims = "einlesen"
 confirmed_details = "einlesen"
 questions_asked = "einlesen"
 answered_questions = { from = "answering", optional = true }
-pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answering"], optional = true }
+# Nach einem Hinweis oder einer Korrektur im nachgeführten Wortlaut.
+pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answering", "brief_ablage", "anwenden"], optional = true }
 question_findings = { from = "question_check", optional = true }
 previous = { from = "einlesen", optional = true }
 bogen = ["auswahl", "previous"]
@@ -1409,9 +1443,24 @@ plaetze = { from = ["brief", "previous"], optional = true }
 email = { from = ["brief", "previous"], optional = true }
 brief_bogen = { from = ["brief_ablage", "einlesen"], optional = true }
 
-# plaetze, email und questions stehen alle oben in properties; die
+# Nur nach einem Hinweis: je bestätigter Antwort, die nicht mehr wörtlich im
+# Brief steht, ihre Nummer aus pre_answers und ihr vollständiger jetziger
+# Wortlaut. Nummern und Sätze prüft brief_ablage.
+[state.answer_schema.properties.reworded]
+type = "array"
+
+[state.answer_schema.properties.reworded.items]
+type = "object"
+required = ["number", "text"]
+additionalProperties = false
+
+[state.answer_schema.properties.reworded.items.properties]
+number = { type = "integer", minimum = 1 }
+text = { type = "string", minLength = 1, pattern = "\\S" }
+
+# plaetze, email, reworded und questions stehen alle in properties; die
 # Bedingung unten regelt nur required und den Ausschluss. Eine Antwort mit
-# question überschreibt so nie plaetze oder email der Laufdaten.
+# question überschreibt so nie plaetze, email oder reworded der Laufdaten.
 [state.answer_schema.properties.plaetze]
 type = "object"
 additionalProperties = { type = "string" }
@@ -1455,7 +1504,10 @@ properties = { event = { const = "question" } }
 
 [state.answer_schema.then]
 required = ["questions"]
-not = { anyOf = [{ required = ["plaetze"] }, { required = ["email"] }] }
+not = { anyOf = [
+  { required = ["plaetze"] }, { required = ["email"] },
+  { required = ["reworded"] },
+] }
 
 [state.answer_schema.else]
 required = ["plaetze", "email"]
@@ -1731,7 +1783,8 @@ context = [
   { use = "job_title" }, { use = "pre_answers" },
 ]
 [state.operation.input]
-pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answering"], optional = true }
+# Nach einem Hinweis oder einer Korrektur im nachgeführten Wortlaut.
+pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answering", "brief_ablage", "anwenden"], optional = true }
 stelle = "einlesen"
 confirmed_claims = "einlesen"
 confirmed_details = "einlesen"
@@ -1824,7 +1877,8 @@ context = [
   { use = "job_title" }, { use = "pre_answers" },
 ]
 [state.operation.input]
-pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answering"], optional = true }
+# Nach einem Hinweis oder einer Korrektur im nachgeführten Wortlaut.
+pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answering", "brief_ablage", "anwenden"], optional = true }
 stelle = "einlesen"
 confirmed_claims = "einlesen"
 confirmed_details = "einlesen"
@@ -1921,7 +1975,8 @@ actor = "Mensch"
 do = "ask"
 template = "freigabe"
 context = [
-  { use = "letter_changes" }, { use = "missing_confirmed" },
+  { use = "letter_changes" }, { use = "reworded_answers" },
+  { use = "missing_confirmed" },
   { use = "confirmation_findings" }, { use = "hint_findings" },
   { use = "unsupported_claims" }, { use = "resume_changes" },
   { use = "freigabe_anschreiben" }, { use = "open_findings" },
@@ -1951,6 +2006,10 @@ open_findings = "open_findings"
 missing_confirmed = "open_findings"
 # Was die Korrektur geändert hat.
 letter_changes = { from = "anwenden", optional = true }
+# Nur nach einem Hinweis: frühere Wortlaute der Antworten und der jetzige.
+pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answering", "brief_ablage", "anwenden"], optional = true }
+hinweise = { from = ["einlesen", "previous", "hinweise", "letter_hint"], optional = true }
+earlier_hints = { from = ["einlesen", "previous", "anwenden"], optional = true }
 # Die Eindrücke des Lesers ohne Vorwissen; auch hier der letzte Wert, den
 # auswahl_ablage und letter_hint leeren.
 blind_notes = { from = "blind_result", optional = true }

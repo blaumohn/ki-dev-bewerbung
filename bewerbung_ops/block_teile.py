@@ -11,3 +11,7 @@ def befundliste(kopf, gefunden):
 def indented(text, spaces=4):
     """Jede Zeile eingerückt: Keine wird Überschrift."""
     return [f"{' ' * spaces}{line}" for line in text.splitlines()]
+
+
+# Vermerk für Schreiber und Korrektor; ihre Rollentexte erklären ihn.
+FORMER_WORDING = "Früherer Wortlaut, nicht übernehmen"

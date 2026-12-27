@@ -534,7 +534,12 @@ und ruft ki-dev für den alten Lauf nicht auf.
   `--brief`; `revise` fragt sie darum nicht erneut (nur bei `--hinweis` zu
   einer älteren Bewerbung ohne solche Antworten). Sagt eine ältere
   Bewerbung nicht, ob eine Antwort bestätigter Wortlaut ist, gilt sie nur als
-  Angabe; ihr Satz im Brief ist dann nicht geschützt. Eine Antwort gilt
+  Angabe; ihr Satz im Brief ist dann nicht geschützt. War ein Hinweis jünger
+  als die Antworten, gelten nur die Sätze, die danach noch als ganze im Brief stehen;
+  auch bei älteren Bewerbungen kommt so kein beanstandeter Satz zurück.
+  Frühere Wortlaute kommen als nicht zu übernehmen mit, siehe
+  [Bestätigter Text und Hinweise](rollen.md#bestätigter-text-und-hinweise).
+  Dasselbe gilt für den Hinweis dieses `revise`. Eine Antwort gilt
   weiter, auch wenn ihre Aussage in der Ablage noch offen ist. Hast du sie
   abgelehnt, gilt die Frage als weggelassen, auch wenn eine Korrektur die
   Antwort seither umformuliert hat; die Ausgabe nennt Aussage, Bewerbung und

@@ -25,6 +25,8 @@ from .email import email_befunde, email_text, given_title
 from .evidence import befunde
 from .findings import REVIEWER, sent
 from .findings_op import collect_findings as collect_findings
+from .hints import merken as merken
+from .hints import remember_letter_hint as remember_letter_hint
 
 # Op der Datei bewerbung.toml; liegt in inputs, die Anbindung sucht sie hier.
 from .inputs import lesen as lesen
@@ -45,6 +47,7 @@ from .previous import load_previous as load_previous
 from .questions import answer_questions as answer_questions
 from .questions import check_questions as check_questions
 from .resume_changes import check_changes
+from .reworded_answers import rewording_problems, settle_answers
 from .routing import route
 from .schema import (
     beschreiben,
@@ -56,8 +59,6 @@ from .sprachen import datum, laufsprache
 from .store import (
     anschreiben_schreiben,
     email_schreiben,
-    hinweise_lesen,
-    hinweise_merken,
     schreiben,
 )
 from .translation import (
@@ -231,9 +232,17 @@ def brief_ablegen(context):
     Eintrag der Sprache in ``sprachen``.
 
     Jeder Brief, auch einer mit Befund, erledigt den Befund zur Höchstzahl
-    der Fragen: ``question_findings`` wird danach leer.
+    der Fragen: ``question_findings`` wird danach leer. Ebenso gilt
+    ``reworded`` nur für diesen Entwurf.
+
+    Ist ein Hinweis jünger als die Antworten auf die Vorabfragen
+    (``hint_after_answers``), gilt der Wortlaut des Entwurfs: Eine falsche
+    Zuordnung in ``reworded`` ist ein Befund, sonst führt
+    ``settle_answers`` ``pre_answers`` nach.
     """
     daten = context.inputs
+    antworten, neu = daten["pre_answers"], daten["reworded"]
+    nach_hinweis = daten["hint_after_answers"]
     boegen = letter_sheets(daten["vorlage"], daten["translation"])
     name, email = daten["bogen"], daten["email"]
     gefunden = [
@@ -242,19 +251,25 @@ def brief_ablegen(context):
             daten["stelle"], email,
             _title_sources(daten["bewerbung"], daten["confirmed_claims"]),
         ),
+        *(rewording_problems(antworten, neu, daten["plaetze"])
+          if nach_hinweis else []),
     ]
     if gefunden:
         return {
             "event": "korrektur", "brief_befunde": gefunden,
             "brief_bogen": name, "question_findings": [],
-            "runde": daten["runde"],
+            "runde": daten["runde"], "pre_answers": antworten, "reworded": [],
         }
+    if nach_hinweis:
+        antworten = settle_answers(antworten, neu, daten["plaetze"])
     sprache = daten["sprache"]
     floskeln = phrase_findings(
         daten["plaetze"], daten["floskeln"].get(sprache, []),
     )
     if floskeln:
-        return _floskel_runde(floskeln, daten)
+        return {
+            **_floskel_runde(floskeln, daten), "pre_answers": antworten,
+        }
     anschreiben = zusammensetzen(
         boegen, {"bogen": name, "plaetze": daten["plaetze"]}
     )
@@ -272,6 +287,7 @@ def brief_ablegen(context):
     return {
         "event": "done", "brief_befunde": [], "brief_bogen": name,
         "question_findings": [], "runde": daten["runde"],
+        "pre_answers": antworten, "reworded": [],
     }
 
 
@@ -284,7 +300,7 @@ def _floskel_runde(floskeln, daten):
     return {
         "event": leitung["event"], "brief_befunde": leitung["brief_befunde"],
         "brief_bogen": daten["bogen"], "question_findings": [],
-        "runde": leitung["runde"],
+        "runde": leitung["runde"], "reworded": [],
     }
 
 
@@ -301,49 +317,6 @@ def _feldwerte(daten, sprache, heute):
         return datum(daten["sprachen"][sprache], heute)
 
     return wert
-
-
-def merken(context):
-    """Neuen Hinweis an ``ausgabe/hinweise.yaml`` anhängen.
-
-    Liefert alle Hinweise der Datei, ältester zuerst.
-    """
-    gesammelt = hinweise_merken(context.workdir, context.inputs["hinweis"])
-    return {"hinweise": gesammelt, "hint_findings": []}
-
-
-KEIN_BRIEF_HINWEIS = (
-    "brief_aendern: Es gibt kein Anschreiben, der Hinweis wurde nicht "
-    "abgelegt. Mit aendern geht der Hinweis an die Auswahl."
-)
-
-
-def remember_letter_hint(context):
-    """Hinweis nur zum Brief ablegen, ohne die Auswahl zu wiederholen.
-
-    Mit Bogen legt es den Hinweis wie ``merken`` ab, gibt alle Hinweise
-    weiter und setzt den Zähler der Korrekturrunden auf 0: Er beginnt
-    sonst nur mit einer Auswahl neu, ebenso der Zähler der Fragenliste
-    zum Brief (Ereignis ``gemerkt``). Bis zur nächsten Auswahl streicht
-    eine Korrektur nach Einwänden und Alarmen dann keinen Satz ersatzlos
-    (``after_letter_hint``). Ohne Bogen gibt es keinen Brief zu ändern: Es legt nichts ab, lässt ``runde``
-    und ``hinweise`` unverändert (die Hinweise stehen in der Datei, auch
-    wenn die Laufdaten noch keine haben) und meldet in ``hint_findings``
-    (Ereignis ``no_letter``).
-    """
-    daten = context.inputs
-    if daten["bogen"] is None:
-        return {
-            "event": "no_letter", "hinweise": hinweise_lesen(context.workdir),
-            "runde": daten["runde"], "hint_findings": [KEIN_BRIEF_HINWEIS],
-            **letter_check_reset(daten["letter_changes"]),
-        }
-    gesammelt = hinweise_merken(context.workdir, daten["hinweis"])
-    return {
-        "event": "gemerkt", "hinweise": gesammelt, "runde": 0,
-        "hint_findings": [], **letter_check_reset(daten["letter_changes"]),
-        "after_letter_hint": True,
-    }
 
 
 def auswerten(context):

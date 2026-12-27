@@ -69,6 +69,12 @@ PRE_ANSWERS_SCHEMA = {
             "confirmed": {
                 "type": "boolean", "description": "true oder false erwartet",
             },
+            # Frühere bestätigte Wortlaute, ältester zuerst, nie der geltende
+            # (``reworded_answers``); keine Rolle übernimmt sie.
+            "former_wordings": {
+                "type": "array", "minItems": 1, "items": _TEXT,
+                "description": "nicht leere Liste erwartet",
+            },
         },
         # Weggelassenes hat keinen bestätigten Wortlaut.
         "if": {
@@ -201,6 +207,7 @@ def store_answers(context):
     pending = {
         "pre_answers": data["pre_answers"],
         "confirmed_claims": data["confirmed_claims"],
+        "hint_after_answers": data["hint_after_answers"],
         "pre_drafts": [], "wording_findings": [], "wording_rejections": 0,
         "concern_returns": 0,
     }
@@ -256,7 +263,8 @@ def store_drafts(data, drafts):
     Fassung, ohne eine die Antwort: Sie steht in ``pre_answers`` und gilt
     als bestätigte Angabe. ``confirmed`` sagt, ob sie Wortlaut für den Brief
     ist: eine bestätigte Fassung oder ein gewählter Vorschlag. Eine freie
-    Antwort ohne Fassung ist nur eine Angabe.
+    Antwort ohne Fassung ist nur eine Angabe. Die Antworten sind jünger als
+    jeder Hinweis davor (``hint_after_answers`` falsch).
     """
     given = [draft for draft in drafts if draft["answer"] is not None]
     _append_answers(
@@ -274,6 +282,7 @@ def store_drafts(data, drafts):
         "confirmed_claims": extend_claims(
             data["confirmed_claims"], [_final_text(d) for d in given]
         ),
+        "hint_after_answers": False,
     }
 
 

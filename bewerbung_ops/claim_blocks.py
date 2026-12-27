@@ -1,9 +1,11 @@
 """Kontextblöcke zu unbelegten und bestätigten Aussagen."""
 
-from .block_teile import befundliste
+from .block_teile import FORMER_WORDING, befundliste
 from .claim_sources import source_of, source_text
 from .confirmed_entries import DETAIL_FIELDS, SCOPES
 from .objects import STATUS_LABELS
+from .quotes import normalized
+from .reworded_answers import former_texts
 
 CLAIM_PLACES = {
     "brief": "Anschreiben oder E-Mail", "auswahl": "Belege oder Lebenslauf",
@@ -114,21 +116,36 @@ def confirmed_claims(turn):
 
     Unter einem Text stehen Status und Zusatzfelder aus
     ``confirmed_details``. Laufdaten von vor der Ablage haben keinen Status,
-    eine erst im Lauf bestätigte Angabe hat keine Zusatzfelder.
+    eine erst im Lauf bestätigte Angabe hat keine Zusatzfelder. Wer den Brief
+    schreibt, sieht an einem früheren Wortlaut einer Antwort den Vermerk, ihn
+    nicht zu übernehmen; belegt bleibt die Angabe.
     """
     claims = turn.data["confirmed_claims"]
     details = turn.data["confirmed_details"]
     if not claims:
         return []
+    former = _former_wordings(turn)
     lines = ["", CONFIRMED_HEADING, ""]
     if any(text in details for text in claims):
         lines += [DETAIL_RULES, ""]
     for text in claims:
         lines += [f"    {line}" for line in text.splitlines()]
+        if normalized(text) in former:
+            lines.append(f"      {FORMER_WORDING}")
         if text in details:
             lines += _detail_lines(details[text])
         lines.append("")
     return lines[:-1]
+
+
+# Die Zustände, in denen eine Rolle Sätze des Briefs schreibt.
+LETTER_STATES = ("brief", "ueberarbeitung", "nachbesserung")
+
+
+def _former_wordings(turn):
+    if turn.state not in LETTER_STATES:
+        return set()
+    return former_texts(turn.data.get("pre_answers") or [])
 
 
 def _detail_lines(detail):

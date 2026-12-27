@@ -41,7 +41,8 @@ def mark_rejected(previous, own_answers, answers, rejected):
 def _without_rejected(pre_answers, own_answers, answers, rejected):
     """Die Antworten, die Wortlaute der entfallenen und deren Fragen.
 
-    Eine entfallene Antwort ist danach ``None``, ihr Eintrag bleibt.
+    Eine entfallene Antwort ist danach ``None``, ihr Eintrag bleibt ohne
+    frühere Wortlaute.
     """
     kept, wordings, dropped = [], [], []
     for entry in pre_answers:
@@ -50,6 +51,7 @@ def _without_rejected(pre_answers, own_answers, answers, rejected):
             wordings += [Wording(i, entry["answer"]) for i in claim_ids]
             dropped += [(i, entry["question"]) for i in claim_ids]
             entry = {**entry, "answer": None, "confirmed": False}
+            entry.pop("former_wordings", None)
         kept.append(entry)
     return kept, wordings, dropped
 

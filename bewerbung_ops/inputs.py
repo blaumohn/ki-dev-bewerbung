@@ -77,6 +77,7 @@ def lesen(context):
     ``eingabe/antworten/*.yaml``, ``answers_file`` (aus ``ablauf.json``) die
     Datei für die dieser Bewerbung; ``pre_answers`` beginnt leer, die einer
     früheren Bewerbung übernimmt ``load_previous``, ebenso ``earlier_hints``.
+    ``hint_after_answers`` (falsch) und ``reworded`` (leer) beginnen neu.
 
     ``questions_asked`` (0) und ``answered_questions`` (leer) beginnen
     jeden Lauf neu; ``check_questions`` und ``answer_questions``
@@ -126,6 +127,7 @@ def lesen(context):
         "questions_asked": 0, "answered_questions": [],
         "answers_file": ablauf["answers_file"], "earlier_answers": earlier,
         "pre_answers": [], "earlier_hints": [], "suggestion_findings": [],
+        "hint_after_answers": False, "reworded": [],
         "suggestion_rejections": 0,
         **letter_check_reset(),
     }

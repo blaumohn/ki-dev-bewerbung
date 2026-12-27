@@ -135,7 +135,7 @@ def _erwartete_laufdaten():
         "protected_findings": [], "after_letter_hint": False,
         "checker_findings": [], "letter_changes": [],
         "answers_file": ANSWERS, "earlier_answers": [], "pre_answers": [],
-        "earlier_hints": [],
+        "earlier_hints": [], "hint_after_answers": False, "reworded": [],
         "suggestion_findings": [], "suggestion_rejections": 0,
     }
 

@@ -9,6 +9,7 @@ from .confirmed_text import (
     with_protected,
 )
 from .quotes import quoted_passages
+from .reworded_answers import with_former
 from .routing import korrekturrolle
 
 KEINE_AENDERUNG = (
@@ -62,7 +63,8 @@ def anwenden(context):
     Fragenliste gar keinen Satz ersatzlos, und nach der HR-Lesung fehlt nie
     eine Jahreszahl. Die übrigen Ersetzungen gelten. ``letter_changes``
     nennt jede angewandte Änderung; der neue Wortlaut geschützter Sätze
-    steht danach in ``pre_answers`` oder ``earlier_hints``.
+    steht danach in ``pre_answers`` oder ``earlier_hints``, der ersetzte
+    bestätigte in ``former_wordings`` der Antwort.
 
     Einwände und Alarme gehen bei einem Befund an den Schreiber zurück,
     andere Befunde an die Rolle der Runde. ``checker_findings`` wird mit
@@ -117,7 +119,7 @@ def anwenden(context):
         ),
         "checker_findings": [],
         "letter_changes": [*daten["letter_changes"], *guarded.changes],
-        "pre_answers": guarded.pre_answers,
+        "pre_answers": with_former(daten["pre_answers"], guarded.pre_answers),
         "earlier_hints": list(dict.fromkeys(
             [*daten["earlier_hints"], *guarded.hint_wordings]
         )),

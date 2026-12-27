@@ -126,6 +126,7 @@ def store_wordings(context):
             "event": "unclear", "pre_answer_findings": [problem],
             "pre_answers": data["pre_answers"],
             "confirmed_claims": data["confirmed_claims"],
+            "hint_after_answers": data["hint_after_answers"],
         }
     drafts = _decided(data["pre_drafts"], data["pre_wordings"], answers)
     return {

@@ -369,7 +369,10 @@ def test_revise_nimmt_offene_antworten_und_keine_abgelehnte(anwender, status):
     daten = _record(anwender, "0002")["data"]
     pruefung = _uebergabe(anwender, PRUEFER_TEXT)
     if status == "offen":
-        assert daten["pre_answers"] == [frage]
+        # Nach dem Hinweis steht sie nicht im Entwurf: nur noch Angabe.
+        assert daten["pre_answers"] == [
+            {**frage, "confirmed": False, "former_wordings": [JA]},
+        ]
         assert daten["confirmed_claims"] == [JA]
         assert JA in _angaben_block(pruefung)
     else:

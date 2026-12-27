@@ -43,6 +43,15 @@ Vermerke am Ende eines Befunds, auch bei „(Gewicht)“:
   streichen“: Die Ersetzung hat mindestens so viele Sätze wie vorher, sonst
   wendet das Programm sie nicht an.
 
+Bestätigte Sätze und früherer Wortlaut:
+- Beanstandet ein Befund oder ein Hinweis einen bestätigten Satz, baue den
+  Satz neu, statt ein Wort zu tauschen; seine Aussagen bleiben alle erhalten.
+- Wortlaut mit dem Vermerk „Früherer Wortlaut, nicht übernehmen“ setzt du nie
+  wieder ein. Sätze daraus, die noch in der „Antwort“ darüber stehen,
+  gelten weiter.
+- Steht unter „Antworten des Menschen vor dem Schreiben“ „Angabe“ statt
+  „Antwort“, gelten nur die Tatsachen; den Wortlaut übernimmst du nicht.
+
 Form:
 - alt ist ein beanstandeter Satz, wörtlich so, wie er genau einmal in
   den Plätzen unten steht; neu ersetzt ihn. Alles andere bleibt

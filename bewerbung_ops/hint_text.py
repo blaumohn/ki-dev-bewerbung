@@ -13,7 +13,7 @@ from .quotes import normalized, quoted_passages
 from .sentence_changes import split_at_known
 from .sentences import SENTENCE_ENDS, sentences
 
-_PARAGRAPH_BREAK = re.compile(r"\n\s*\n")
+PARAGRAPH_BREAK = re.compile(r"\n\s*\n")
 
 
 def hint_texts(hints, plaetze):
@@ -29,7 +29,7 @@ def hint_texts(hints, plaetze):
     ]
     return [
         run for text in plaetze.values()
-        for paragraph in _PARAGRAPH_BREAK.split(text)
+        for paragraph in PARAGRAPH_BREAK.split(text)
         for run in _runs(split_at_known(paragraph, known), hints, quoted)
     ]
 

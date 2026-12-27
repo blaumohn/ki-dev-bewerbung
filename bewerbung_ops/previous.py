@@ -30,6 +30,7 @@ from .confirmation import extend_claims
 from .pre_questions import PRE_ANSWERS_SCHEMA
 from .quotes import normalized
 from .resume_changes import CONFIRMED
+from .reworded_answers import with_older
 from .store import hinweise_lesen, hinweise_merken
 from .validierung import pruefen
 
@@ -103,8 +104,10 @@ def load_previous(context):
     Eintrag ohne ``confirmed`` gilt als nicht bestätigter Wortlaut. Wie
     nach den Vorabfragen gelten sie als bestätigte Angaben
     (``confirmed_claims``), dazu der alte Wortlaut, den die Auswahl noch
-    belegt (``_cited_old_wordings``). ``earlier_hints`` sind die Hinweise zur
-    früheren Bewerbung, ohne welche leer.
+    belegt (``_cited_old_wordings``); an seiner Antwort steht er vorn in
+    ``former_wordings``. ``earlier_hints`` sind die Hinweise zur
+    früheren Bewerbung, ohne welche leer. Ein ``hinweis`` ist jünger als die
+    übernommenen Antworten (``hint_after_answers``).
     """
     data = context.inputs
     previous = data["previous"]
@@ -112,49 +115,62 @@ def load_previous(context):
         {"confirmed": False, **entry}
         for entry in previous.get("pre_answers", [])
     ]
+    cited = _cited_old_wordings(
+        previous["lebenslauf"], pre_answers, data["earlier_answers"]
+    )
     antworten = {
         **{name: previous[name] for name in _ANTWORTFELDER},
-        "pre_answers": pre_answers,
+        "pre_answers": [
+            with_older(entry, [
+                text for asked, text in cited if asked == _asked(entry)
+            ])
+            for entry in pre_answers
+        ],
         "earlier_hints": previous.get("earlier_hints", []),
         "confirmed_claims": extend_claims(data["confirmed_claims"], [
             *(e["answer"] for e in pre_answers if e["answer"] is not None),
-            *_cited_old_wordings(
-                previous["lebenslauf"], pre_answers, data["earlier_answers"]
-            ),
+            *(text for _, text in cited),
         ]),
     }
     if "entry" not in previous:
         return {
             **antworten,
             "hinweise": hinweise_merken(context.workdir, previous["hinweis"]),
+            "hint_after_answers": True,
             "event": "select" if previous.get("select") else "done",
         }
     return {
         **antworten,
         "hinweise": hinweise_lesen(context.workdir),
+        "hint_after_answers": False,
         "event": "check_only",
     }
 
 
 def _cited_old_wordings(lebenslauf, pre_answers, earlier_answers):
-    """Der abgelegte Wortlaut der ``pre_answers``, den ``lebenslauf`` belegt.
+    """Je abgelegtem Wortlaut, den ``lebenslauf`` belegt, Frage und Text.
 
     Hat eine Korrektur einen bestätigten Satz geändert, nennt
     ``pre_answers`` den neuen Wortlaut, ein Beleg ``bestaetigt`` der Auswahl
     aber noch den alten. Er gilt nur, wenn er unter ``antworten/`` als
     Antwort auf dieselbe Frage steht.
     """
-    asked = {(entry["kind"], entry["question"]) for entry in pre_answers}
+    asked = set(map(_asked, pre_answers))
     cited = {
         normalized(str(evidence["wert"]))
         for change in lebenslauf.get("aenderungen") or []
         for evidence in change["belege"] if evidence["beleg"] == CONFIRMED
     }
     stored = [
-        entry.get("wording", entry["answer"]) for entry in earlier_answers
-        if (entry["kind"], entry["question"]) in asked
+        (_asked(entry), entry.get("wording", entry["answer"]))
+        for entry in earlier_answers if _asked(entry) in asked
     ]
-    return [text for text in stored if normalized(text) in cited]
+    return [(key, text) for key, text in stored if normalized(text) in cited]
+
+
+def _asked(entry):
+    """Art und Frage; daran gehört eine abgelegte Antwort zu einer im Lauf."""
+    return entry["kind"], entry["question"]
 
 
 def keeps_letter(previous, hinweise):

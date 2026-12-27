@@ -28,6 +28,7 @@ from .findings_blocks import (
     letter_changes,
     missing_confirmed,
     open_findings,
+    reworded_answers,
 )
 from .guideline_blocks import role_guidelines
 from .letter_check_blocks import letter_questions
@@ -353,6 +354,7 @@ BLOCKS = {
     "open_findings": open_findings,
     "missing_confirmed": missing_confirmed,
     "letter_changes": letter_changes,
+    "reworded_answers": reworded_answers,
     "confirmed_changes": confirmed_changes,
     "freigabe_anschreiben": _freigabe_anschreiben,
     "freigabe_markdown": _freigabe_markdown,

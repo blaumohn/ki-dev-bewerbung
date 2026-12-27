@@ -1,4 +1,4 @@
-"""Kontextblöcke: Änderungen der Korrektur, fehlende Texte, offene Funde.
+"""Kontextblöcke: Änderungen am Wortlaut, fehlende Texte, offene Funde.
 
 ``confirmed_changes`` geht an den Prüfer, alle anderen an die Freigabe.
 
@@ -6,7 +6,8 @@ Wie ``blocks`` importiert dieses Modul kein ki_dev.
 """
 
 from .confirmed_changes import merged_changes, net_changes
-from .confirmed_text import protection_mark
+from .confirmed_text import hints_of_run, protection_mark
+from .reworded_answers import is_demoted
 
 HEADING = "## Offene Funde"
 REMARK = (
@@ -30,8 +31,20 @@ CHANGES_REMARK = (
     "als eine da, mit dem ersten alten und dem letzten neuen Wortlaut. Bei "
     "„vom Bewerber bestätigt“ hattest du den alten Wortlaut bestätigt, bei "
     "„aus deinem Hinweis“ stand er in einem deiner Hinweise; in diesem Lauf "
-    "gilt jetzt der neue. Deine abgelegten Antworten und Hinweise behalten "
+    "trat der neue an seine Stelle. Deine abgelegten Antworten und Hinweise behalten "
     "den alten."
+)
+
+REWORDED_HEADING = "## Bestätigte Antworten mit neuem Wortlaut"
+REWORDED_REMARK = (
+    "Diese Antworten hattest du bestätigt; nach deinem Hinweis oder durch "
+    "eine Korrektur ist ihr Wortlaut geändert. Geschützt ist jetzt der "
+    "jetzige, neue Sätze darin hat die KI geschrieben. Die früheren sind für "
+    "Schreiber und Korrektor als nicht zu übernehmen vermerkt."
+)
+DEMOTED = (
+    "Kein Satz dieser Antwort steht noch im Brief: Sie ist nur noch Angabe. "
+    "Ihre Tatsachen gelten, ihr Wortlaut nicht."
 )
 
 CONFIRMED_CHANGES_HEADING = "## Geänderte bestätigte oder vorgegebene Sätze"
@@ -88,6 +101,29 @@ def letter_changes(turn):
         ]
         for finding in change["findings"]:
             zeilen += ["Befund:", *_indented(finding)]
+    return zeilen
+
+
+def reworded_answers(turn):
+    """Nach einem Hinweis je geänderter Antwort alter und neuer Wortlaut.
+
+    Ohne Hinweis im Lauf oder zur früheren Bewerbung fehlt der Abschnitt; die
+    Änderungen der Korrektur nennt dann ``letter_changes``.
+    """
+    entries = [
+        entry for entry in turn.data.get("pre_answers") or []
+        if entry.get("former_wordings") and entry["answer"] is not None
+    ]
+    if not entries or not hints_of_run(turn.data):
+        return []
+    zeilen = ["", REWORDED_HEADING, "", REWORDED_REMARK]
+    for entry in entries:
+        zeilen += ["", "Frage:", *_indented(entry["question"])]
+        for text in entry["former_wordings"]:
+            zeilen += ["Früherer Wortlaut:", *_indented(text)]
+        zeilen += [DEMOTED] if is_demoted(entry) else [
+            "Jetziger Wortlaut:", *_indented(entry["answer"]),
+        ]
     return zeilen
 
 

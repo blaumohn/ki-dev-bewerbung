@@ -117,6 +117,8 @@ Regeln:
 - Stehen unten Befunde, behebe jeden davon.
 - Unter "Vom Menschen bestätigte Angaben" stehende Angaben darfst du wie
   Belege nutzen; sie gelten als belegt.
+- Offene Aussagen in der Dateiliste hat der Mensch nicht bestätigt: Sie sind
+  nie Beleg, nur Vorschlag einer Vorabfrage. Übernimm nichts daraus.
 - Lege keine Dateien an; das macht der Ablauf.
 
 Antworte zum Schluss mit genau einem JSON-Objekt:

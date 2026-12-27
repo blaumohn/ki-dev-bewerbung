@@ -4,6 +4,8 @@ import json
 import tomllib
 from pathlib import Path
 
+from bewerbung_ops.run_claims import write_run_claims
+
 WURZEL = Path(__file__).resolve().parent.parent
 
 
@@ -13,8 +15,9 @@ SPRACHEN = tomllib.loads(
 
 
 def _ablauf_schreiben(ordner, korrekturrunden=1, reader_rounds=1):
-    """Wie der Startbefehl: ablauf.json unter eingabe/."""
+    """Wie der Startbefehl: ablauf.json und leere Aussagen unter eingabe/."""
     (ordner / "eingabe").mkdir(exist_ok=True)
+    write_run_claims(ordner, [], [])
     ablauf = {
         "korrekturrunden": korrekturrunden,
         "reader_rounds": reader_rounds,
@@ -29,3 +32,11 @@ def _sprachen_schreiben(ordner):
     (ordner / "eingabe/sprachen.json").write_text(
         json.dumps(SPRACHEN, ensure_ascii=False), "utf-8"
     )
+
+
+def aussage(text, status="bestaetigt", **felder):
+    """Eine Aussage, wie der Startbefehl sie nach eingabe/aussagen/ legt."""
+    return {
+        "id": "a1", "text": text, "status": status,
+        "quellen": [{"titel": "Eigene Angabe"}], **felder,
+    }

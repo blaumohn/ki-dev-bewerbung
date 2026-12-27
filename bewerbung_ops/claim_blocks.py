@@ -3,6 +3,7 @@
 from .block_teile import befundliste
 from .claim_sources import source_of, source_text
 from .confirmed_entries import DETAIL_FIELDS, SCOPES
+from .objects import STATUS_LABELS
 
 CLAIM_PLACES = {
     "brief": "Anschreiben oder E-Mail", "auswahl": "Belege oder Lebenslauf",
@@ -93,21 +94,27 @@ def confirmation_findings(turn):
 CONFIRMED_HEADING = "## Vom Menschen bestätigte Angaben; sie gelten als belegt"
 
 DETAIL_RULES = (
-    "Unter einer Angabe stehen, soweit bekannt, Projekt, Umfang, Quelle "
-    "(Fundstelle) und Zitat (Wortlaut dort). Nenne sie nur in diesem Umfang."
+    "Unter einer Angabe stehen, soweit bekannt, Status, Projekt, Umfang, "
+    "Quelle (Fundstelle) und Zitat (Wortlaut dort). Nenne sie nur in diesem Umfang."
 )
 
 DETAIL_LABELS = {
-    "projekt": "Projekt", "umfang": "Umfang", "quelle": "Quelle",
+    "status": "Status", "projekt": "Projekt", "umfang": "Umfang", "quelle": "Quelle",
     "zitat": "Zitat",
 }
+
+
+def human_claims(turn):
+    """Bestätigte Angaben, danach die abgelehnten der früheren Bewerbung."""
+    return [*confirmed_claims(turn), *_rejected_claims(turn)]
 
 
 def confirmed_claims(turn):
     """Angaben, die der Mensch bestätigt hat, jede eingerückt.
 
-    Unter einem Text stehen seine Zusatzfelder aus ``confirmed_details``;
-    ohne welche sieht der Abschnitt aus wie nur mit Texten.
+    Unter einem Text stehen Status und Zusatzfelder aus
+    ``confirmed_details``. Laufdaten von vor der Ablage haben keinen Status,
+    eine erst im Lauf bestätigte Angabe hat keine Zusatzfelder.
     """
     claims = turn.data["confirmed_claims"]
     details = turn.data["confirmed_details"]
@@ -127,13 +134,40 @@ def confirmed_claims(turn):
 def _detail_lines(detail):
     """Die Zusatzfelder einer Angabe, tiefer eingerückt als ihr Text."""
     lines = []
-    for field in DETAIL_FIELDS:
+    for field in ("status", *DETAIL_FIELDS):
         if field not in detail:
             continue
         value = detail[field]
         if field == "umfang":
             value = f"{value} ({SCOPES[value]})"
+        elif field == "status":
+            value = STATUS_LABELS[value]
         first, *rest = value.splitlines()
         lines.append(f"      {DETAIL_LABELS[field]}: {first}")
         lines += [f"        {line}" for line in rest]
+    return lines
+
+
+# Die Zustände von Auswähler und Schreiber.
+REJECTED_STATES = (
+    "auswahl", "pre_questions", "wording", "brief", "ueberarbeitung",
+)
+
+REJECTED_RULES = """\
+Der Mensch hat diese Aussagen abgelehnt. Sie stehen noch in der früheren
+Bewerbung, aus der dieser Lauf Auswahl, Brief und E-Mail übernimmt. Übernimm
+sie nicht in deine Antwort, auch nicht umformuliert, und stütze nichts darauf."""
+
+
+def _rejected_claims(turn):
+    """Abgelehnte Wortlaute aus ``previous``, jeder eingerückt.
+
+    Nur ``revise`` füllt ``rejected_claims`` (``rejected_previous``).
+    """
+    texts = (turn.data.get("previous") or {}).get("rejected_claims")
+    if not texts or turn.state not in REJECTED_STATES:
+        return []
+    lines = ["", "## Abgelehnte Aussagen; nicht übernehmen", "", REJECTED_RULES]
+    for text in texts:
+        lines += ["", *(f"    {line}" for line in text.splitlines())]
     return lines

@@ -49,9 +49,11 @@ def test_bestaetigte_aussage_gilt_in_der_naechsten_bewerbung(anwender):
     start = anwender.starte()
 
     assert start.returncode == 0, start.stderr
-    kopie = (anwender.daten / "bewerbungen" / "0001" / "eingabe"
-             / "confirmed" / "untersuchung-0001.yaml")
-    assert yaml.safe_load(kopie.read_text("utf-8")) == [ERSTE]
+    aussagen = anwender.daten / "bewerbungen" / "0001" / "eingabe" / "aussagen"
+    (belegt,) = yaml.safe_load((aussagen / "belegt.yaml").read_text("utf-8"))
+    assert (belegt["text"], belegt["status"]) == (ERSTE["text"], "bestaetigt")
+    # Die zweite ist abgelehnt.
+    assert yaml.safe_load((aussagen / "offen.yaml").read_text("utf-8")) == []
 
 
 def test_nichts_bestaetigt_schreibt_nur_die_antwort(anwender):

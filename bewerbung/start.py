@@ -12,6 +12,7 @@ from pathlib import Path
 from plumbum import local
 from plumbum.commands.processes import ProcessExecutionError, ProcessTimedOut
 
+from . import claim_inputs
 from .daten import (
     WURZEL,
     StartFehler,
@@ -163,6 +164,10 @@ def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
     ``eingabe/bewerbung.json``. Mit ``frueher`` (eine
     ``FruehereBewerbung``) beginnt der Lauf bei dieser Bewerbung:
     ``eingabe/previous.json`` kommt dazu.
+
+    Bestätigte und offene Aussagen kommen aus der Ablage; steht Abgelehntes
+    in Fassung oder Bogen, entsteht keine Bewerbung (``claim_inputs``). Was
+    es sonst wegließ oder in der früheren Bewerbung fand, nennt die Ausgabe.
     """
     sprache_pruefen(sprache, orte.sprachen)
     programme = Programme.finden()
@@ -177,6 +182,7 @@ def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
         raise StartFehler(
             "--titel enthält doppelte geschweifte Klammern ({{ oder }})"
         )
+    aussagen = claim_inputs.collect(orte, quellen, frueher)
     nummer = orte.naechste_nummer()
     if titel is None:
         titel = f"Bewerbung {nummer}"
@@ -198,6 +204,7 @@ def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
             _arbeitsbaum_anlegen(programme, basis, arbeit, nummer)
         with _schritt("Eingaben kopieren"):
             eingaben_kopieren(quellen, arbeit)
+            aussagen.write(arbeit)
         if orte.schema is not None:
             with _schritt("Schema kopieren"):
                 schema_kopieren(orte.schema, schemadateien, arbeit)
@@ -211,7 +218,7 @@ def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
             )
         if frueher is not None:
             with _schritt("Frühere Bewerbung schreiben (previous.json)"):
-                previous_schreiben(frueher.previous, arbeit)
+                previous_schreiben(aussagen.previous, arbeit)
         with _schritt("Profil schreiben"):
             _ordner_merken(profil.parent, angelegt)
             with profil.open("x", encoding="utf-8") as datei:
@@ -240,7 +247,7 @@ def starten(orte, stelle, titel, max_zeichen, sprache=None, frueher=None):
     ueberarbeitet = [f"Überarbeitet: {frueher.nummer}"] if frueher else []
     print(
         f"Bewerbung: {nummer} {titel}",
-        *ueberarbeitet,
+        *ueberarbeitet, *aussagen.notes,
         f"Arbeitsordner: {arbeit}",
         f"Profil dieser Bewerbung: {profil}",
         f"Läufe: {orte.laeufe}",

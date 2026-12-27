@@ -16,6 +16,7 @@ from bewerbung_ops.objects import (
     KINDS,
     OPEN,
     REJECTED,
+    STATUS_LABELS,
     object_files,
     write_object,
 )
@@ -29,7 +30,6 @@ from .text_values import SourceError
 
 # Der Status aus mehreren Einträgen ist der letzte, der vorkommt.
 _RANK = (OPEN, CONFIRMED, REJECTED)
-_LABELS = {OPEN: "offen", CONFIRMED: "bestätigt", REJECTED: "abgelehnt"}
 
 
 @dataclass(frozen=True)
@@ -189,7 +189,7 @@ def _report(plan):
         print(f"Zitat nicht geprüft: {line}")
     for line in plan.conflicts:
         print(f"Widerspruch: {line}")
-    parts = ", ".join(f"{_LABELS[s]} {plan.created[s]}" for s in _RANK)
+    parts = ", ".join(f"{STATUS_LABELS[s]} {plan.created[s]}" for s in _RANK)
     print(f"Neue Aussagen: {plan.created.total()} ({parts})")
     print(f"Vorhandene, jetzt bestätigt: {plan.raised[CONFIRMED]}")
     print(f"Vorhandene, jetzt abgelehnt: {plan.raised[REJECTED]}")

@@ -2,7 +2,10 @@
 
 
 def selection_files(turn):
-    """Fassungen, Bögen, Projektdateien und Schemapfad; ohne Dateiinhalt."""
+    """Fassungen, Bögen, Projektdateien, offene Aussagen und Schemapfad.
+
+    Ohne Dateiinhalt. Laufdaten von vor der Ablage haben kein ``claims``.
+    """
     files = turn.data["selection_files"]
     lines = [
         "", "## Lebenslauf-Fassungen", "",
@@ -13,6 +16,11 @@ def selection_files(turn):
     if files["projects"]:
         lines += [
             "", "## Projektdateien", "", *_entries(files["projects"], "Name"),
+        ]
+    if files.get("claims"):
+        lines += [
+            "", "## Offene Aussagen: nur Vorschlag einer Vorabfrage, nie Beleg",
+            "", *_entries(files["claims"], "Name"),
         ]
     if files["schema"] is not None:
         lines += ["", "## Lebenslauf-Schema", "", files["schema"]]

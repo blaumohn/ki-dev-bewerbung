@@ -507,8 +507,8 @@ Objekte, ebenso alles unter `confirmed/`, `angaben/`, `antworten/` und
 Objekte, siehe [Objekte prüfen und suchen](bedienung.md#objekte-prüfen-und-suchen).
 Quellen und Aussagen legt `uebernehmen` an, siehe
 [Ablage der Aussagen](#ablage-der-aussagen); Akten und Stellen legt noch kein
-Befehl an. Der Ablauf liest keine davon: Eine Aussage hier gilt in einer
-Bewerbung nicht als belegt, dafür zählt weiter `confirmed/`.
+Befehl an. Der Ablauf belegt aus den bestätigten Aussagen; Akten und Stellen
+liest er nicht.
 
 ## Ablage der Aussagen
 
@@ -517,6 +517,7 @@ Bewerbung nicht als belegt, dafür zählt weiter `confirmed/`.
 die **Ablage**: je Aussage eine Datei mit Status, Quellen und deinem Urteil.
 `python -m bewerbung uebernehmen` legt den Eingang dort ab und ändert ihn nie,
 siehe [Aussagen übernehmen und beurteilen](bedienung.md#aussagen-übernehmen-und-beurteilen).
+`start` und `revise` tun das vor jeder Bewerbung selbst.
 
 | Eingang | Status | Quelle |
 | --- | --- | --- |
@@ -542,6 +543,36 @@ siehe [Aussagen übernehmen und beurteilen](bedienung.md#aussagen-übernehmen-un
   einem Git-Repo im Stand HEAD: im Rohtext und in jedem Textwert von JSON, JSONL
   (je Zeile) und YAML. Leerraum und Umbrüche zählen nicht. Ist JSON oder YAML
   nicht lesbar, zählt nur der Rohtext.
+
+### Aussagen in einer Bewerbung
+
+Ein Lauf liest nicht die Ablage, sondern zwei Listen, die der Startbefehl
+daraus nach `eingabe/aussagen/` schreibt, auch wenn sie leer sind:
+
+| Datei | Status | Wirkung |
+| --- | --- | --- |
+| `belegt.yaml` | nur `bestaetigt` | gilt als belegt |
+| `offen.yaml` | nur `offen` | nur Vorschlag einer Vorabfrage |
+
+```yaml
+- id: 3f1c0a9d5b7e2468
+  text: Ich habe den Ablauf Kiesel entworfen.
+  status: bestaetigt
+  quellen:
+  - titel: Fundstelle in kiesel
+    fundstelle: docs/ablauf.md:3-4
+    zitat: Wir nehmen einen Automaten.
+  projekt: kiesel
+  umfang: grundentwurf
+```
+
+`id`, `text`, `status` und `quellen` sind Pflicht, `quellen` darf leer sein;
+je Quelle ist `titel` Pflicht. `projekt` und `umfang` sind freiwillig. Jeder
+Text steht einmal. Eine abgelehnte Aussage ist in beiden Dateien ungültig. Ist
+eine Datei ungültig oder fehlt `belegt.yaml`, hält der Lauf vor dem ersten
+Aufruf der KI. Zeigt eine Aussage unter `quellen` auf eine Quelle, die es nicht
+gibt, bricht schon der Startbefehl ab. Enthält ein Zitat den Wortlaut einer
+abgelehnten Aussage, fehlt `zitat` hier; Titel und Fundstelle bleiben.
 
 ## Projektdateien
 
@@ -621,7 +652,8 @@ wert: Build und Deploy laufen in Python.
 - Fehlt das Projekt oder die Fundstelle oder steht das Zitat dort nicht,
   geht das als Befund mit dem Verweis an den Auswähler zurück.
 - Geprüft wird gegen die Kopie unter `eingabe/projekte/`, nicht gegen das
-  Repo: Der Beleg gilt für den `commit`, der darin steht.
+  Repo: Der Beleg gilt für den `commit`, der darin steht. Eine Textstelle mit
+  dem Wortlaut einer abgelehnten Aussage fehlt in der Kopie.
 - Anders als ein Beleg aus dem Lebenslauf muss ein Projektbeleg nicht in der
   gebauten Fassung stehen. Schreiber und Prüfer sehen Verweis und Zitat unter
   den Belegen.

@@ -13,12 +13,12 @@ from pathlib import Path
 
 from .anschreiben import felder, genannte_bausteine
 from .auswahl import eindeutig_pruefen
-from .confirmed_entries import read_confirmed_dir
 from .letter_check import letter_check_reset
 from .pre_questions import read_answers_dir
 from .previous import previous_pruefen
 from .project_files import project_list, read_projects
 from .reading import eingaben_lesen
+from .run_claims import open_claims_list, read_confirmed_claims
 from .schema import (
     SCHEMA_ORDNER,
     beschreiben,
@@ -40,13 +40,14 @@ def lesen(context):
     ``lebenslauf_schema`` an die Ablage, ohne Schema ``None``.
 
     ``selection_files`` ist die Übergabe an den Auswähler statt des
-    Inhalts: die Listen ``resumes``, ``letters`` und ``projects`` (je Datei
-    ``path``, ``name``, ``chars``) und ``schema``, der Pfad der Schemadatei
+    Inhalts: die Listen ``resumes``, ``letters``, ``projects`` und ``claims``
+    (je Datei ``path``, ``name``, ``chars``) und ``schema``, der Pfad der Schemadatei
     unter ``eingabe/schema/``, ohne eingestelltes Schema ``None``.
     ``projects`` sind die Projektdateien ``eingabe/projekte/*.yaml``, ohne
     den Ordner leer; eine ungültige hält den Lauf vor dem ersten Aufruf der
     KI. Ihr Inhalt steht je Name in ``projects``; nur die Prüfung der Belege
-    und Vorabfragen liest ihn.
+    und Vorabfragen liest ihn. ``claims`` nennt ``eingabe/aussagen/offen.yaml``,
+    wenn dort offene Aussagen stehen; sie sind nur Vorschläge für Vorabfragen.
 
     Die Bausteine der Sprachordner gehen geprüft in ``bausteine``; nur
     die Ablage liest sie. Ein Fehler in Bogen oder Baustein hält den
@@ -66,12 +67,11 @@ def lesen(context):
     ``eingabe/ablauf.json``; die Datei schreibt der Startbefehl immer,
     ihr Fehlen hält den Lauf. Ein Wert, der keine ganze Zahl ab 0 ist,
     oder ein ``confirmed_file`` ohne absoluten Pfad hält den Lauf ebenso.
-    ``confirmed_claims`` sind die Texte aus ``eingabe/confirmed/*.yaml``
-    (Dateien früherer Bewerbungen, nach Namen sortiert, jeder Text einmal);
-    ohne den Ordner ist die Liste leer. ``confirmed_details`` ordnet einem
-    Text seine freiwilligen Felder (Projekt, Umfang, Quelle, Zitat) zu.
-    Jede Datei wird gegen ``CONFIRMED_SCHEMA`` geprüft, ein Verstoß hält
-    den Lauf. Die Antworten des Menschen im Lauf ergänzen die Liste.
+    ``confirmed_claims`` sind die Texte der bestätigten Aussagen aus
+    ``eingabe/aussagen/belegt.yaml``, ``confirmed_details`` ordnet einem Text
+    Status, Projekt, Umfang, Quelle und Zitat zu (``run_claims``). Fehlt die
+    Datei oder ist sie ungültig, hält das den Lauf. Die Antworten des
+    Menschen im Lauf ergänzen die Liste.
 
     ``earlier_answers`` sind die Antworten auf Vorabfragen aus
     ``eingabe/antworten/*.yaml``, ``answers_file`` (aus ``ablauf.json``) die
@@ -89,10 +89,7 @@ def lesen(context):
     sprachen = _sprachen_lesen(context.workdir)
     bewerbung = _bewerbung_lesen(context.workdir)
     ablauf = _ablauf_lesen(context.workdir)
-    confirmed, details = read_confirmed_dir(
-        Path(context.workdir) / EINGABE_ORDNER / "confirmed",
-        f"{EINGABE_ORDNER}/confirmed",
-    )
+    confirmed, details = read_confirmed_claims(context.workdir)
     earlier = read_answers_dir(
         Path(context.workdir) / EINGABE_ORDNER / "antworten",
         f"{EINGABE_ORDNER}/antworten",
@@ -115,6 +112,7 @@ def lesen(context):
         **eingaben, "lebenslauf_daten": daten, "lebenslauf_schema": schema,
         "selection_files": {
             **dateien, "projects": project_list(context.workdir),
+            "claims": open_claims_list(context.workdir),
             "schema": _schema_pfad(schema),
         },
         "projects": read_projects(context.workdir),

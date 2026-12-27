@@ -10,6 +10,7 @@ import pytest
 from ablauf_hilfen import BEISPIELE, WURZEL, _antwort
 
 from bewerbung_ops.inputs import lesen
+from bewerbung_ops.run_claims import write_run_claims
 
 SCHEMAS = BEISPIELE / "schemas"
 # Alle Pflichtangaben des Beispielschemas.
@@ -41,6 +42,7 @@ def _eingabe(ordner):
         }),
         "utf-8",
     )
+    write_run_claims(ordner, [], [])
 
 
 @pytest.fixture
@@ -69,7 +71,7 @@ def test_einzeldateien_stehen_mit_pfad_name_und_zeichenzahl_in_der_liste(
             "path": "anschreiben.md", "name": "anschreiben",
             "chars": _zeichen(ordner / "anschreiben.md"),
         }],
-        "projects": [],
+        "projects": [], "claims": [],
         "schema": None,
     }
 

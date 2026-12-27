@@ -12,8 +12,9 @@ sieht nur, was sie braucht;
 
 - `auswaehler`: Stelle, die Liste der Lebenslauf-Fassungen und der
   Anschreiben-Bögen und, falls da, der
-  [Projektdateien](daten.md#projektdateien) mit Pfad und Zeichenzahl, der
-  Pfad des Schemas,
+  [Projektdateien](daten.md#projektdateien) und der
+  [offenen Aussagen](daten.md#aussagen-in-einer-bewerbung) mit Pfad und
+  Zeichenzahl, der Pfad des Schemas, die bestätigten Angaben,
   dazu Befunde zur letzten Auswahl und nach einem Hinweis die letzte
   Auswahl. Er liest gezielt: die gewählte Grundlage ganz, andere
   Fassungen und Bögen nach eigenem Urteil, ohne nach Sprache
@@ -33,6 +34,9 @@ sieht nur, was sie braucht;
 - `schreiber`: Stelle, gewählten Bogen, Belege und gebaute Fassung,
   nach einem Befund der Ablage oder einem Hinweis (und in einem
   [nur prüfenden](bedienung.md#nur-prüfen-ohne-neuen-entwurf) Lauf) auch den letzten Brief.
+  Bei `revise` sehen er und der Auswähler auch die abgelehnten Aussagen, die
+  noch in der früheren Bewerbung stehen, als nicht zu übernehmen, er auch in
+  seinen Korrekturrunden.
   Er schreibt die erste Näherung und ist als teure Rolle gedacht. Zum
   Brief gibt er die E-Mail an, siehe unten. In
   seinen Korrekturrunden sieht er nur Stelle, Belege, gebaute Fassung,
@@ -47,8 +51,9 @@ sieht nur, was sie braucht;
   Kennzahl, eine Adresse oder einen Ausschluss der Stelle, ist das ein
   Befund zum Brief. Eine unbelegte Tatsache meldet er nicht als Befund,
   sondern in `unsupported` mit wörtlichem Zitat; sie steht in der
-  Freigabe. Bestätigte Angaben gelten ihm als belegt, ein Zitat aus einer
-  Projektdatei nur für das, was es sagt, nicht für deinen Anteil. Nach einer
+  Freigabe. Bestätigte Angaben gelten ihm als belegt; er sieht sie mit
+  demselben Wortlaut, Status und derselben Quelle wie der Schreiber. Ein Zitat aus einer
+  Projektdatei gilt nur für das, was es sagt, nicht für deinen Anteil. Nach einer
   Streichung an der Freigabe sieht er die nicht bestätigten Aussagen mit
   derselben Quelle wie der Mensch und meldet einen Befund, wenn Brief oder
   Belege mehr sagen als der belegte Wert. Hat eine Korrektur einen

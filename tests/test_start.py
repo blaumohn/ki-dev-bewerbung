@@ -590,10 +590,10 @@ def test_fassung_gegen_schema_haelt_vor_dem_ersten_aufruf(anwender, stufe):
     status = json.loads(ergebnis.stdout[ergebnis.stdout.index("\n{"):])
     arbeit = anwender.daten / "bewerbungen" / "0001"
     assert sorted(
-        str(p.relative_to(arbeit)) for p in (arbeit / "eingabe").rglob("*")
-    ) == [
-        "eingabe/ablauf.json", "eingabe/bewerbung.json", "eingabe/schema",
-        "eingabe/schema.txt",
+        str(p.relative_to(arbeit)) for p in (arbeit / "eingabe").rglob("*")) == [
+        "eingabe/ablauf.json", "eingabe/aussagen",
+        "eingabe/aussagen/belegt.yaml", "eingabe/aussagen/offen.yaml",
+        "eingabe/bewerbung.json", "eingabe/schema", "eingabe/schema.txt",
         "eingabe/schema/common.schema.json",
         "eingabe/schema/lebenslauf.schema.json", "eingabe/sprachen.json",
     ]
@@ -704,13 +704,13 @@ def test_lebenslauf_kennt_keine_sprachordner(tmp_path):
         eingaben_pruefen(stelle, daten)
 
 
-def test_ohne_schema_nur_sprachen_und_titel_unter_eingabe(anwender):
+def test_ohne_schema_nur_sprachen_titel_und_aussagen_unter_eingabe(anwender):
     ergebnis = anwender.starte()
 
     assert ergebnis.returncode == 0, ergebnis.stderr
     arbeit = anwender.daten / "bewerbungen" / "0001"
     assert sorted(p.name for p in (arbeit / "eingabe").iterdir()) == [
-        "ablauf.json", "bewerbung.json", "sprachen.json",
+        "ablauf.json", "aussagen", "bewerbung.json", "sprachen.json",
     ]
 
 

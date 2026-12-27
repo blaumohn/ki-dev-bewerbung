@@ -150,9 +150,10 @@ Arbeitsordner und legt an:
 - `laeufe/`: Daten der Läufe
 - `antworten/0001.yaml`: erst, wenn du eine Vorabfrage beantwortest,
 - `confirmed/0001.yaml`: erst, wenn du etwas bestätigst,
-  siehe **Unbelegte Aussagen** unten; was dort von früheren Bewerbungen
-  oder aus [Angaben bestätigen](#angaben-bestätigen) liegt, gilt in neuen
-  Läufen als belegt
+  siehe **Unbelegte Aussagen** unten
+- `aussagen/` und `quellen/`: die
+  [Ablage der Aussagen](daten.md#ablage-der-aussagen); was dort bestätigt
+  ist, gilt in neuen Läufen als belegt
 
 Liegen dort Projektdateien unter `projekte/`, kopiert der Befehl sie nach
 `eingabe/projekte/`, siehe [Eigene Projekte lesen](#eigene-projekte-lesen).
@@ -291,16 +292,40 @@ von Einträgen mit `text`. Den Pfad nennt `eingabe/ablauf.json` als
 `confirmed_file`. Ist eine vorhandene Datei dort ungültig, bricht der Lauf
 mit Datei und Feldpfad ab und lässt die Datei unverändert.
 
-Neue Läufe nutzen das Bestätigte früherer Bewerbungen: `start` kopiert
-jede Datei `DATENORDNER/confirmed/*.yaml` nach `eingabe/confirmed/` des
-Arbeitsordners. Der erste Schritt des Laufs liest sie nach Dateinamen
-sortiert; jeder Text gilt von Anfang an als belegt, für Auswahl,
-Schreiber, Prüfer und Korrektor, und kommt in der Liste nur einmal vor.
-Bestätigst du im neuen Lauf weitere Aussagen, sehen spätere Übergaben beide
-zusammen. Ohne den Ordner `confirmed/` läuft alles wie bisher.
+Neue Läufe nutzen das Bestätigte früherer Bewerbungen aus der
+[Ablage der Aussagen](daten.md#ablage-der-aussagen). `start` und `revise`
+übernehmen zuerst den Eingang wie
+[`uebernehmen`](#aussagen-übernehmen-und-beurteilen), ohne KI; einen eigenen
+Befehl brauchst du nicht. Danach entscheidet der Status:
 
-Neben `text` darf ein Eintrag freiwillig diese Felder tragen, jedes ein
-nicht leerer Text:
+- **Bestätigt**: Die Aussage steht mit Status und Quellen in
+  `eingabe/aussagen/belegt.yaml` und gilt von Anfang an als belegt, für
+  Auswahl, Schreiber, Prüfer und Korrektor. Bestätigst du im neuen Lauf
+  weitere, sehen spätere Übergaben beide zusammen.
+- **Offen**: Sie steht in `eingabe/aussagen/offen.yaml` und kommt nur als
+  Vorschlag einer Vorabfrage vor, nie als Beleg. Texte, die schon unter
+  `antworten/` stehen, fehlen dort; der Auswähler sieht sie als frühere Antwort.
+- **Abgelehnt**: Sie erreicht keinen Lauf als Beleg. Sie fehlt in den
+  Kopien von `antworten/` und als Textstelle in denen von `projekte/`, auch
+  wenn ein längerer Text ihren Wortlaut enthält. Enthält ihn eine andere
+  Aussage, kommt auch diese nicht in den Lauf, selbst wenn du sie bestätigt
+  hast; die Ausgabe nennt beide Kennungen (`Nicht im Lauf: …`), damit du neu
+  urteilst oder umformulierst. Enthält ihn das Zitat einer Quelle, fehlt im
+  Lauf nur das Zitat.
+
+Verglichen wird an Wortgrenzen, ohne Groß-/Kleinschreibung und Leerraum. Ein
+abgelehnter Wortlaut unter drei Wörtern zählt nur gegenüber einer Aussage oder
+Antwort, deren ganzer Text gleich ist. Ein abgelehntes „Ja“ sperrt also weder
+„Java-Entwickler“ noch das Feld `umzug: ja` einer Fassung.
+
+Steht der Wortlaut einer abgelehnten Aussage in einer Lebenslauf-Fassung,
+einem Bogen oder einem Baustein, legt der Befehl keine Bewerbung an und nennt
+jede Stelle, etwa `aussage:3f1c0a9d5b7e2468 in lebenslauf/web.yaml`. Deine
+Dateien ändert er nie: Berichtige sie oder urteile neu mit `urteil`. Leitlinien
+prüft er nicht; dort darf stehen, was nie im Brief stehen soll.
+
+Ein Eintrag in `confirmed/` darf neben `text` freiwillig diese Felder
+tragen, jedes ein nicht leerer Text:
 
 - `projekt`: das Projekt, zu dem die Angabe gehört.
 - `quelle`: die Kennung der Fundstelle, freier Text.
@@ -318,18 +343,19 @@ nicht leerer Text:
   umfang: grundentwurf
 ```
 
-Auswahl, Schreiber, Prüfer, Prüfung des Briefs und Korrektor sehen diese
-Felder unter dem Text der Angabe, damit sie deinen Beitrag im richtigen
-Umfang nennen. Der Leser ohne Vorwissen sieht sie nicht: Was er wissen
-soll, muss im Brief oder Lebenslauf stehen. Ein Eintrag nur mit `text`
-wirkt wie bisher, und Vergleiche gehen nur über den Text. Steht derselbe
-Text mehrfach, gelten die Felder seines ersten Eintrags, der welche hat.
+Auswahl, Schreiber, Prüfer, Prüfung des Briefs und Korrektor sehen unter dem
+Text der Angabe denselben Status, Projekt, Umfang, Titel und Fundstelle der
+ersten Quelle und ihr Zitat, damit sie deinen Beitrag im richtigen Umfang
+nennen. Der Leser ohne Vorwissen sieht sie nicht: Was er wissen soll, muss im
+Brief oder Lebenslauf stehen.
 
-Ist eine Datei ungültig (kein YAML, keine Liste, Eintrag ohne `text`, leerer
-Text oder leeres Feld, `umfang` außerhalb der drei Werte, unbekanntes Feld),
-hält der Lauf vor dem ersten Aufruf der KI und nennt Datei und Feldpfad, nie
-den Wert. Ein symbolischer Link in `confirmed/` bricht `start` ab, bevor es
-etwas anlegt.
+Ist eine Datei im Eingang oder in der Ablage ungültig (kein YAML, fehlendes,
+leeres oder unbekanntes Feld, falscher Wert), bricht der Befehl ab, bevor er
+etwas anlegt, und nennt Datei und Feldpfad, nie den Wert.
+
+Einen Lauf, der vor der Ablage begann und bei dir hält, setzt du fort wie
+bisher. Hält ein alter Lauf schon beim Einlesen, weil
+`eingabe/aussagen/belegt.yaml` fehlt, starte die Bewerbung neu.
 
 **Vorabfragen.** Vor dem ersten Brief eines Laufs hält der Lauf einmal in
 `pre_question`. Eine frische Sitzung des Auswählers schlägt höchstens drei
@@ -338,8 +364,9 @@ eine zum tragenden Beleg und eine zum stärksten Einwand eines HR-Lesers. Zu
 jeder Frage stehen zwei bis drei Vorschläge mit Fundstelle und dem Wert dort.
 Die Fundstelle (`source`) ist ein Verweis in deine Lebenslauf-Daten, eine
 Textstelle einer [Projektdatei](daten.md#projektdatei-als-beleg), eine
-bestätigte Angabe oder eine frühere Antwort oder deren bestätigte Fassung im
-Wortlaut; das Programm prüft sie. Ist eine ungültig, schlägt die Rolle einmal
+bestätigte Angabe, eine frühere Antwort oder deren bestätigte Fassung oder eine
+offene Aussage im Wortlaut; das Programm prüft sie. Bei einer offenen steht
+als Fundstelle „offene Aussage“. Ist eine ungültig, schlägt die Rolle einmal
 erneut vor, danach entfällt nur der ungültige Vorschlag. Du antwortest je Frage
 mit der Nummer eines Vorschlags oder mit eigenem Text:
 
@@ -396,7 +423,7 @@ Abstimmung; ohne eigenen Text gibt es keinen zweiten Halt.
 Abgelegt wird erst nach dem letzten Halt. Die Antworten gehen an Schreiber und
 Korrektor, zu eigenem Text als bestätigte Fassung, gelten so im Lauf als
 bestätigte Angaben und liegen unter `DATENORDNER/antworten/NNNN.yaml` mit
-`kind`, `question`, `answer`, `title` und zu eigenem Text `wording`. Der Startbefehl kopiert `antworten/*.yaml` nach `eingabe/antworten/`;
+`kind`, `question`, `answer`, `title` und zu eigenem Text `wording`. Der Startbefehl kopiert `antworten/*.yaml` ohne abgelehnte Aussagen nach `eingabe/antworten/`;
 die nächste Bewerbung schlägt eine passende Antwort als erste vor. Nach einer
 Korrektur der Auswahl oder einem Hinweis fragt der Lauf nicht erneut. Ohne
 Anschreiben und bei `revise --nur-pruefen` oder `--brief` gibt es keine
@@ -471,7 +498,19 @@ und ruft ki-dev für den alten Lauf nicht auf.
   `--brief`; `revise` fragt sie darum nicht erneut (nur bei `--hinweis` zu
   einer älteren Bewerbung ohne solche Antworten). Sagt eine ältere
   Bewerbung nicht, ob eine Antwort bestätigter Wortlaut ist, gilt sie nur als
-  Angabe; ihr Satz im Brief ist dann nicht geschützt.
+  Angabe; ihr Satz im Brief ist dann nicht geschützt. Eine Antwort gilt
+  weiter, auch wenn ihre Aussage in der Ablage noch offen ist. Hast du sie
+  abgelehnt, gilt die Frage als weggelassen, auch wenn eine Korrektur die
+  Antwort seither umformuliert hat; die Ausgabe nennt Aussage, Bewerbung und
+  Frage (`Abgelehnt, Antwort entfällt: …`). Liegt unter der früheren Nummer
+  keine Antwort zur Frage (nach mehrfachem `revise`), zählen die Antworten
+  aller Bewerbungen auf dieselbe Frage: Eine umformulierte entfällt nur, wenn
+  alle abgelehnt sind.
+- Brief, E-Mail, Vorschlag und Lebenslauf der früheren Bewerbung kommen
+  unverändert mit. Steht dort ein abgelehnter Wortlaut, hält `revise` nicht:
+  Die Ausgabe nennt Aussage und Ort (`Abgelehnt, wird nicht übernommen: …`),
+  und Auswähler und Schreiber sehen ihn als nicht zu übernehmen
+  (`rejected_claims` in `previous.json`).
 - Deine früheren Hinweise kommen aus `ausgabe/hinweise.yaml` mit
   (`earlier_hints`), auch über mehrere `revise`: Sie schützen ihre Sätze, die
   noch im Brief stehen, gelten aber nicht als neue Anweisung.
@@ -481,7 +520,7 @@ und ruft ki-dev für den alten Lauf nicht auf.
   der drei eine Sprache (die Bewerbung entstand vor `--sprache`), bricht
   `revise` ab und nennt `--sprache`.
 - Neu gelesen werden Lebenslauf-Daten, Anschreiben-Bögen,
-  `confirmed/`, `projekte/`, Schema, Sprachen, `korrekturrunden` und Profil, wie bei
+  die Ablage der Aussagen, `projekte/`, Schema, Sprachen, `korrekturrunden` und Profil, wie bei
   `start` aus Datenordner und `config.toml`. Geänderte Lebenslauf-Daten
   und neue Dateien in `confirmed/` gelten also im neuen Lauf; die
   Ablage prüft die übernommene Auswahl gegen die jetzigen Daten.
@@ -700,8 +739,8 @@ python -m bewerbung bestaetigen 0001 --confirmed 1,3 --rejected 2
 
 Die bestätigten Aussagen gehen mit allen Feldern nach
 `DATENORDNER/confirmed/untersuchung-NNNN.yaml`; wie alles unter
-`confirmed/` kopiert `start` sie in jede neue Bewerbung, dort gelten sie
-als belegt. Deine Antwort steht danach in `angaben/NNNN-antwort.yaml`.
+`confirmed/` übernimmt `start` sie in die Ablage, dort und in jeder neuen
+Bewerbung gelten sie als bestätigt. Deine Antwort steht danach in `angaben/NNNN-antwort.yaml`.
 
 - Fehlt eine Nummer, steht sie doppelt oder gibt es sie nicht, schreibt
   der Befehl nichts und nennt die Nummer.
@@ -725,7 +764,7 @@ steht, als Aussagen mit Status und Quelle:
 python -m bewerbung uebernehmen
 ```
 
-Rufe es erneut auf, wenn etwas dazugekommen ist. Die Ausgabe zählt neue,
+`start` und `revise` tun dasselbe vor jeder Bewerbung. Die Ausgabe zählt neue,
 bestätigte, abgelehnte und widersprüchliche Aussagen, ohne deren Text.
 
 - Bestätigt ist nur, was unter `confirmed/` steht. Eine Nummer unter
@@ -758,8 +797,10 @@ python -m bewerbung urteil 3f1c0a9d5b7e2468 --abgelehnt --grund "Die Zahl stimmt
   Befehl sie und schreibt nichts.
 - Eine unbekannte Kennung nennt der Befehl und schreibt nichts.
 
-Neue Bewerbungen lesen die Ablage noch nicht: Dort gilt weiter `confirmed/`,
-auch wenn du eine Aussage hier abgelehnt hast.
+Neue Bewerbungen belegen aus der Ablage: Bestätigtes gilt, Offenes ist nur
+Vorschlag, Abgelehntes fehlt, siehe **Unbelegte Aussagen** unter
+[Start](#start). Nur `rat passung` liest noch `confirmed/`, auch wenn du eine
+Aussage hier abgelehnt hast.
 
 ## Eigene Projekte lesen
 

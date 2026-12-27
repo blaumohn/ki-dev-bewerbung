@@ -215,8 +215,9 @@ def eingaben_pruefen(stelle, daten):
 
     Lebenslauf und Anschreiben-Bögen sind je eine Datei oder ein Ordner;
     Bögen dürfen in Sprachordnern wie ``anschreiben/de/`` liegen. Dazu
-    kommt jede ``*.yaml`` aus ``confirmed/``, ``antworten/`` und ``projekte/``;
-    sie landet unter ``eingabe/``. Fehlt der Ordner, kommt nichts dazu.
+    kommt jede ``*.yaml`` aus ``antworten/`` und ``projekte/``; sie landet unter
+    ``eingabe/``. Fehlt der Ordner, kommt nichts dazu. Bestätigtes kommt aus
+    der Ablage der Aussagen (``claim_inputs``).
     """
     _datei_pruefen(stelle)
     lebenslauf = _datei_oder_ordner(daten, "lebenslauf", "yaml", "YAML")
@@ -225,7 +226,6 @@ def eingaben_pruefen(stelle, daten):
         "stelle.md": stelle,
         lebenslauf.name: lebenslauf,
         boegen.name: boegen,
-        **_frueheren_dateien(daten / "confirmed"),
         **_frueheren_dateien(daten / "antworten"),
         **_frueheren_dateien(daten / "projekte"),
     }

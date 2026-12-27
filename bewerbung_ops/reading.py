@@ -38,7 +38,7 @@ def _leitlinien_datei(rolle):
     return f"leitlinien-{rolle}.md"
 
 
-_LEITLINIEN_DATEIEN = tuple(map(_leitlinien_datei, LEITLINIEN_ROLLEN))
+LEITLINIEN_DATEIEN = tuple(map(_leitlinien_datei, LEITLINIEN_ROLLEN))
 
 
 def eingaben_lesen(ordner):
@@ -178,7 +178,7 @@ def boegen_lesen(ordner):
         if pfad.is_dir() and SPRACHE.fullmatch(pfad.name)
     ]
     _ort_pruefen(unter, sprachen, FLOSKELN_DATEI)
-    for datei in _LEITLINIEN_DATEIEN:
+    for datei in LEITLINIEN_DATEIEN:
         _ort_pruefen(unter, sprachen, datei)
     if sprachen:
         return _sprachordner_lesen(unter, sprachen)
@@ -223,7 +223,7 @@ def _sprachordner_lesen(unter, sprachen):
         floskeln[sprache.name] = _floskeln_lesen(sprache)
         pfade = sorted(
             pfad for pfad in sprache.glob("*.md")
-            if pfad.name not in _LEITLINIEN_DATEIEN
+            if pfad.name not in LEITLINIEN_DATEIEN
         )
         if not pfade:
             raise ValueError(

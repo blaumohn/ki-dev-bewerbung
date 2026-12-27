@@ -37,9 +37,13 @@ def find_quote(folder, path, quote):
 
 def quote_in_text(quote, text, path):
     """Steht ``quote`` in ``text``? Die Endung von ``path`` nennt das Format."""
-    return quoted_in(quote, text) or any(
-        quoted_in(quote, value) for value in text_values(_parsed(text, path))
-    )
+    return any(quoted_in(quote, value) for value in searchable(text, path))
+
+
+def searchable(text, path):
+    """Der Rohtext, dann jeder Textwert; die Endung nennt das Format."""
+    yield text
+    yield from text_values(_parsed(text, path))
 
 
 def is_git_repo(folder):

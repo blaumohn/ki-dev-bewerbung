@@ -9,6 +9,9 @@ des früheren Laufs; ältere Bewerbungen haben keine.
 denen, die sie selbst übernommen hat. Sie schützen nur Sätze, die noch im Brief
 stehen (``hint_text``): Sie sind weder Anweisung noch Beleg und lösen keinen
 neuen Entwurf aus. Darum stehen sie nicht in ``hinweise``.
+``rejected_claims`` sind die abgelehnten Wortlaute, die in den übernommenen
+Antworten noch stehen; Auswähler und Schreiber sehen sie als nicht zu
+übernehmen (``claim_blocks``).
 Mit ``entry`` gibt es weder Hinweis noch neuen Entwurf: Der Lauf prüft nur.
 ``entry.number`` ist die Nummer der früheren Bewerbung. ``entry.letter`` ist
 der von Hand geänderte Brief aus ``entry.file``; der Startbefehl hat seine
@@ -223,6 +226,9 @@ def _vertrag():
         "entry": _ENTRY,
         "pre_answers": PRE_ANSWERS_SCHEMA,
         "earlier_hints": EARLIER_HINTS_SCHEMA,
+        "rejected_claims": {
+            "type": "array", "description": "Liste erwartet", "items": _TEXT,
+        },
     }
     return {
         "type": "object", "description": "Objekt erwartet",

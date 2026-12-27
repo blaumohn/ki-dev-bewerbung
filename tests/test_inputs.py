@@ -14,6 +14,7 @@ from jsonschema import Draft202012Validator
 from bewerbung_ops import inputs
 from bewerbung_ops.decided import decided_points
 from bewerbung_ops.inputs import lesen, runden_pruefen, sprachen_pruefen
+from bewerbung_ops.run_claims import write_run_claims
 
 BEISPIELE = Path(__file__).parent.parent / "beispiele"
 CONFIRMED = "/daten/confirmed/0001.yaml"
@@ -36,6 +37,7 @@ def ordner(tmp_path):
     })
     _schreiben(ziel, "sprachen.json", SPRACHEN)
     _schreiben(ziel, "bewerbung.json", {"titel": "Stelle für Größe"})
+    write_run_claims(ziel, [], [])
     return ziel
 
 
@@ -109,7 +111,7 @@ def _erwartete_laufdaten():
                  )}
                 for s in ("de", "en")
             ],
-            "projects": [],
+            "projects": [], "claims": [],
             "schema": None,
         },
         "projects": {},

@@ -162,10 +162,15 @@ def test_seither_geaenderte_daten_gelten_im_neuen_lauf(tmp_path):
     neu = anwender.daten / "bewerbungen" / "0002"
     assert "Schach" in (neu / "lebenslauf.yaml").read_text("utf-8")
     assert "Schach" in (neu / "ausgabe" / "lebenslauf.yaml").read_text("utf-8")
-    assert (neu / "eingabe" / "confirmed" / "0007.yaml").is_file()
+    assert "text: Alt." in (
+        neu / "eingabe" / "aussagen" / "belegt.yaml"
+    ).read_text("utf-8")
+    assert not (neu / "eingabe" / "confirmed").exists()
     alt = anwender.daten / "bewerbungen" / "0001"
     assert "Radfahren" in (alt / "lebenslauf.yaml").read_text("utf-8")
-    assert not (alt / "eingabe" / "confirmed").exists()
+    assert "Alt." not in (
+        alt / "eingabe" / "aussagen" / "belegt.yaml"
+    ).read_text("utf-8")
 
 
 def _ohne_record(anwender):

@@ -27,7 +27,11 @@ Vorschläge:
   - eine Textstelle einer Projektdatei als projekt:NAME:FUNDSTELLE mit der
     source unter passages, etwa projekt:werkzeug:README.md:12-14, oder
   - eine bestätigte Angabe im Wortlaut, oder
-  - eine frühere Antwort oder deren bestätigte Fassung im Wortlaut.
+  - eine frühere Antwort oder deren bestätigte Fassung im Wortlaut, oder
+  - eine offene Aussage im Wortlaut (text).
+- Steht unten eine Datei mit offenen Aussagen, lies sie. Der Mensch hat sie
+  noch nicht bestätigt: Nenne sie nur als Vorschlag, nie als Tatsache in
+  einer Frage oder als Beleg.
 - Stehen unten Projektdateien (README, Sprachen und Paketdateien eigener
   Projekte des Bewerbers), lies sie gezielt nach den Anforderungen der
   Stelle. Ihr Text belegt Technik und Nutzung, nicht, was der Bewerber

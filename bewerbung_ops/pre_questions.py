@@ -12,12 +12,15 @@ from pathlib import Path
 from .confirmation import check_numbers, extend_claims
 from .entry_files import read_entries, read_entry_dir, write_entries
 from .project_files import PROJECT_PREFIX, locate
+from .quotes import normalized
+from .run_claims import read_open_claims
 from .verweise import aufloesen
 
 # Reihenfolge der Fragen am Halt.
 KINDS = ("motivation", "evidence", "objection")
 CONFIRMED_ORIGIN = "bestätigte Angabe"
 EARLIER_ORIGIN = "frühere Antwort"
+OPEN_ORIGIN = "offene Aussage"
 
 _TEXT = {
     "type": "string", "minLength": 1,
@@ -99,14 +102,20 @@ def check_suggestions(context):
     """Die Fundstelle jedes Vorschlags prüfen.
 
     ``source`` ist ein Verweis in die Lebenslauf-Daten oder auf eine
-    Textstelle einer Projektdatei, eine bestätigte Angabe im Wortlaut oder
-    eine frühere Antwort oder deren Fassung im Wortlaut. Bei der ersten
+    Textstelle einer Projektdatei, eine bestätigte Angabe im Wortlaut,
+    eine frühere Antwort oder deren Fassung im Wortlaut oder eine offene
+    Aussage im Wortlaut. Die offenen stehen im Arbeitsordner, ein Lauf von
+    vor der Ablage hat keine. Bei der ersten
     Antwort mit ungültiger ``source`` ist das Ereignis ``rejected``, und die
     Rolle antwortet einmal erneut. Danach entfallen nur die Vorschläge ohne
     gültige ``source``; die Frage bleibt (``done``). ``pre_questions`` nennt
     je Vorschlag die Herkunft (``origin``) und den Wert dort (``value``).
     """
     data = context.inputs
+    open_texts = {
+        normalized(claim["text"]): claim["text"]
+        for claim in read_open_claims(context.workdir)
+    }
     questions, problems = [], []
     for kind in KINDS:
         proposed = data["proposal"].get(kind)
@@ -114,7 +123,7 @@ def check_suggestions(context):
             continue
         suggestions = []
         for suggestion in proposed["suggestions"]:
-            found = _locate(suggestion["source"], data)
+            found = _locate(suggestion["source"], data, open_texts)
             if found is None:
                 problems.append(_source_message(kind, suggestion))
             else:
@@ -135,7 +144,7 @@ def check_suggestions(context):
     }
 
 
-def _locate(source, data):
+def _locate(source, data, open_texts):
     """``origin`` und ``value`` zur ``source`` oder ``None``."""
     if source in data["confirmed_claims"]:
         return {"origin": CONFIRMED_ORIGIN, "value": source}
@@ -143,6 +152,8 @@ def _locate(source, data):
     for entry in reversed(data["earlier_answers"]):
         if source in (entry["answer"], entry.get("wording")):
             return {"origin": _earlier_origin(entry), "value": source}
+    if normalized(source) in open_texts:
+        return {"origin": OPEN_ORIGIN, "value": open_texts[normalized(source)]}
     if source.startswith(PROJECT_PREFIX):
         passage = locate(data["projects"], source)
         if passage is None:
@@ -166,8 +177,9 @@ def _source_message(kind, suggestion):
         f"Frage {kind}: Die source „{suggestion['source']}“ zum Vorschlag "
         f"„{suggestion['text']}“ ist weder ein Verweis in die "
         "Lebenslauf-Daten noch eine Textstelle einer Projektdatei "
-        "(projekt:NAME:FUNDSTELLE) noch eine bestätigte Angabe oder eine "
-        "frühere Antwort oder deren bestätigte Fassung im Wortlaut."
+        "(projekt:NAME:FUNDSTELLE) noch eine bestätigte Angabe, eine "
+        "frühere Antwort oder deren bestätigte Fassung oder eine offene "
+        "Aussage im Wortlaut."
     )
 
 

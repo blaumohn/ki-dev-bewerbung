@@ -17,7 +17,7 @@ from .blind_blocks import (
 from .block_teile import befundliste as _befundliste
 from .claim_blocks import (
     confirmation_findings,
-    confirmed_claims,
+    human_claims,
     struck_claims,
     unsupported_claims,
 )
@@ -336,7 +336,7 @@ BLOCKS = {
     "unsupported_claims": unsupported_claims,
     "struck_claims": struck_claims,
     "confirmation_findings": confirmation_findings,
-    "confirmed_claims": confirmed_claims,
+    "confirmed_claims": human_claims,
     "questions": questions,
     "answer_findings": answer_findings,
     "answered_questions": answered_questions,

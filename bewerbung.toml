@@ -214,8 +214,8 @@ output.rejected = ["rejected"]
 output.struck_claims = ["struck_claims"]
 output.confirmed_file = ["confirmed_file"]
 output.confirmed_claims = ["confirmed_claims"]
-# Je Text aus eingabe/confirmed/ seine freiwilligen Felder (projekt,
-# quelle, zitat, umfang); Rollen mit confirmed_claims sehen sie dort, der
+# Je Text aus eingabe/aussagen/belegt.yaml Status, Projekt, Umfang und
+# erste Quelle samt Zitat; Rollen mit confirmed_claims sehen sie dort, der
 # Leser ohne Vorwissen nicht.
 output.confirmed_details = ["confirmed_details"]
 # Die Fragen des Schreibers: questions_asked beginnt bei 0, check_questions
@@ -377,7 +377,7 @@ events = ["ask_first", "skip_questions"]
 
 # Prüft jede source der Vorschläge. Beim ersten Fehler rejected: Die Rolle
 # antwortet einmal erneut. Danach entfallen nur die Vorschläge ohne gültige
-# source (done).
+# source (done). Offene Aussagen liest die Funktion aus dem Arbeitsordner.
 [op.check_suggestions]
 do = "check_suggestions"
 input = [

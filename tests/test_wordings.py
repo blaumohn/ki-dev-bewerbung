@@ -260,7 +260,7 @@ def test_number_without_own_text_is_unknown_at_second_halt(fall):
     assert _abgelegt(fall) is None
 
 
-def test_confirmed_wording_of_earlier_answer_is_a_source():
+def test_confirmed_wording_of_earlier_answer_is_a_source(tmp_path):
     frueher = {
         "kind": "motivation", "question": "Warum?", "answer": STICHWORTE,
         "wording": FASSUNG, "title": None,
@@ -273,6 +273,7 @@ def test_confirmed_wording_of_earlier_answer_is_a_source():
         confirmed_claims=[], earlier_answers=[frueher], lebenslauf_daten={},
         suggestion_rejections=0, projects={},
     )
+    context.workdir = tmp_path
 
     (frage,) = check_suggestions(context)["pre_questions"]
 

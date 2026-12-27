@@ -23,6 +23,8 @@ OBJECT_ID = re.compile(r"[\w-]+")
 REFERS_TO = "refers_to"
 # Die Werte von ``status`` einer Aussage.
 OPEN, CONFIRMED, REJECTED = "offen", "bestaetigt", "abgelehnt"
+# Wie Ausgaben und Übergaben sie nennen.
+STATUS_LABELS = {OPEN: "offen", CONFIRMED: "bestätigt", REJECTED: "abgelehnt"}
 
 
 @dataclass(frozen=True)

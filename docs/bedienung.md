@@ -374,39 +374,69 @@ mit der Nummer eines Vorschlags oder mit eigenem Text:
 ki-dev -f bewerbung.toml resume 0001 --answer '{"event": "answered", "answers": [{"number": 1, "suggestion": 2}, {"number": 2, "text": "…"}]}' --runs-dir DATENORDNER/laeufe
 ```
 
+Passt ein Vorschlag nicht ganz, wähle ihn und nenne in `concern` deinen
+Einwand: was daran falsch, unklar oder zu eng ist.
+
+```bash
+ki-dev -f bewerbung.toml resume 0001 --answer '{"event": "answered", "answers": [{"number": 1, "suggestion": 2, "concern": "…"}]}' --runs-dir DATENORDNER/laeufe
+```
+
+Der Einwand ist eine Vorgabe an die Fassung, keine Aussage über dich: Weder er
+noch seine Verneinung soll im Brief stehen. `concern` gibt es nur zusammen mit
+`suggestion`; ohne Vorschlag oder mit `text` weist der Lauf die Antwort ab und
+schreibt nichts.
+
 Eine nicht genannte Frage ist weggelassen; ohne Antwort zur Motivation nennt
 der Brief keinen Grund. Eine unbekannte oder doppelte Nummer schreibt nichts,
 der Lauf fragt erneut.
 
-Hast du eine Frage mit eigenem Text beantwortet, stimmt der Lauf die Antwort
-mit dir ab, bevor geschrieben wird. Eine frische Sitzung des Auswählers
-nennt Fehlendes und legt zwei Fassungen in ein bis zwei Sätzen vor, je mit
-eigener Absicht: was der Leser für diese Stelle über dich schließen soll.
-Zu jeder Fassung zitiert sie wörtlich die Anforderung oder Aufgabe der
-Anzeige, der die Fassung dient.
-Deine Antwort ist dabei Auskunft, kein Wortlaut. Danach lesen zwei frische
-Sitzungen des Lesers ohne Vorwissen die Fassungen, ohne Absicht, Zitat der
-Anzeige, Frage und Antwort zu kennen. Sie nennen auch, was ein Fremder nicht
-einordnen kann, etwa eine Zahl ohne Bezug. Passen die Nummern nicht, sind
-Fassungen oder Absichten gleich, steht das Zitat nicht in der Anzeige oder ist
-eine Lesung unbrauchbar (Kennung fehlt, doppelt oder unbekannt, Zitat leer
-oder nicht in der Fassung), antwortet die Rolle einmal erneut;
-danach hält der Lauf mit Fehler.
+Hast du eine Frage mit eigenem Text beantwortet oder zu einem Vorschlag einen
+Einwand genannt, stimmt der Lauf die Antwort mit dir ab, bevor geschrieben
+wird. Eine frische Sitzung des Auswählers nennt Fehlendes und legt zwei
+Fassungen in ein bis zwei Sätzen vor, je mit eigener Absicht: was der Leser
+für diese Stelle über dich schließen soll. Zu jeder Fassung zitiert sie
+wörtlich die Anforderung oder Aufgabe der Anzeige, der die Fassung dient.
+Deine Antwort ist dabei Auskunft, kein Wortlaut. Zu einem Einwand nennt sie
+zuerst, was er am Vorschlag bemängelt, und je Fassung, wie sie es behebt.
+
+Fassungen zu einem Einwand prüft danach der `letter_checker` in frischer
+Sitzung. Er kennt Frage, Vorschlag und Einwand, nicht aber, wie der Auswähler
+ihn verstanden hat, und urteilt je Fassung: Sagt sie den Einwand oder seine
+Verneinung aus, oder behält sie das Bemängelte? Ein Treffer geht einmal je
+Abstimmung mit Zitat und Grund an den Auswähler zurück, der neue Fassungen
+vorlegt; bleibt danach einer, hält der Lauf nicht mit Fehler, sondern der Halt
+nennt ihn an der Fassung. Fehlt in der Prüfung eine Kennung, ist sie doppelt
+oder unbekannt oder steht ein Zitat nicht in der Fassung, antwortet die Rolle
+einmal erneut; danach hält der Lauf mit Fehler.
+
+Danach lesen zwei frische Sitzungen des Lesers ohne Vorwissen die Fassungen,
+ohne Absicht, Zitat der Anzeige, Frage, Antwort und Einwand zu kennen. Sie
+nennen auch, was ein Fremder nicht einordnen kann, etwa eine Zahl ohne Bezug.
+Passen die Nummern nicht, fehlt zu einem Einwand eine Angabe, sind Fassungen
+oder Absichten gleich, steht das Zitat nicht in der Anzeige oder ist eine
+Lesung unbrauchbar (Kennung fehlt, doppelt oder unbekannt, Zitat leer oder
+nicht in der Fassung), antwortet die Rolle einmal erneut; danach hält der Lauf
+mit Fehler.
 
 Der zweite Halt (`pre_wording`) ist kurz. Je Frage zeigt er Nummer, Art und
-was fehlt, dann je Fassung:
+was fehlt, zu einem Einwand auch „Dein Einwand:“, „So verstanden:“ und je
+Fassung „Fassung N behebt es so:“. Hat der Lauf den Einwand falsch verstanden,
+setze mit `text` deinen Wortlaut ein. Dann folgt je Fassung:
 
 - den Wortlaut und das Zitat der Anzeige;
+- „Einwand nicht behoben:“ mit Zitat und Grund, wenn die Prüfung nach der
+  Rückgabe noch einen Treffer hat;
 - je Leser eine Zeile: weiterlesen oder weglegen und was er schließt;
 - „Nicht einzuordnen:“ mit den Stellen, die einer der Leser nicht einordnen
   kann; ohne solche Stelle fehlt die Zeile;
 - „Beide lesen weiter“, „Beide legen weg“ oder „Uneinig“.
 
 Alles Übrige steht in `ausgabe/abstimmung.md` im Arbeitsordner: Frage, deine
-Antwort und je Fassung die Absicht und beide Lesungen vollständig, auch mit
+Antwort (zu einem Einwand Vorschlag, Einwand, sein Verständnis und offene
+Treffer) und je Fassung die Absicht und beide Lesungen vollständig, auch mit
 Zweck und ausschlaggebender Stelle. Das Programm schreibt die Datei vor dem
-Halt; sie ist nur zum Lesen, kein Schritt liest sie. Ohne eigenen Text
-entsteht sie nicht.
+Halt; sie ist nur zum Lesen, kein Schritt liest sie. Ohne eigenen Text und
+ohne Einwand entsteht sie nicht.
 
 Die Leser sind Modelle und ihre Lesungen nur Auskunft: Du
 kannst jede Fassung wählen. Du entscheidest zu jeder gezeigten Nummer:
@@ -417,17 +447,21 @@ ki-dev -f bewerbung.toml resume 0001 --answer '{"event": "answered", "answers": 
 
 `version` (1 oder 2) wählt die Fassung, `text` ersetzt beide ohne weitere
 Lesung, `omit` lässt die Frage weg. Fehlt eine Nummer oder gibt es sie oder
-die Fassung nicht, schreibt der Lauf nichts und fragt erneut. Gewählte Vorschläge und weggelassene Fragen brauchen keine
-Abstimmung; ohne eigenen Text gibt es keinen zweiten Halt.
+die Fassung nicht, schreibt der Lauf nichts und fragt erneut. Vorschläge ohne
+Einwand und weggelassene Fragen brauchen keine Abstimmung; ohne eigenen Text
+und ohne Einwand gibt es keinen zweiten Halt.
 
 Abgelegt wird erst nach dem letzten Halt. Die Antworten gehen an Schreiber und
-Korrektor, zu eigenem Text als bestätigte Fassung, gelten so im Lauf als
-bestätigte Angaben und liegen unter `DATENORDNER/antworten/NNNN.yaml` mit
-`kind`, `question`, `answer`, `title` und zu eigenem Text `wording`. Der Startbefehl kopiert `antworten/*.yaml` ohne abgelehnte Aussagen nach `eingabe/antworten/`;
-die nächste Bewerbung schlägt eine passende Antwort als erste vor. Nach einer
-Korrektur der Auswahl oder einem Hinweis fragt der Lauf nicht erneut. Ohne
-Anschreiben und bei `revise --nur-pruefen` oder `--brief` gibt es keine
-Vorabfragen.
+Korrektor, zu eigenem Text und Einwand als bestätigte Fassung, gelten so im
+Lauf als bestätigte Angaben und liegen unter `DATENORDNER/antworten/NNNN.yaml`
+mit `kind`, `question`, `answer`, `title` und zu eigenem Text `wording`. Zu
+einem Einwand steht in `answer` nur die bestätigte Fassung, weder der
+bemängelte Vorschlag noch der Einwand; so kommt beides in der nächsten
+Bewerbung nicht zurück. Der Startbefehl kopiert `antworten/*.yaml` ohne
+abgelehnte Aussagen nach `eingabe/antworten/`; die nächste Bewerbung schlägt
+eine passende Antwort als erste vor. Nach einer Korrektur der Auswahl oder
+einem Hinweis fragt der Lauf nicht erneut. Ohne Anschreiben und bei `revise
+--nur-pruefen` oder `--brief` gibt es keine Vorabfragen.
 
 **Frage des Schreibers.** Fehlt dem Schreiber eine Tatsache über dich, nimmt
 er sie nicht an, sondern fragt: Er antwortet mit dem Ereignis `question`

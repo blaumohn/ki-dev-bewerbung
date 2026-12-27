@@ -12,6 +12,7 @@ import yaml
 
 from .block_teile import befundliste
 from .block_teile import indented as _indented
+from .concerns import open_hit_lines, short_concern_lines
 from .quotes import normalized
 from .wording_reads import short_reading_lines
 from .wordings import missing_text
@@ -98,12 +99,24 @@ def answers_to_tune(turn):
         if draft["answer"] is None:
             lines += ["", "Weggelassen; keine Abstimmung."]
             continue
-        label = (
-            "Eigener Text des Menschen, abzustimmen:" if draft["own"]
-            else "Gewählter Vorschlag; keine Abstimmung:"
-        )
-        lines += ["", label, "", *_indented(draft["answer"])]
+        lines += ["", _answer_label(draft), "", *_indented(draft["answer"])]
+        if "concern" in draft:
+            lines += ["", CONCERN_LABEL, "", *_indented(draft["concern"])]
     return lines
+
+
+CONCERN_LABEL = (
+    "Einwand des Menschen gegen diesen Vorschlag (Vorgabe an die Fassung, "
+    "keine Aussage über die Person):"
+)
+
+
+def _answer_label(draft):
+    if draft["own"]:
+        return "Eigener Text des Menschen, abzustimmen:"
+    if "concern" in draft:
+        return "Gewählter Vorschlag, mit Einwand abzustimmen:"
+    return "Gewählter Vorschlag; keine Abstimmung:"
 
 
 def wording_findings(turn):
@@ -114,25 +127,31 @@ def wording_findings(turn):
 
 
 def wording_proposals(turn):
-    """Je eigenem Text kurz beide Fassungen; das Übrige steht in der Datei.
+    """Je Antwort kurz beide Fassungen; das Übrige steht in der Datei.
 
+    Zu einem Einwand steht vor den Fassungen, wie der Ablauf ihn verstanden
+    hat, und an einer Fassung, wenn sie ihn nicht behebt. Läufe von vor der
+    Einwandprüfung haben kein ``concern_hits``.
     Jede Angabe ist eine Zeile mit Namen davor: Keine wird Überschrift.
     """
     rest = (
         "Frage, deine Antwort, Absichten und vollständige Lesungen: "
         f"{turn.data['wording_file']}"
     )
+    hits = turn.data.get("concern_hits") or []
     lines = ["", "## Abstimmung deiner Antworten", "", rest]
     for wording in turn.data["pre_wordings"]:
         draft = turn.data["pre_drafts"][wording["number"] - 1]
         lines += [
             "", f"Frage {wording['number']} ({draft['kind']})",
             f"Es fehlt: {normalized(missing_text(wording))}",
+            *short_concern_lines(wording, draft),
         ]
         for number, version in enumerate(wording["versions"], 1):
             lines += [
                 "", f"Fassung {number}: {normalized(version['wording'])}",
                 f"Anzeige: „{normalized(version['job_quote'])}“",
+                *open_hit_lines(version["id"], hits),
                 *short_reading_lines(
                     version["id"], turn.data["text_readings"]
                 ),

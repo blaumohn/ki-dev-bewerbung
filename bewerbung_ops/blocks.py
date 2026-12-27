@@ -21,6 +21,7 @@ from .claim_blocks import (
     struck_claims,
     unsupported_claims,
 )
+from .concerns import CONCERN_BLOCKS
 from .email import AUSGESCHLOSSEN
 from .findings_blocks import (
     confirmed_changes,
@@ -368,6 +369,7 @@ BLOCKS = {
     "wording_proposals": wording_proposals,
     "texts_to_read": texts_to_read,
     "reading_findings": reading_findings,
+    **CONCERN_BLOCKS,
     **TRANSLATION_BLOCKS,
 }
 

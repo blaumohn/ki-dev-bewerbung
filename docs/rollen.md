@@ -12,25 +12,25 @@ sieht nur, was sie braucht;
 
 - `auswaehler`: Stelle, die Liste der Lebenslauf-Fassungen und der
   Anschreiben-Bögen und, falls da, der
-  [Projektdateien](daten.md#projektdateien) und der
-  [offenen Aussagen](daten.md#aussagen-in-einer-bewerbung) mit Pfad und
-  Zeichenzahl, der Pfad des Schemas, die bestätigten Angaben,
-  dazu Befunde zur letzten Auswahl und nach einem Hinweis die letzte
-  Auswahl. Er liest gezielt: die gewählte Grundlage ganz, andere
-  Fassungen und Bögen nach eigenem Urteil, ohne nach Sprache
-  vorzufiltern. Er liest nur; die Shell (etwa Python und `jq` für
-  Listenpositionen) hat er nur im Container, sonst das Lesewerkzeug.
-  Seine Belege sind Werte der gebauten Fassung oder wörtliche Zitate aus
-  einer [Projektdatei](daten.md#projektdatei-als-beleg) mit Fundstelle.
-  Die Grenze von `--max-zeichen` gilt für seine Übergabe, die von
-  den Dateien nur die Liste enthält, dazu die Leitlinien. Zur
-  [Abstimmung](bedienung.md) eigener Antworten auf die Vorabfragen
-  bekommt er in frischer Sitzung dazu gebaute Fassung, Belege, bestätigte
-  Angaben, entschiedene Punkte und die Fragen mit Vorschlägen und
-  Antworten; er legt je eigener Antwort zwei Fassungen mit Absicht und Zitat der
-  Anzeige vor. Für Vorabfragen und Abstimmung bekommt er zu seinen
-  Leitlinien die des Schreibers, denn seine Sätze können wörtlich in den
-  Brief gehen.
+  [Projektdateien](daten.md#projektdateien) und der [offenen
+  Aussagen](daten.md#aussagen-in-einer-bewerbung) mit Pfad und Zeichenzahl,
+  der Pfad des Schemas, die bestätigten Angaben, dazu Befunde zur letzten
+  Auswahl und nach einem Hinweis die letzte Auswahl. Er liest gezielt: die
+  gewählte Grundlage ganz, andere Fassungen und Bögen nach eigenem Urteil,
+  ohne nach Sprache vorzufiltern. Er liest nur; die Shell (etwa Python und
+  `jq` für Listenpositionen) hat er nur im Container, sonst das Lesewerkzeug.
+  Seine Belege sind Werte der gebauten Fassung oder wörtliche Zitate aus einer
+  [Projektdatei](daten.md#projektdatei-als-beleg) mit Fundstelle. Die Grenze
+  von `--max-zeichen` gilt für seine Übergabe, die von den Dateien nur die
+  Liste enthält, dazu die Leitlinien. Zur [Abstimmung](bedienung.md) eigener
+  Antworten auf die Vorabfragen und gewählter Vorschläge mit Einwand bekommt
+  er in frischer Sitzung dazu gebaute Fassung, Belege, bestätigte Angaben,
+  entschiedene Punkte und die Fragen mit Vorschlägen und Antworten; er legt je
+  Antwort zwei Fassungen mit Absicht und Zitat der Anzeige vor. Ein Einwand
+  ist für ihn eine Vorgabe an die Fassung, keine Aussage über dich: Er nennt,
+  was der Einwand bemängelt (`criticized`) und wie jede Fassung es behebt
+  (`remedy`). Für Vorabfragen und Abstimmung bekommt er zu seinen Leitlinien
+  die des Schreibers, denn seine Sätze können wörtlich in den Brief gehen.
 - `schreiber`: Stelle, gewählten Bogen, Belege und gebaute Fassung,
   nach einem Befund der Ablage oder einem Hinweis (und in einem
   [nur prüfenden](bedienung.md#nur-prüfen-ohne-neuen-entwurf) Lauf) auch den letzten Brief.
@@ -90,7 +90,14 @@ sieht nur, was sie braucht;
   einzeln mit `yes` oder `no` und zitiert bei `yes` die Stelle wörtlich aus
   einem Platz des Briefs oder aus der gebauten Fassung; er ändert und
   schlägt nichts vor. Er sieht nur `id` und Frage, nicht welche Antwort
-  ein Alarm ist.
+  ein Alarm ist. In der Abstimmung prüft er, nur wenn du zu einem Vorschlag
+  einen Einwand nennst, vor den Lesungen in eigener frischer Sitzung die
+  Fassungen dazu. Er sieht dort nur Frage, Vorschlag, Einwand und Fassungen
+  mit Kennung, bei einer Neufrage die Befunde zu seiner letzten Antwort, nicht
+  `criticized`, `remedy` und Absicht. Je Fassung urteilt er `clear`,
+  `repeats_concern` (sie sagt den Einwand oder seine Verneinung aus) oder
+  `keeps_fault` (das Bemängelte steht noch da oder wird nahegelegt), bei einem
+  Treffer mit Zitat und Grund.
 - `blind_reader`: Stelle, das zusammengesetzte Anschreiben wie an der
   Freigabe und die gebaute Fassung, dazu die offenen Fragen aus
   `bewerbung_ops/blind_questions.yaml`, jedes Mal in frischer Sitzung. Er
@@ -101,7 +108,8 @@ sieht nur, was sie braucht;
   Schreiber. In der Abstimmung liest er zweimal, je in frischer Sitzung, nur
   die Stelle und die Fassungen mit Kennung (`1a`, `1b`, `2a` …), bei einer
   Neufrage dazu die Befunde zu seiner letzten Antwort. Er sieht dort weder
-  Absicht, Zitat der Anzeige, Vorabfrage, deine Antwort und Fehlendes noch
+  Absicht, Zitat der Anzeige, Vorabfrage, deine Antwort, deinen Einwand,
+  `criticized`, `remedy` und Fehlendes noch
   die andere Lesung. Mit
   [`rat lesung`](bedienung.md#lesung) liest er ebenso zweimal den fertigen
   Brief einer Bewerbung: nur die Stelle und die Absätze mit Kennung (`A1`,
@@ -343,9 +351,11 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
   Leser ohne Vorwissen); ohne Anschreiben 2 (Auswahl, Prüfer);
 - die Vorabfragen: 1 je Lauf mit Anschreiben (Auswähler), bei ungültiger
   Fundstelle 2;
-- die Abstimmung: 3 je Lauf mit eigenem Text zu einer Vorabfrage
-  (Auswähler, zweimal Leser ohne Vorwissen), jede Neufrage nach einer
-  unbrauchbaren Antwort 1; ohne eigenen Text 0;
+- die Abstimmung: 3 je Lauf mit eigenem Text oder Einwand zu einer Vorabfrage
+  (Auswähler, zweimal Leser ohne Vorwissen), mit mindestens einem Einwand 1
+  mehr (Brief-Leser), nach einem Treffer der Einwandprüfung einmal 2 mehr
+  (Auswähler, Brief-Leser), jede Neufrage nach einer unbrauchbaren Antwort,
+  auch der Einwandprüfung, 1; ohne eigenen Text und ohne Einwand 0;
 - jede Korrekturrunde des Prüfers: 2 (Schreiber oder Korrektor, Prüfer);
   die beiden Leser ruft erst die Prüfung ohne Befund;
 - ein Alarm der Fragenliste: eine Korrektur, also 3 mehr (Schreiber,
@@ -378,7 +388,8 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
   die nachbessert.
 
 Ein Lauf mit einer Korrekturrunde des Prüfers, einer des Lesers und einem
-Hinweis braucht also 5 + 1 + 2 + 4 + 5 = 17 Aufrufe, mit Abstimmung 20.
+Hinweis braucht also 5 + 1 + 2 + 4 + 5 = 17 Aufrufe, mit Abstimmung 20
+(mit Einwand 21, nach einem Treffer 23).
 `beispiele/profil.toml` setzt 19 und lässt so Reserve für zwei
 Fehlschläge, etwa einen Ersetzungsfehler und einen Befund der Ablage; die
 Abstimmung ist darin nicht enthalten.

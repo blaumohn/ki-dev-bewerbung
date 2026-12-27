@@ -2,19 +2,23 @@ Vor dem Schreiben braucht der Brief dein Urteil. Unten steht jede Frage mit
 Nummer, dazu Vorschläge mit Nummer und dem Wert an ihrer Fundstelle.
 
 Beantworte jede Frage mit der Nummer eines Vorschlags oder mit eigenem Text
-(Stichworte genügen). Eine Frage, die du nicht nennst, gilt als weggelassen:
+(Stichworte genügen). Ist an einem Vorschlag etwas falsch, unklar oder zu eng,
+wähle ihn und nenne das in concern: Der Einwand sagt, was die Fassung nicht
+enthalten oder nahelegen darf, und steht selbst nicht im Brief. Eine Frage, die du nicht nennst, gilt als weggelassen:
 Der Brief sagt dazu nichts, ohne Antwort zur Motivation nennt er keinen
-Grund. Zu eigenem Text bekommst du zuerst ein Urteil und eine Fassung, die du
-bestätigst, änderst oder weglässt. Jede Antwort, zu eigenem Text die
-bestätigte Fassung, gilt in diesem Lauf als bestätigte Angabe; das Paket legt
+Grund. Zu eigenem Text und zu einem Einwand bekommst du zuerst zwei Fassungen
+und bestätigst eine, änderst sie oder lässt die Frage weg. Jede Antwort, zu
+eigenem Text und Einwand die bestätigte Fassung, gilt in diesem Lauf als bestätigte Angabe; das Paket legt
 sie im Datenordner unter antworten/ ab und schlägt sie dir bei der nächsten
 Bewerbung wieder vor.
 
 Antworte mit genau einem JSON-Objekt, etwa:
 - {"event": "answered", "answers": [{"number": 1, "suggestion": 2}, {"number": 2, "text": "…"}]}
   wählt zu Frage 1 den Vorschlag 2 und beantwortet Frage 2 selbst
+- {"event": "answered", "answers": [{"number": 1, "suggestion": 2, "concern": "…"}]}
+  wählt zu Frage 1 den Vorschlag 2 und nennt, was daran nicht stimmt
 - {"event": "answered", "answers": []} lässt alle Fragen weg
 
 Jede Nummer ist eine ganze Zahl ab 1; eine Fragenummer steht höchstens
-einmal in der Liste. Nennst du eine Nummer, die es nicht gibt, fragt der Lauf
+einmal in der Liste. concern gibt es nur zu einem Vorschlag. Nennst du eine Nummer, die es nicht gibt, fragt der Lauf
 erneut.

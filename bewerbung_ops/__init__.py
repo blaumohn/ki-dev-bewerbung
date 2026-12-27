@@ -16,6 +16,7 @@ from .auswahl import (
     karten_ohne_sprache,
 )
 from .blind_read import evaluate_blind_read as evaluate_blind_read
+from .concerns import check_concerns as check_concerns
 from .confirmation import confirm_named as confirm_named
 from .confirmation import release as release
 from .corrections import KEINE_AENDERUNG as KEINE_AENDERUNG

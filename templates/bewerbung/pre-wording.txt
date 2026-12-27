@@ -1,6 +1,11 @@
-Zu jeder eigenen Antwort stehen unten zwei Fassungen, gelesen von zwei Lesern
-ohne Vorwissen. Die Leser sind Modelle, keine Menschen; ihre Lesungen sind
+Zu jeder eigenen Antwort und jedem Vorschlag mit Einwand stehen unten zwei
+Fassungen, gelesen von zwei Lesern ohne Vorwissen. Die Leser sind Modelle, keine Menschen; ihre Lesungen sind
 Auskunft. Du entscheidest und kannst jede Fassung wählen.
+
+Zu einem Einwand steht vor den Fassungen, wie der Ablauf ihn verstanden hat und
+wie jede Fassung ihn behebt; „Einwand nicht behoben“ nennt eine Stelle, die
+ihn noch verletzt. Ist er falsch verstanden, setze mit text deinen eigenen
+Wortlaut ein.
 
 Antworte mit genau einem JSON-Objekt, jede Nummer genau einmal, etwa:
 - {"event": "answered", "answers": [{"number": 1, "version": 2}]}

@@ -3,8 +3,9 @@
 Eine frische Sitzung des Auswählers schlägt Fragen mit Antworten aus den
 Daten des Menschen vor (``proposal``). ``question_gate`` lässt das je Lauf
 einmal zu, ``check_suggestions`` prüft die Fundstellen, ``store_answers``
-nimmt die Antworten des Menschen an. Eigener Text geht zuerst in die
-Abstimmung (``wordings``); ``store_drafts`` legt unter ``antworten/`` ab.
+nimmt die Antworten des Menschen an. Eigener Text und ein Vorschlag mit
+Einwand gehen zuerst in die Abstimmung (``wordings``); ``store_drafts`` legt
+unter ``antworten/`` ab.
 """
 
 from pathlib import Path
@@ -39,7 +40,8 @@ ANSWERS_SCHEMA = {
             },
             "question": _TEXT,
             "answer": _TEXT,
-            # Die bestätigte Fassung zu eigenem Text.
+            # Die bestätigte Fassung zu eigenem Text; zu einem Einwand
+            # steht sie in ``answer``.
             "wording": _TEXT,
             "title": {
                 "type": ["string", "null"], "minLength": 1,
@@ -186,11 +188,11 @@ def _source_message(kind, suggestion):
 def store_answers(context):
     """Die Antworten des Menschen annehmen.
 
-    Je Frage nennt eine Antwort die Nummer eines Vorschlags oder einen
-    eigenen Text; eine nicht genannte Frage gilt als weggelassen
+    Je Frage nennt eine Antwort die Nummer eines Vorschlags, dazu auf Wunsch
+    einen Einwand (``concern``), oder einen eigenen Text; eine nicht genannte Frage gilt als weggelassen
     (``answer`` ``None``). Eine unbekannte, doppelte oder nicht ganzzahlige
-    Nummer ist ``unclear``, und nichts wird geschrieben. Mit eigenem Text ist
-    das Ereignis ``tune``: Die Antworten stehen als ``pre_drafts`` für die
+    Nummer ist ``unclear``, und nichts wird geschrieben. Mit eigenem Text
+    oder Einwand (``needs_tuning``) ist das Ereignis ``tune``: Die Antworten stehen als ``pre_drafts`` für die
     Abstimmung bereit, abgelegt wird noch nichts. Sonst legt
     ``store_drafts`` sie ab (``done``).
     """
@@ -200,6 +202,7 @@ def store_answers(context):
         "pre_answers": data["pre_answers"],
         "confirmed_claims": data["confirmed_claims"],
         "pre_drafts": [], "wording_findings": [], "wording_rejections": 0,
+        "concern_returns": 0,
     }
     problem = _number_problem(questions, answers)
     if problem:
@@ -208,17 +211,25 @@ def store_answers(context):
         }
     drafts = _drafts(questions, answers)
     pending.update(pre_drafts=drafts, pre_answer_findings=[])
-    if any(draft["own"] for draft in drafts):
+    if any(needs_tuning(draft) for draft in drafts):
         return {**pending, "event": "tune"}
     return {**pending, **store_drafts(data, drafts), "event": "done"}
 
 
 def _drafts(questions, answers):
-    """Je Frage die Antwort; ``own`` heißt eigener Text des Menschen."""
+    """Je Frage die Antwort; ``own`` heißt eigener Text des Menschen.
+
+    ``concern`` steht nur da, wenn der Mensch zum Vorschlag einen Einwand
+    nennt.
+    """
     given = {a["number"]: a for a in answers}
     drafts = []
     for number, question in enumerate(questions, 1):
         answer = given.get(number)
+        concern = (
+            {"concern": answer["concern"]}
+            if answer is not None and "concern" in answer else {}
+        )
         drafts.append({
             "kind": question["kind"], "question": question["text"],
             "answer": (
@@ -226,15 +237,22 @@ def _drafts(questions, answers):
             ),
             "wording": None,
             "own": answer is not None and "text" in answer,
+            **concern,
         })
     return drafts
+
+
+def needs_tuning(draft):
+    """Ob die Antwort in die Abstimmung geht: eigener Text oder Einwand."""
+    return draft["own"] or "concern" in draft
 
 
 def store_drafts(data, drafts):
     """Die Antworten ablegen und je Frage für den Lauf festhalten.
 
     ``answers_file`` bekommt je beantworteter Frage die Antwort, zu eigenem
-    Text auch die bestätigte Fassung (``wording``). Für den Lauf zählt die
+    Text auch die bestätigte Fassung (``wording``), zu einem Vorschlag mit
+    Einwand nur sie (``_entry``). Für den Lauf zählt die
     Fassung, ohne eine die Antwort: Sie steht in ``pre_answers`` und gilt
     als bestätigte Angabe. ``confirmed`` sagt, ob sie Wortlaut für den Brief
     ist: eine bestätigte Fassung oder ein gewählter Vorschlag. Eine freie
@@ -260,6 +278,17 @@ def store_drafts(data, drafts):
 
 
 def _entry(draft):
+    """Der Eintrag für ``answers_file``.
+
+    Zu einem Einwand steht nur der bestätigte Text da: Der bemängelte
+    Vorschlag und der Einwand kämen sonst in der nächsten Bewerbung als
+    frühere Antwort zurück.
+    """
+    if "concern" in draft:
+        return {
+            "kind": draft["kind"], "question": draft["question"],
+            "answer": draft["wording"],
+        }
     entry = {key: draft[key] for key in ("kind", "question", "answer")}
     if draft["wording"] is not None:
         entry["wording"] = draft["wording"]
@@ -271,7 +300,7 @@ def _final_text(draft):
 
 
 def _confirmed(draft):
-    """Bestätigter Wortlaut: Fassung zu eigenem Text oder gewählter Vorschlag."""
+    """Bestätigter Wortlaut: gewählte Fassung oder gewählter Vorschlag."""
     if draft["answer"] is None:
         return False
     return draft["wording"] is not None or not draft["own"]

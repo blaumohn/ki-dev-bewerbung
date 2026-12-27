@@ -1,15 +1,18 @@
-"""Abstimmung eigener Antworten auf die Vorabfragen; ohne KI.
+"""Abstimmung der Antworten auf die Vorabfragen; ohne KI.
 
-Eine frische Sitzung des Auswählers legt zu jedem eigenen Text zwei
-Fassungen mit verschiedener Absicht vor (``wordings``). ``check_wordings``
-prüft sie und gibt sie ohne Absicht zum Lesen (``wording_reads``),
+Eine frische Sitzung des Auswählers legt zu jedem eigenen Text und jedem
+Vorschlag mit Einwand zwei Fassungen mit verschiedener Absicht vor
+(``wordings``). ``check_wordings`` prüft sie; Fassungen zu einem Einwand
+liest zuerst die Einwandprüfung (``concerns``). Danach gehen alle ohne
+Absicht zum Lesen (``wording_reads``),
 ``wording_record`` schreibt sie mit den Lesungen für den Menschen auf,
 ``store_wordings`` nimmt die Wahl des Menschen an und legt ab. Es gibt nur
 eine Runde.
 """
 
+from .concerns import concern_problems
 from .confirmation import check_numbers
-from .pre_questions import store_drafts
+from .pre_questions import needs_tuning, store_drafts
 from .quotes import normalized, quoted_in
 
 VERSIONS = 2
@@ -17,15 +20,19 @@ NOTHING_MISSING = "nichts"
 
 
 def check_wordings(context):
-    """Jeder eigene Text braucht genau einen Eintrag mit zwei Fassungen.
+    """Jede abzustimmende Antwort braucht einen Eintrag mit zwei Fassungen.
+
+    Abzustimmen sind eigener Text und ein Vorschlag mit Einwand; zu einem
+    Einwand gehören ``criticized`` und je Fassung ``remedy``.
 
     Fassungen und Absichten eines Eintrags sind verschieden, und jedes
     ``job_quote`` steht wörtlich in der Stelle. Passt die erste
     Antwort der Rolle nicht, ist das Ereignis ``rejected``, und sie antwortet
     einmal erneut; passt auch die zweite nicht, bricht der Lauf mit
-    ``ValueError`` ab. Sonst (``done``) steht in ``pre_wordings`` je eigenem
-    Text ein Eintrag, nach Nummer sortiert, jede Fassung mit Kennung; die
-    Lesungen beginnen neu mit ``texts_to_read``.
+    ``ValueError`` ab. Sonst (``done``, mit einem Einwand ``with_concern``)
+    steht in ``pre_wordings`` je Antwort ein Eintrag, nach Nummer sortiert,
+    jede Fassung mit Kennung; die Lesungen beginnen neu mit
+    ``texts_to_read``, die Einwandprüfung ohne Treffer und Befunde.
     """
     data = context.inputs
     wordings, rejections = data["wordings"], data["wording_rejections"]
@@ -38,7 +45,7 @@ def check_wordings(context):
         )
     accepted = [] if problems else _with_ids(wordings)
     return {
-        "event": "rejected" if problems else "done",
+        "event": _event_after_check(problems, data["pre_drafts"]),
         "pre_wordings": accepted,
         "wording_findings": problems,
         "wording_rejections": 1 if problems else rejections,
@@ -47,13 +54,23 @@ def check_wordings(context):
             for wording in accepted for version in wording["versions"]
         ],
         "text_readings": [], "reading_findings": [], "reading_rejections": 0,
+        "concern_hits": [], "concern_check_findings": [],
+        "concern_check_rejections": 0,
     }
 
 
+def _event_after_check(problems, drafts):
+    if problems:
+        return "rejected"
+    has_concern = any("concern" in draft for draft in drafts)
+    return "with_concern" if has_concern else "done"
+
+
 def _wording_problems(wordings, drafts, job):
-    """Meldungen zu Nummern, gleichen Texten und Zitaten der Anzeige."""
+    """Meldungen zu Nummern, Einwänden, gleichen Texten und Zitaten."""
     coverage = _coverage_problem([w["number"] for w in wordings], drafts)
     problems = [coverage] if coverage else []
+    problems += concern_problems(wordings, drafts)
     for wording in wordings:
         for key, name in (("wording", "Fassungen"), ("intent", "Absichten")):
             texts = {normalized(v[key]) for v in wording["versions"]}
@@ -118,12 +135,12 @@ def store_wordings(context):
 
 
 def _coverage_problem(numbers, drafts):
-    """Meldung, wenn ``numbers`` nicht genau die eigenen Texte trifft."""
+    """Meldung, wenn ``numbers`` nicht genau die abzustimmenden trifft."""
     problem = check_numbers(numbers, len(drafts), "Frage(n)")
     if problem:
         return problem
-    own = {n for n, draft in enumerate(drafts, 1) if draft["own"]}
-    unknown, missing = set(numbers) - own, own - set(numbers)
+    to_tune = {n for n, draft in enumerate(drafts, 1) if needs_tuning(draft)}
+    unknown, missing = set(numbers) - to_tune, to_tune - set(numbers)
     problems = []
     if unknown:
         problems.append(f"Zu {_named(unknown)} gibt es keine Abstimmung.")

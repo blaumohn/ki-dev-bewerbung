@@ -6,6 +6,7 @@ liest sie.
 """
 
 from .block_teile import indented
+from .concerns import open_hit_lines
 from .store import ABSTIMMUNG_DATEI, AUSGABE_ORDNER, abstimmung_schreiben
 from .wording_reads import reading_lines
 from .wordings import missing_text
@@ -25,6 +26,7 @@ def record_wordings(context):
             lines += [
                 "", f"### Frage {wording['number']}, Fassung {number}",
                 *_version_lines(version),
+                *_open_hits(version["id"], data["concern_hits"]),
                 *reading_lines(version["id"], data["text_readings"]),
             ]
     abstimmung_schreiben(context.workdir, "\n".join(lines) + "\n")
@@ -38,14 +40,35 @@ def _question_lines(wording, draft):
     return [
         "", f"## Frage {wording['number']} ({draft['kind']})",
         "", *indented(draft["question"]),
-        "", "Deine Antwort:", "", *indented(draft["answer"]),
+        *_answer_lines(draft),
         "", "Es fehlt:", "", *indented(missing_text(wording)),
+        *_optional("So verstanden:", wording, "criticized"),
     ]
+
+
+def _answer_lines(draft):
+    """Die Antwort; zu einem Einwand der Vorschlag und der Einwand."""
+    label = "Gewählter Vorschlag:" if "concern" in draft else "Deine Antwort:"
+    return [
+        "", label, "", *indented(draft["answer"]),
+        *_optional("Dein Einwand:", draft, "concern"),
+    ]
+
+
+def _optional(label, entry, key):
+    """Die Angabe mit Namen; nur zu einem Einwand gibt es sie."""
+    return ["", label, "", *indented(entry[key])] if key in entry else []
+
+
+def _open_hits(version_id, hits):
+    lines = open_hit_lines(version_id, hits)
+    return ["", *lines] if lines else []
 
 
 def _version_lines(version):
     return [
         "", "Absicht:", "", *indented(version["intent"]),
         "", "Stelle der Anzeige:", "", *indented(version["job_quote"]),
+        *_optional("Behebt den Einwand so:", version, "remedy"),
         "", "Wortlaut:", "", *indented(version["wording"]),
     ]

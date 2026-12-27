@@ -74,12 +74,18 @@
 # sonst nennt sie nur die Restliste mit state text_changed.
 # Vor dem ersten Brief eines Laufs schlägt eine frische Sitzung des
 # Auswählers bis zu drei Fragen mit Antworten aus den Daten vor; der Mensch
-# wählt, schreibt selbst oder lässt weg. Zu eigenem Text legt eine weitere
+# wählt, auch mit einem Einwand gegen den Vorschlag (concern), schreibt selbst
+# oder lässt weg. Zu eigenem Text und zu jedem Einwand legt eine weitere
 # frische Sitzung des Auswählers zwei Fassungen mit verschiedener Absicht
-# vor; zwei frische Sitzungen von blind_reader lesen sie ohne Absicht und
-# Antwort. Der Mensch sieht beide Lesungen als Auskunft und wählt, ändert
-# oder lässt weg (eine Runde). Danach gehen die
-# Antworten an den Schreiber und nach antworten/ im Datenordner.
+# vor. Ein Einwand ist eine Vorgabe an die Fassung, keine Aussage über die
+# Person: Der Auswähler nennt, was er bemängelt (criticized) und wie jede
+# Fassung es behebt (remedy), und eine frische Sitzung von letter_checker
+# prüft vor den Lesungen, ob eine Fassung ihn aussagt oder das Bemängelte
+# behält. Ein Treffer geht einmal je Abstimmung an den Auswähler zurück,
+# danach nennt ihn der Halt an der Fassung. Zwei frische Sitzungen von
+# blind_reader lesen die Fassungen ohne Absicht, Antwort und Einwand. Der
+# Mensch sieht beide Lesungen als Auskunft und wählt, ändert oder lässt weg
+# (eine Runde). Danach gehen die Antworten an den Schreiber und nach antworten/ im Datenordner.
 # Fehlt der Sprache der Bewerbung ein Text (Sprachkarte ohne Text der
 # Sprache und ohne default; Bogen, wenn es zur Sprache keinen gibt, und
 # seine Bausteine), übersetzt nach der Ablage der Auswahl einmal die Rolle
@@ -100,11 +106,11 @@ events = [
   "gemerkt", "brief_aendern", "no_letter", "unclear", "question", "ask_human", "limit_reached", "answered",
   "with_letter", "revise", "select", "check_only", "keep_letter", "rejected",
   "gave_up", "ask_first", "skip_questions", "tune", "recheck", "translate",
-  "read_again",
+  "read_again", "with_concern",
 ]
 operations = [
   "question_gate", "check_suggestions", "store_answers",
-  "check_wordings", "check_readings", "record_wordings", "store_wordings",
+  "check_wordings", "check_concerns", "check_readings", "record_wordings", "store_wordings",
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
   "merken", "remember_letter_hint", "release", "confirm_named", "check_questions", "answer_questions", "turn", "ask",
   "letter_gate", "evaluate_letter_check", "load_previous",
@@ -124,7 +130,8 @@ context = [
   "job_title", "leitlinien", "earlier_answers", "suggestion_findings",
   "proposed_questions", "pre_answer_findings", "pre_answers",
   "answers_to_tune", "wording_findings", "wording_proposals",
-  "texts_to_read", "reading_findings",
+  "texts_to_read", "reading_findings", "concerns_to_check",
+  "concern_check_findings",
   "struck_claims", "translation_request", "translation_findings",
   "translations", "phrase_notice", "language_source",
 ]
@@ -389,8 +396,9 @@ output.suggestion_findings = ["suggestion_findings"]
 output.suggestion_rejections = ["suggestion_rejections"]
 events = ["done", "rejected"]
 
-# Nimmt die Antworten des Menschen an. Mit eigenem Text tune: erst die
-# Abstimmung, abgelegt wird noch nichts. Sonst legt sie in answers_file ab;
+# Nimmt die Antworten des Menschen an. Mit eigenem Text oder einem Einwand
+# gegen einen Vorschlag tune: erst die Abstimmung, abgelegt wird noch nichts;
+# concern_returns beginnt bei 0. Sonst legt sie in answers_file ab;
 # die Antworten gelten im Lauf als bestätigte Angaben. Eine unbekannte oder
 # doppelte Nummer ist unclear.
 [op.store_answers]
@@ -405,11 +413,15 @@ output.confirmed_claims = ["confirmed_claims"]
 output.pre_drafts = ["pre_drafts"]
 output.wording_findings = ["wording_findings"]
 output.wording_rejections = ["wording_rejections"]
+output.concern_returns = ["concern_returns"]
 events = ["done", "tune", "unclear"]
 
-# Je eigenem Text genau ein Eintrag mit zwei verschiedenen Fassungen und
-# Absichten; jedes job_quote wörtlich aus stelle. Beim ersten Fehler rejected: Die Rolle antwortet einmal erneut;
-# beim zweiten hält der Lauf mit Fehler.
+# Je eigenem Text und je Vorschlag mit Einwand genau ein Eintrag mit zwei
+# verschiedenen Fassungen und Absichten; jedes job_quote wörtlich aus stelle,
+# criticized und remedy genau zu einem Einwand. Beim ersten Fehler rejected:
+# Die Rolle antwortet einmal erneut; beim zweiten hält der Lauf mit Fehler.
+# with_concern statt done: Mindestens eine Antwort hat einen Einwand, die
+# Einwandprüfung liest zuerst.
 [op.check_wordings]
 do = "check_wordings"
 input = ["wordings", "pre_drafts", "stelle", "wording_rejections"]
@@ -420,7 +432,29 @@ output.texts_to_read = ["texts_to_read"]
 output.text_readings = ["text_readings"]
 output.reading_findings = ["reading_findings"]
 output.reading_rejections = ["reading_rejections"]
-events = ["done", "rejected"]
+output.concern_hits = ["concern_hits"]
+output.concern_check_findings = ["concern_check_findings"]
+output.concern_check_rejections = ["concern_check_rejections"]
+events = ["done", "with_concern", "rejected"]
+
+# Je Fassung zu einem Einwand genau ein Urteil, das Zitat eines Treffers
+# wörtlich aus ihr. Beim ersten Fehler recheck, beim zweiten hält der Lauf mit
+# Fehler. Treffer gehen einmal je Abstimmung an den Auswähler zurück
+# (rejected, concern_returns 1; wording_rejections beginnt wieder bei 0).
+# Danach done: Übrige Treffer nennt concern_hits für den Halt.
+[op.check_concerns]
+do = "check_concerns"
+input = [
+  "concern_checks", "pre_drafts", "pre_wordings", "wording_rejections",
+  "concern_returns", "concern_check_rejections",
+]
+output.wording_findings = ["wording_findings"]
+output.concern_hits = ["concern_hits"]
+output.concern_check_findings = ["concern_check_findings"]
+output.wording_rejections = ["wording_rejections"]
+output.concern_returns = ["concern_returns"]
+output.concern_check_rejections = ["concern_check_rejections"]
+events = ["done", "rejected", "recheck"]
 
 # Je Lesung jede Kennung genau einmal, jedes Zitat aus seinem Text. Beim
 # ersten Fehler je Lesung rejected, beim zweiten hält der Lauf mit Fehler.
@@ -433,17 +467,18 @@ output.reading_findings = ["reading_findings"]
 output.reading_rejections = ["reading_rejections"]
 events = ["done", "read_again", "rejected"]
 
-# Schreibt ausgabe/abstimmung.md: Fragen, Antworten, Fassungen und Lesungen
-# vollständig, nur zum Lesen für den Menschen; wording_file ist ihr Pfad im
+# Schreibt ausgabe/abstimmung.md: Fragen, Antworten, Einwände, Fassungen,
+# offene Treffer der Einwandprüfung und Lesungen vollständig, nur zum Lesen für den Menschen; wording_file ist ihr Pfad im
 # Arbeitsordner.
 [op.record_wordings]
 do = "record_wordings"
-input = ["pre_drafts", "pre_wordings", "text_readings"]
+input = ["pre_drafts", "pre_wordings", "text_readings", "concern_hits"]
 output.wording_file = ["wording_file"]
 events = ["done"]
 
 # Legt ab, was der Mensch gewählt oder geändert hat; die Fassung gilt im
-# Lauf als bestätigte Angabe. Jede Nummer der Abstimmung genau einmal,
+# Lauf als bestätigte Angabe. Zu einem Einwand legt sie nur die Fassung ab,
+# weder den Vorschlag noch den Einwand. Jede Nummer der Abstimmung genau einmal,
 # sonst unclear.
 [op.store_wordings]
 do = "store_wordings"
@@ -1066,8 +1101,8 @@ id = "pre_question"
 kind = "wait"
 actor = "Mensch"
 
-# Je Frage die Nummer eines Vorschlags oder ein eigener Text; eine nicht
-# genannte Frage ist weggelassen. Ob die Nummern passen, prüft store_answers.
+# Je Frage die Nummer eines Vorschlags, auf Wunsch mit einem Einwand dagegen
+# (concern), oder ein eigener Text; eine nicht genannte Frage ist weggelassen. Ob die Nummern passen, prüft store_answers.
 [[state.operation]]
 do = "ask"
 template = "pre-question"
@@ -1087,10 +1122,12 @@ type = "object"
 required = ["number"]
 additionalProperties = false
 oneOf = [{ required = ["suggestion"] }, { required = ["text"] }]
+dependentRequired = { concern = ["suggestion"] }
 
 [state.answer_schema.properties.answers.items.properties]
 number = { type = "integer", minimum = 1 }
 suggestion = { type = "integer", minimum = 1 }
+concern = { type = "string", minLength = 1, pattern = "\\S" }
 text = { type = "string", minLength = 1, pattern = "\\S" }
 
 [[state]]
@@ -1126,12 +1163,13 @@ confirmed_details = "einlesen"
 decided_points = "einlesen"
 pre_questions = "suggestion_check"
 pre_drafts = "pre_answering"
-wording_findings = { from = "wording_check", optional = true }
+wording_findings = { from = ["wording_check", "concern_read_check"], optional = true }
 fassung = "auswahl_ablage"
 sprache = "auswahl_ablage"
 vorschlag = ["auswahl", "previous", "release"]
 
-# Ob die Nummern zu den eigenen Texten passen, prüft check_wordings.
+# Ob die Nummern zu den abzustimmenden Antworten passen und ob criticized und
+# remedy genau zu einem Einwand dastehen, prüft check_wordings.
 [state.answer_schema]
 required = ["wordings"]
 
@@ -1147,6 +1185,7 @@ additionalProperties = false
 number = { type = "integer", minimum = 1 }
 # Leer, wenn nichts fehlt.
 missing = { type = "string" }
+criticized = { type = "string", minLength = 1, pattern = "\\S" }
 
 [state.answer_schema.properties.wordings.items.properties.versions]
 type = "array"
@@ -1163,11 +1202,61 @@ intent = { type = "string", minLength = 1, pattern = "\\S" }
 # Ob es in der Stelle steht und nicht leer ist, prüft check_wordings.
 job_quote = { type = "string" }
 wording = { type = "string", minLength = 1, pattern = "\\S" }
+remedy = { type = "string", minLength = 1, pattern = "\\S" }
 
 [[state]]
 id = "wording_check"
 kind = "work"
 operation = [{ do = "check_wordings", repeatable = true }]
+
+[[state]]
+id = "concern_read"
+kind = "work"
+actor = "Einwand-Prüfer"
+
+# Nur mit einem Einwand, vor den Lesungen, damit verworfene Fassungen keine
+# Lesung kosten. Die Rolle sieht Frage, Vorschlag, Einwand und Fassungen mit
+# Kennung, nicht criticized, remedy und intent: Sie urteilt selbst.
+[[state.operation]]
+do = "turn"
+role = "letter_checker"
+session = "fresh"
+template = "concern-check"
+context = [{ use = "concerns_to_check" }, { use = "concern_check_findings" }]
+[state.operation.input]
+pre_drafts = "pre_answering"
+pre_wordings = "wording_check"
+concern_check_findings = { from = "concern_read_check", optional = true }
+
+# Kennungen und Zitate prüft check_concerns.
+[state.answer_schema]
+required = ["concern_checks"]
+
+[state.answer_schema.properties.concern_checks]
+type = "array"
+
+[state.answer_schema.properties.concern_checks.items]
+type = "object"
+required = ["id", "verdict", "quote", "reason"]
+additionalProperties = false
+
+[state.answer_schema.properties.concern_checks.items.properties]
+id = { type = "string", minLength = 1 }
+verdict = { enum = ["clear", "repeats_concern", "keeps_fault"] }
+quote = { type = "string" }
+reason = { type = "string" }
+
+# Ein Treffer braucht einen Grund; er geht an Auswähler und Mensch.
+[state.answer_schema.properties.concern_checks.items.if]
+properties = { verdict = { enum = ["repeats_concern", "keeps_fault"] } }
+
+[state.answer_schema.properties.concern_checks.items.then]
+properties = { reason = { pattern = "\\S" } }
+
+[[state]]
+id = "concern_read_check"
+kind = "work"
+operation = [{ do = "check_concerns", repeatable = true }]
 
 [[state]]
 id = "wording_read"
@@ -1176,7 +1265,8 @@ actor = "Leser ohne Vorwissen"
 
 # Zweimal, je in frischer Sitzung. Der Leser sieht nur Stelle und Fassungen
 # mit Kennung: weder Absicht, Zitat der Anzeige (job_quote), Vorabfrage,
-# Antwort des Menschen und Fehlendes noch die andere Lesung.
+# Antwort und Einwand des Menschen, criticized, remedy und Fehlendes noch die
+# andere Lesung.
 [[state.operation]]
 do = "turn"
 role = "blind_reader"
@@ -1237,6 +1327,8 @@ pre_drafts = "pre_answering"
 pre_wordings = "wording_check"
 text_readings = "wording_read_check"
 wording_file = "wording_record"
+# Läufe von vor der Einwandprüfung haben es nicht.
+concern_hits = { from = ["wording_check", "concern_read_check"], optional = true }
 pre_answer_findings = { from = "wording_answering", optional = true }
 
 [state.answer_schema]
@@ -2030,7 +2122,7 @@ hint = "Nummer ungültig, erneut fragen"
 source = "pre_answering"
 event = "tune"
 target = "wording"
-hint = "Eigene Antwort abstimmen"
+hint = "Eigene Antwort oder Einwand abstimmen"
 
 [[transition]]
 source = "wording"
@@ -2041,7 +2133,36 @@ target = "wording_check"
 source = "wording_check"
 event = "rejected"
 target = "wording"
-hint = "Unpassende Nummern, gleiche Fassungen oder Zitat, einmal erneut"
+hint = "Unpassende Nummern, Angaben, Fassungen oder Zitat, einmal erneut"
+
+[[transition]]
+source = "wording_check"
+event = "with_concern"
+target = "concern_read"
+hint = "Fassungen zu einem Einwand prüfen"
+
+[[transition]]
+source = "concern_read"
+event = "done"
+target = "concern_read_check"
+
+[[transition]]
+source = "concern_read_check"
+event = "recheck"
+target = "concern_read"
+hint = "Unbrauchbare Einwandprüfung, einmal erneut"
+
+[[transition]]
+source = "concern_read_check"
+event = "rejected"
+target = "wording"
+hint = "Einwand nicht behoben, einmal je Abstimmung zurück"
+
+[[transition]]
+source = "concern_read_check"
+event = "done"
+target = "wording_read"
+hint = "Fassungen an den Leser ohne Vorwissen"
 
 [[transition]]
 source = "wording_check"

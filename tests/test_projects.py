@@ -7,6 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+from objekt_hilfen import ablegen, gespeichert
+from projekt_hilfen import projekt
 from test_start import Anwender, anwender  # noqa: F401  (Fixture)
 
 from bewerbung.projects import scan
@@ -56,9 +58,9 @@ def _committen(ordner, dateien, tag="2026-11-03"):
     )
 
 
-def _repo(ordner, dateien=None):
+def _repo(ordner, dateien=None, *optionen):
     ordner.mkdir(parents=True)
-    _git(ordner, "init", "--quiet")
+    _git(ordner, "init", "--quiet", *optionen)
     _committen(ordner, DATEIEN if dateien is None else dateien)
     return ordner
 
@@ -70,7 +72,7 @@ def _orte(tmp_path, **quellen):
 
 
 def _gelesen(daten, name="kiesel"):
-    return yaml.safe_load((daten / f"projekte/{name}.yaml").read_text("utf-8"))
+    return gespeichert(daten)[f"projekt:{name}"]
 
 
 def _mit_quellen(anwender, **ordner):  # noqa: F811
@@ -80,7 +82,7 @@ def _mit_quellen(anwender, **ordner):  # noqa: F811
 
 
 # Befehl als Prozess
-def test_befehl_schreibt_projektdatei_und_nennt_ordner_ohne_git(anwender):  # noqa: F811
+def test_befehl_speichert_projekt_und_nennt_ordner_ohne_git(anwender):  # noqa: F811
     repo = _repo(anwender.wurzel / "repos" / "kiesel")
     transkripte = anwender.wurzel / "transkripte"
     transkripte.mkdir()
@@ -101,10 +103,10 @@ def test_befehl_schreibt_projektdatei_und_nennt_ordner_ohne_git(anwender):  # no
         ],
         "packages": ["build/requirements.txt", "web/composer.json"],
     }
-    ziel = anwender.daten / "projekte" / "kiesel.yaml"
-    assert f"kiesel: {ziel} (Stand {commit[:7]})" in ergebnis.stdout
+    assert f"kiesel: projekt:kiesel (Stand {commit[:7]})\n" in ergebnis.stdout
     assert "transkripte: nicht gelesen: kein Git-Repo" in ergebnis.stdout
-    assert [p.name for p in ziel.parent.iterdir()] == ["kiesel.yaml"]
+    assert "projekt: 1\n" in anwender.rufe("objekte").stdout
+    assert not (anwender.daten / "projekte").exists()
     assert "sortiert Steine" not in ergebnis.stdout + ergebnis.stderr
 
 
@@ -122,22 +124,14 @@ def test_fehlender_ordner_haelt_die_uebrigen_nicht_auf(anwender):  # noqa: F811
     assert _gelesen(anwender.daten)["id"] == "kiesel"
 
 
-def test_neuer_lauf_nimmt_an_und_alte_form_wird_ersetzt(anwender):  # noqa: F811
+def test_neuer_lauf_bekommt_das_projekt_aus_dem_bestand(anwender):  # noqa: F811
     _mit_quellen(anwender, kiesel=_repo(anwender.wurzel / "kiesel"))
-    ziel = anwender.daten / "projekte" / "kiesel.yaml"
-    ziel.parent.mkdir()
-    ziel.write_text("name: kiesel\n", "utf-8")
-    assert anwender.rufe("objekte").returncode == 1
-
     assert anwender.rufe("projekte").returncode == 0
 
-    objekte = anwender.rufe("objekte")
-    assert objekte.returncode == 0, objekte.stderr
-    assert "projekt: 1\n" in objekte.stdout
     start = anwender.starte()
     assert start.returncode == 0, start.stderr
     kopie = anwender.daten / "bewerbungen/0001/eingabe/projekte/kiesel.yaml"
-    assert kopie.read_bytes() == ziel.read_bytes()
+    assert yaml.safe_load(kopie.read_text("utf-8")) == _gelesen(anwender.daten)
 
 
 def test_ohne_quellen_meldet_der_befehl_die_tabelle(anwender):  # noqa: F811
@@ -145,19 +139,17 @@ def test_ohne_quellen_meldet_der_befehl_die_tabelle(anwender):  # noqa: F811
 
     assert ergebnis.returncode == 1
     assert "config.toml nennt keine Quellen" in ergebnis.stderr
-    assert not (anwender.daten / "projekte").exists()
+    assert gespeichert(anwender.daten) == {}
 
 
 def test_zwei_datenordner_bekommen_je_ihre_projekte(tmp_path):
-    for person, projekt in (("eins", "kiesel"), ("zwei", "moos")):
+    for person, name in (("eins", "kiesel"), ("zwei", "moos")):
         (tmp_path / person).mkdir()
         einer = Anwender(tmp_path / person)
-        _mit_quellen(einer, **{projekt: _repo(einer.wurzel / "repo")})
+        _mit_quellen(einer, **{name: _repo(einer.wurzel / "repo")})
 
         assert einer.rufe("projekte").returncode == 0
-        assert [p.name for p in (einer.daten / "projekte").iterdir()] == [
-            f"{projekt}.yaml",
-        ]
+        assert list(gespeichert(einer.daten)) == [f"projekt:{name}"]
 
 
 def test_start_laeuft_mit_fehlendem_quellordner_ohne_projektdatei(anwender):  # noqa: F811
@@ -169,7 +161,30 @@ def test_start_laeuft_mit_fehlendem_quellordner_ohne_projektdatei(anwender):  # 
     assert not (anwender.daten / "bewerbungen/0001/eingabe/projekte").exists()
 
 
+def test_unzulaessiger_commit_als_prozess_speichert_nichts(anwender):  # noqa: F811
+    repo = _repo(anwender.wurzel / "k", None, "--object-format=sha256")
+    _mit_quellen(anwender, kiesel=repo)
+
+    ergebnis = anwender.rufe("projekte")
+
+    assert ergebnis.returncode == 1
+    assert ergebnis.stderr == (
+        "Fehler: quellen.kiesel: projekt:kiesel: commit: unzulässiger Wert\n"
+    )
+    assert not (anwender.daten / "bewerbung.sqlite").exists()
+
+
 # scan
+def test_zweiter_aufruf_aendert_die_datenbank_nicht(tmp_path):
+    orte = _orte(tmp_path, kiesel=_repo(tmp_path / "kiesel"))
+    assert scan(orte) == 0
+    vorher = (orte.daten / "bewerbung.sqlite").read_bytes()
+
+    assert scan(orte) == 0
+
+    assert (orte.daten / "bewerbung.sqlite").read_bytes() == vorher
+
+
 def test_nur_der_stand_head_zaehlt(tmp_path):
     repo = _repo(tmp_path / "kiesel")
     (repo / "README.md").write_text("Nicht committet.\n", "utf-8")
@@ -219,7 +234,7 @@ def test_arbeitsbaum_mit_git_datei_ist_ein_projekt(tmp_path):
     "Tab\tund Glocke \x07 und 😀", "\x85a\n\u2028b\n\u2029c", "  vorn\n\\n: 'x' \"y\" #z",
     "Lang " * 60, "null", "2026-12-26", "- [ ] a: b\n  c",
 ])
-def test_text_bleibt_in_der_datei_wortgleich(tmp_path, text):
+def test_text_bleibt_im_bestand_wortgleich(tmp_path, text):
     orte = _orte(tmp_path, kiesel=_repo(tmp_path / "k", {"README": text}))
 
     assert scan(orte) == 0
@@ -252,6 +267,10 @@ def _kein_utf8(tmp_path):
     return _repo(tmp_path / "x", {"README.md": GEHEIM.encode() + b"\xff"})
 
 
+def _sha256(tmp_path):
+    return _repo(tmp_path / "x", None, "--object-format=sha256")
+
+
 @pytest.mark.parametrize(("quelle", "grund"), [
     (lambda ordner: ordner / "x", "Ordner fehlt"),
     (_ohne_readme, "README fehlt im Stand HEAD"),
@@ -259,25 +278,24 @@ def _kein_utf8(tmp_path):
     (_link, "ist ein symbolischer Link"),
     (_kaputtes_git, "git rev-parse endet mit Exitcode 128"),
     (_kein_utf8, "README.md ist kein UTF-8"),
+    (_sha256, "projekt:kiesel: commit: unzulässiger Wert"),
 ])
-def test_fehler_nennt_grund_und_laesst_die_datei_stehen(
+def test_fehler_nennt_grund_und_laesst_den_frueheren_stand(
     tmp_path, capsys, quelle, grund,
 ):
     orte = _orte(
         tmp_path, kiesel=quelle(tmp_path), moos=_repo(tmp_path / "moos"),
     )
-    alt = orte.daten / "projekte" / "kiesel.yaml"
-    alt.parent.mkdir()
-    alt.write_bytes(b"alt: 1 # x\n")
+    ablegen(orte.daten, projekt("kiesel"))
 
     assert scan(orte) == 1
 
     ausgabe = capsys.readouterr()
     assert re.match(r"Fehler: quellen\.kiesel: ", ausgabe.err)
     assert grund in ausgabe.err
-    assert f"{alt} bleibt unverändert" in ausgabe.err
+    assert "; projekt:kiesel bleibt unverändert\n" in ausgabe.err
     assert GEHEIM not in ausgabe.out + ausgabe.err
-    assert alt.read_bytes() == b"alt: 1 # x\n"
+    assert _gelesen(orte.daten) == projekt("kiesel")
     assert _gelesen(orte.daten, "moos")["id"] == "moos"
 
 

@@ -1,6 +1,6 @@
 # Bedienung
 
-Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, den Rat zur Passung einer Stelle, das Untersuchen und Bestätigen von Angaben, das Übernehmen und Beurteilen von Aussagen, das Lesen eigener Projekte, das Prüfen und Suchen von Objekten, den Markdown-Befehl, die Hilfsbefehle ohne Konto und die Abgrenzung.
+Diese Datei enthält die ausführliche Übersicht samt Stand, den Grundgedanken, den Start, mehrere Bewerbungen am Tag, das Überarbeiten und Prüfen früherer Bewerbungen, den Rat zur Passung einer Stelle, das Untersuchen und Bestätigen von Angaben, das Übernehmen und Beurteilen von Aussagen, das Lesen eigener Projekte, das Prüfen, Suchen und Zeigen von Objekten, den Markdown-Befehl, die Hilfsbefehle ohne Konto und die Abgrenzung.
 Zurück zum [README](../README.md).
 
 Ablauf-Paket für [ki-dev](https://github.com/blaumohn/ki-dev): Aus einer Stelle, den eigenen
@@ -151,11 +151,11 @@ Arbeitsordner und legt an:
 - `antworten/0001.yaml`: erst, wenn du eine Vorabfrage beantwortest,
 - `confirmed/0001.yaml`: erst, wenn du etwas bestätigst,
   siehe **Unbelegte Aussagen** unten
-- `aussagen/` und `quellen/`: die
-  [Ablage der Aussagen](daten.md#ablage-der-aussagen); was dort bestätigt
-  ist, gilt in neuen Läufen als belegt
+- `bewerbung.sqlite`: die Datenbank mit der
+  [Ablage der Aussagen](daten.md#ablage-der-aussagen), sobald es eine Aussage
+  gibt; was dort bestätigt ist, gilt in neuen Läufen als belegt
 
-Liegen dort Projektdateien unter `projekte/`, kopiert der Befehl sie nach
+Stehen in der Datenbank Projekte, schreibt der Befehl sie nach
 `eingabe/projekte/`, siehe [Eigene Projekte lesen](#eigene-projekte-lesen).
 
 Ist eine Eingabe, `config.toml`, `profil.toml` oder der Datenordner ein
@@ -306,7 +306,7 @@ Befehl brauchst du nicht. Danach entscheidet der Status:
   Vorschlag einer Vorabfrage vor, nie als Beleg. Texte, die schon unter
   `antworten/` stehen, fehlen dort; der Auswähler sieht sie als frühere Antwort.
 - **Abgelehnt**: Sie erreicht keinen Lauf als Beleg. Sie fehlt in den
-  Kopien von `antworten/` und als Textstelle in denen von `projekte/`, auch
+  Kopien von `antworten/` und als Textstelle in denen der Projekte, auch
   wenn ein längerer Text ihren Wortlaut enthält. Enthält ihn eine andere
   Aussage, kommt auch diese nicht in den Lauf, selbst wenn du sie bestätigt
   hast; die Ausgabe nennt beide Kennungen (`Nicht im Lauf: …`), damit du neu
@@ -349,9 +349,11 @@ ersten Quelle und ihr Zitat, damit sie deinen Beitrag im richtigen Umfang
 nennen. Der Leser ohne Vorwissen sieht sie nicht: Was er wissen soll, muss im
 Brief oder Lebenslauf stehen.
 
-Ist eine Datei im Eingang oder in der Ablage ungültig (kein YAML, fehlendes,
-leeres oder unbekanntes Feld, falscher Wert), bricht der Befehl ab, bevor er
-etwas anlegt, und nennt Datei und Feldpfad, nie den Wert.
+Ist eine Datei im Eingang ungültig (kein YAML, fehlendes, leeres oder
+unbekanntes Feld, falscher Wert), bricht der Befehl ab, bevor er etwas anlegt,
+und nennt Datei und Feldpfad, nie den Wert. Ebenso hält ihn, was
+[`objekte`](#objekte-prüfen-suchen-und-zeigen) in der Datenbank beanstandet, etwa
+ein Verweis ins Leere.
 
 Einen Lauf, der vor der Ablage begann und bei dir hält, setzt du fort wie
 bisher. Hält ein alter Lauf schon beim Einlesen, weil
@@ -554,7 +556,7 @@ und ruft ki-dev für den alten Lauf nicht auf.
   der drei eine Sprache (die Bewerbung entstand vor `--sprache`), bricht
   `revise` ab und nennt `--sprache`.
 - Neu gelesen werden Lebenslauf-Daten, Anschreiben-Bögen,
-  die Ablage der Aussagen, `projekte/`, Schema, Sprachen, `korrekturrunden` und Profil, wie bei
+  die Datenbank mit Aussagen und Projekten, Schema, Sprachen, `korrekturrunden` und Profil, wie bei
   `start` aus Datenordner und `config.toml`. Geänderte Lebenslauf-Daten
   und neue Dateien in `confirmed/` gelten also im neuen Lauf; die
   Ablage prüft die übernommene Auswahl gegen die jetzigen Daten.
@@ -807,12 +809,13 @@ bestätigte, abgelehnte und widersprüchliche Aussagen, ohne deren Text.
   „Widerspruch“ nennt Kennung und Dateien, bis du mit `urteil` entscheidest.
 - Eine vorhandene Aussage ändert sich nur, wenn du noch nicht mit `urteil`
   geurteilt hast und der Eingang sie neu bestätigt oder ablehnt. Neue Quellen
-  kommen nur dabei dazu. Ohne neue Einträge ändert der Befehl keine Datei.
+  kommen nur dabei dazu. Ohne neue Einträge ändert der Befehl nichts.
 - Ist die Datei einer Quelle nicht lesbar, fehlt etwa ihr Ordner, entsteht die
   Aussage trotzdem. Eine Zeile „Zitat nicht geprüft“ nennt Kennung und Grund;
   der Exitcode bleibt 0.
-- Ist eine Datei im Eingang oder in der Ablage ungültig, nennt der Befehl Datei
-  und Feldpfad, schreibt nichts und endet mit Exitcode 1.
+- Ist eine Datei im Eingang ungültig, nennt der Befehl Datei und Feldpfad.
+  Scheitert eine Aussage oder Quelle, nennt er `ART:ID` und Merkmal. In beiden
+  Fällen speichert er nichts und endet mit Exitcode 1.
 
 `urteil` zeigt eine Aussage mit Text, Status, Quellen und Zitaten oder hält
 dein Urteil fest. Die Kennung nennt `suchen --art aussage` hinter `aussage:`:
@@ -824,7 +827,7 @@ python -m bewerbung urteil 3f1c0a9d5b7e2468 --abgelehnt --grund "Die Zahl stimmt
 ```
 
 - `--grund` ist Pflicht und steht mit dem Tag von heute unter `urteil` in der
-  Datei. Dein Urteil gilt, bis du neu urteilst.
+  Aussage. Dein Urteil gilt, bis du neu urteilst.
 - `--text "…"` setzt dazu einen neuen Wortlaut. Die Kennung bleibt, der alte
   Wortlaut kommt in die Liste `frueher`; was dort steht, legt `uebernehmen`
   nicht wieder an. Hat schon eine andere Aussage diesen Wortlaut, nennt der
@@ -838,8 +841,8 @@ Aussage hier abgelehnt hast.
 
 ## Eigene Projekte lesen
 
-`projekte` liest deine eigenen Projekte ohne KI und legt je Projekt eine
-Datei in den Datenordner. So findet der Auswähler auch Einträge im
+`projekte` liest deine eigenen Projekte ohne KI und speichert je Projekt ein
+Objekt in der Datenbank. So findet der Auswähler auch Einträge im
 Lebenslauf, deren Bezug zur Stelle nur die README eines Projekts nennt:
 
 ```sh
@@ -848,7 +851,7 @@ python -m bewerbung projekte
 
 Die Projekte stehen in derselben Tabelle `[quellen]` in `config.toml`, die
 auch `untersuchen` nutzt. Projekt ist jeder Ordner daraus, der ein Git-Repo
-ist, also `.git` enthält; der Name wird zum Dateinamen und besteht darum nur
+ist, also `.git` enthält; der Name wird in jeder Bewerbung zum Dateinamen und besteht darum nur
 aus Buchstaben, Ziffern, Binde- und Unterstrich:
 
 ```toml
@@ -857,45 +860,45 @@ kiesel = "/absoluter/pfad/kiesel"
 transkripte = "/absoluter/pfad/transkripte"
 ```
 
-Der Befehl schreibt `DATENORDNER/projekte/kiesel.yaml`, Aufbau unter
-[Projektdateien](daten.md#projektdateien), und nennt Pfad und Commit. Ein
+Der Befehl speichert `projekt:kiesel`, Aufbau unter
+[Projektdateien](daten.md#projektdateien), und nennt Kennung und Commit. Ein
 Ordner ohne `.git`, hier `transkripte`, steht in der Ausgabe als „nicht
 gelesen: kein Git-Repo“; das ist kein Fehler.
 
 - Gelesen wird nur der Stand HEAD, nicht der Arbeitsbaum. Was du nicht
-  committet hast, steht nicht in der Datei.
-- Ändert sich ein Projekt, rufe den Befehl erneut auf; er ersetzt die Datei.
-  Das gilt auch für eine Datei alter Form mit `name` statt `art` und `id`;
-  mit ihr hält jede neue Bewerbung.
+  committet hast, fehlt.
+- Ändert sich ein Projekt, rufe den Befehl erneut auf; er ersetzt das
+  Objekt.
 - Fehlt ein Ordner, die README oder ein Commit, ist der Ordner ein
   symbolischer Link, passt der Name nicht oder scheitert git, nennt der
   Befehl Name und Grund, liest die übrigen Projekte und endet mit
-  Exitcode 1. Eine schon vorhandene Projektdatei bleibt dabei unverändert;
+  Exitcode 1. Ein schon gespeichertes Projekt bleibt dabei unverändert;
   der Befehl löscht nichts.
 - Ohne `[quellen]` hält der Befehl mit einer Meldung.
 
-`start` und `revise` kopieren `projekte/*.yaml` nach `eingabe/projekte/` der
-neuen Bewerbung. Der Auswähler bekommt je Datei Pfad, Name und Zeichenzahl
+`start` und `revise` schreiben jedes Projekt nach `eingabe/projekte/NAME.yaml`
+der neuen Bewerbung. Der Auswähler bekommt je Datei Pfad, Name und Zeichenzahl
 und liest gezielt nach. Eine Textstelle daraus gilt mit Fundstelle und
 wörtlichem Zitat als Beleg, siehe
 [Projektdatei als Beleg](daten.md#projektdatei-als-beleg).
 
-## Objekte prüfen und suchen
+## Objekte prüfen, suchen und zeigen
 
-Zwei Befehle lesen die [Objekte im Datenordner](daten.md#objekte-im-datenordner)
-ohne KI und ohne ki-dev; sie ändern nichts.
+Drei Befehle lesen die [Objekte im Datenordner](daten.md#objekte-im-datenordner)
+aus der Datenbank `bewerbung.sqlite`, ohne KI und ohne ki-dev; sie ändern kein
+Objekt.
 
-`objekte` prüft jedes Objekt und zählt die gültigen je Art, auch 0:
+`objekte` zählt die Objekte je Art, auch 0, und prüft die Datenbank:
 
 ```sh
 python -m bewerbung objekte
 ```
 
-Ungültige Dateien und Verweise auf ein fehlendes Objekt stehen mit Datei und
-Feldpfad auf stderr, etwa `aussagen/deploy-kiesel.yaml: quellen.0: Verweis ins
-Leere`; der Befehl prüft die übrigen und endet dann mit Exitcode 1. Zeigt ein
-Verweis auf eine vorhandene, aber ungültige Datei, meldet er nur den Fehler
-dieser Datei, nicht den Verweis. Meldungen nennen nie einen Textwert.
+Was das Paket speichert, prüft schon die Datenbank. Schreibst du selbst hinein,
+etwa mit `sqlite3`, kann ein Verweis ins Leere zeigen oder ein Wert eine Bedingung
+umgehen. Das steht dann auf stderr, etwa `aussage:deploy-kiesel: quellen.0:
+Verweis ins Leere`, und der Exitcode ist 1. Meldungen nennen nie einen Textwert.
+Gibt es noch keine Datenbank, sagt der Befehl das und legt keine an.
 
 `suchen` findet Objekte aller Arten. Es braucht mindestens eine Angabe,
 mehrere gelten zusammen:
@@ -908,14 +911,19 @@ python -m bewerbung suchen "python" --verweis projekt:kiesel
 
 - `TEXT` steht in irgendeinem Textwert des Objekts, auch in `art`, `id` und
   Verweisen; Groß- und Kleinschreibung zählt nicht.
-- `--art` ist `bewerbung`, `stelle`, `quelle`, `aussage` oder `projekt`.
+- `--art` ist `quelle`, `aussage` oder `projekt`.
 - `--verweis ART:ID` findet Objekte, die auf dieses verweisen.
 
-Jeder Treffer ist eine Zeile mit `ART:ID` und der Datei relativ zum
-Datenordner, etwa `aussage:deploy-kiesel  aussagen/deploy-kiesel.yaml`. Ohne
-Treffer sagt der Befehl das und endet mit Exitcode 0. Ungültige Dateien
-meldet er wie `objekte`, mit Exitcode 1; Verweise ins Leere meldet nur
-`objekte`.
+Jeder Treffer ist eine Zeile mit `ART:ID`, etwa `aussage:deploy-kiesel`. Ohne
+Treffer sagt der Befehl das und endet mit Exitcode 0.
+
+`zeigen` gibt ein Objekt mit allen Merkmalen und Verweisen als YAML auf stdout
+aus; die Zeilen zu Config und Datenordner stehen hier auf stderr. Eine unbekannte
+Kennung endet mit Exitcode 1:
+
+```sh
+python -m bewerbung zeigen aussage:deploy-kiesel
+```
 
 ## Lebenslauf als Markdown
 

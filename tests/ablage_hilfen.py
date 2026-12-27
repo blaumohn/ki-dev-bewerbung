@@ -2,9 +2,10 @@
 
 import shutil
 
-import yaml
 from test_object_index import Bestand
 from test_projects import _repo
+
+from bewerbung_ops.objects import read_objects
 
 ZITAT = "Ich will den Ablauf als Daten."
 
@@ -12,8 +13,8 @@ ZITAT = "Ich will den Ablauf als Daten."
 class Ablage(Bestand):
     """Datenordner mit ``[quellen]``; im PATH steht nur ``git``."""
 
-    def __init__(self, wurzel, dateien, **quellen):
-        super().__init__(wurzel, dateien)
+    def __init__(self, wurzel, dateien, objekte=(), **quellen):
+        super().__init__(wurzel, dateien, objekte)
         (wurzel / "git").symlink_to(shutil.which("git"))
         config = wurzel / "config" / "ki-dev-bewerbung" / "config.toml"
         zeilen = [f'{name} = "{ordner}"' for name, ordner in quellen.items()]
@@ -25,22 +26,20 @@ class Ablage(Bestand):
         assert (ergebnis.returncode, ergebnis.stderr) == (0, ""), ergebnis.stderr
         return ergebnis.stdout
 
-    def objekte(self, ordner):
-        """Kennung → Objekt aus ``aussagen`` oder ``quellen``."""
-        return {
-            pfad.stem: yaml.safe_load(pfad.read_text("utf-8"))
-            for pfad in (self.daten / ordner).glob("*.yaml")
-        }
+    def objekte(self, art):
+        """Kennung → Objekt."""
+        (objekte,) = read_objects(self.daten, art)
+        return objekte
 
     def aussage(self, text):
         (treffer,) = [
-            a for a in self.objekte("aussagen").values() if a["text"] == text
+            a for a in self.objekte("aussage").values() if a["text"] == text
         ]
         return treffer
 
     def quellen(self, text):
         """Die Quellen der Aussage mit ``text`` in ihrer Reihenfolge."""
-        alle = self.objekte("quellen")
+        alle = self.objekte("quelle")
         return [
             alle[verweis.removeprefix("quelle:")]
             for verweis in self.aussage(text)["quellen"]

@@ -7,6 +7,7 @@ import yaml
 from ablage_hilfen import antwort, dokumente, git_ordner
 from ablauf_hilfen import PRUEFER_TEXT, SCHREIBER_TEXT
 from doku_hilfen import WURZEL
+from objekt_hilfen import ablegen, gespeichert, mit_sqlite3
 from projekt_hilfen import ANDERER_TEXT, BAU, NUTZUNG, projekt
 from test_beispiel_lauf import absolute_pfade
 from test_inherited_answers import _antworten_setzen, _uebergabe
@@ -23,8 +24,13 @@ OFFEN = "Er plant in Schritten."
 ZITAT = "Ich will den Ablauf als Daten."
 
 
-def _schreiben(daten, dateien):
-    for name, inhalt in dateien.items():
+def _schreiben(daten, inhalte):
+    """Objekte in den Bestand, alles andere als Datei unter seinem Namen."""
+    objekte = [i for i in inhalte.values() if isinstance(i, dict) and "art" in i]
+    ablegen(daten, *objekte)
+    for name, inhalt in inhalte.items():
+        if inhalt in objekte:
+            continue
         pfad = daten / name
         pfad.parent.mkdir(parents=True, exist_ok=True)
         text = inhalt if isinstance(inhalt, str) else yaml.safe_dump(inhalt)
@@ -32,7 +38,7 @@ def _schreiben(daten, dateien):
 
 
 def _aussage(kennung, text, status, **felder):
-    return {f"aussagen/{kennung}.yaml": {
+    return {f"aussage:{kennung}": {
         "art": "aussage", "id": kennung, "text": text, "status": status, **felder,
     }}
 
@@ -99,28 +105,24 @@ def test_textstelle_mit_abgelehntem_fehlt_in_der_kopie(daten):
     inhalt["passages"][0]["text"] = f"{umbruch}\n{BAU}"
 
     daten.lauf(**_aussage("nutzung", NUTZUNG, "abgelehnt"), **{
-        "projekte/kiesel.yaml": inhalt,
+        "projekt:kiesel": inhalt,
     })
 
     (stelle,) = daten.kopie("projekte/kiesel.yaml")["passages"]
     assert stelle["text"] == ANDERER_TEXT
-    original = yaml.safe_load(
-        (daten.daten / "projekte/kiesel.yaml").read_text("utf-8")
-    )
-    assert original == inhalt
+    assert gespeichert(daten.daten)["projekt:kiesel"] == inhalt
 
 
 def test_ohne_abgelehntes_bleiben_die_kopien_byte_gleich(daten):
     antworten = "# Notiz\n" + yaml.safe_dump([antwort("Ich mag Steine.")])
-    datei = "# Notiz\n" + yaml.safe_dump(projekt("kiesel"))
 
     daten.lauf(**ABGELEHNT, **{
-        "antworten/0001.yaml": antworten, "projekte/kiesel.yaml": datei,
+        "antworten/0001.yaml": antworten, "projekt:kiesel": projekt("kiesel"),
     })
 
-    eingabe = daten.arbeit / "eingabe"
-    assert (eingabe / "antworten/0001.yaml").read_text("utf-8") == antworten
-    assert (eingabe / "projekte/kiesel.yaml").read_text("utf-8") == datei
+    kopie = daten.arbeit / "eingabe/antworten/0001.yaml"
+    assert kopie.read_text("utf-8") == antworten
+    assert daten.kopie("projekte/kiesel.yaml") == projekt("kiesel")
 
 
 def test_frueherer_wortlaut_einer_abgelehnten_gilt_als_abgelehnt(daten):
@@ -158,7 +160,7 @@ def test_enthaltenes_abgelehntes_sperrt_in_jedem_status(daten):
 
 def test_quellenzitat_mit_abgelehntem_fehlt_in_der_kopie(daten):
     def quelle(kennung, zitat):
-        return {f"quellen/{kennung}.yaml": {
+        return {f"quelle:{kennung}": {
             "art": "quelle", "id": kennung, "typ": "dokument", "titel": "Notiz",
             "fundstelle": "a.md:1", "zitat": zitat,
         }}
@@ -193,7 +195,7 @@ def test_felder_und_quellen_der_ablage_stehen_im_lauf(daten):
     daten.lauf(**_aussage(
         "entwurf", JA, "bestaetigt", projekt="projekt:kiesel",
         umfang="grundentwurf", quellen=["quelle:lob", "projekt:kiesel"],
-    ), **{"quellen/lob.yaml": {
+    ), **{"projekt:kiesel": projekt("kiesel"), "quelle:lob": {
         "art": "quelle", "id": "lob", "typ": "empfehlung", "titel": "Lob",
         "zitat": ZITAT, "gefunden": "2026-12-01",
     }})
@@ -205,11 +207,18 @@ def test_felder_und_quellen_der_ablage_stehen_im_lauf(daten):
     }]
 
 
-def test_verweis_auf_eine_fehlende_quelle_haelt(daten):
+@pytest.mark.parametrize("status", ["bestaetigt", "abgelehnt"])
+def test_verweis_auf_eine_fehlende_quelle_haelt(daten, status):
+    ablegen(
+        daten.daten, {"art": "quelle", "id": "weg", "typ": "dokument", "titel": "x"},
+        *_aussage("x", JA, status, quellen=["quelle:weg"]).values(),
+    )
+    mit_sqlite3(daten.daten, "DELETE FROM quelle")
+
     with pytest.raises(
-        StartFehler, match=r"aussagen/x\.yaml: quellen\.0: Verweis ins Leere",
+        StartFehler, match=r"^aussage:x: quellen\.0: Verweis ins Leere$",
     ):
-        daten.lauf(**_aussage("x", JA, "bestaetigt", quellen=["quelle:weg"]))
+        daten.lauf()
 
 
 # Fassung, Bogen und Baustein
@@ -227,7 +236,7 @@ def test_leitlinien_und_andere_dateien_halten_den_start_nicht(daten):
 def _alles_ohne_uebernahme(anwender):
     ordner = [
         p for p in anwender.daten.iterdir()
-        if p.name not in ("aussagen", "quellen")
+        if p.name != "bewerbung.sqlite"
     ]
     return anwender.stand(*ordner)
 
@@ -259,20 +268,20 @@ def test_abgelehntes_in_fassung_bogen_und_baustein_haelt_den_start(anwender):
     assert "40 Server" not in ergebnis.stdout + ergebnis.stderr
     assert _alles_ohne_uebernahme(anwender) == vorher
     # Die Übernahme davor bleibt.
-    assert len(list((anwender.daten / "aussagen").iterdir())) == 2
+    assert len(gespeichert(anwender.daten)) == 3
 
 
-def test_ungueltige_aussage_haelt_vor_der_bewerbung(anwender):
+def test_verweis_ins_leere_haelt_vor_der_bewerbung(anwender):
     _schreiben(anwender.daten, {
-        **_aussage("zahl", NEIN, "vielleicht"),
-        "confirmed/0001.yaml": [{"text": JA}],
+        **_aussage("zahl", NEIN, "offen"), "confirmed/0001.yaml": [{"text": JA}],
     })
+    mit_sqlite3(anwender.daten, "UPDATE aussage SET projekt = 'vielleicht'")
     vorher = anwender.stand()
 
     ergebnis = anwender.starte()
 
     assert ergebnis.returncode == 1
-    assert "aussagen/zahl.yaml: status: einer von offen" in ergebnis.stderr
+    assert "aussage:zahl: projekt: Verweis ins Leere" in ergebnis.stderr
     assert "vielleicht" not in ergebnis.stderr
     assert "Traceback" not in ergebnis.stderr
     assert anwender.stand() == vorher

@@ -455,21 +455,25 @@ Datei, wenn
 
 ## Objekte im Datenordner
 
-Ein Objekt ist eine YAML-Datei mit `art` und `id`, die ein JSON Schema
-einhält (`bewerbung_ops/objects.py`). `id` besteht aus Buchstaben, Ziffern,
-Binde- und Unterstrich und ist der Dateiname ohne Endung, bei einer Akte der
-Name ihres Ordners. Es gibt fünf Arten, jede an ihrem Ort im Datenordner:
+Ein Objekt hat eine `art` und eine `id`. Alle Objekte liegen in einer
+SQLite-Datenbank, `bewerbung.sqlite` im Datenordner; sie entsteht mit dem ersten
+Objekt. Darin steht alles mit Kennung, Status oder Beziehung. Dateien bleibt,
+was du als Text schreibst oder was verschickt wird: Fassungen, Bögen,
+Leitlinien, Stellentexte und Briefe, dazu der Eingang `confirmed/`, `angaben/`
+und `antworten/` sowie `faelle/`.
 
-| Art | Ort | Pflicht | freiwillig |
-| --- | --- | --- | --- |
-| `bewerbung` | `bewerbungen/ID/akte.yaml` | `titel`, `angelegt`, `stelle` → stelle | `firma`, `sprache`, `vorher` → bewerbung |
-| `stelle` | `stellen/ID.yaml` | `text` | `firma`, `titel`, `url`, `firmenseite` |
-| `quelle` | `quellen/ID.yaml` | `typ`, `titel` | `projekt` → projekt, `ordner`, `fundstelle`, `frage`, `zitat`, `gefunden`, `datum`, `commit` |
-| `aussage` | `aussagen/ID.yaml` | `text`, `status` | `typ`, `umfang`, `datum`, `commit`, `projekt` → projekt, `quellen` → Liste aus quelle und projekt, `frueher`, `urteil` |
-| `projekt` | `projekte/ID.yaml` | siehe [Projektdateien](#projektdateien) | |
+Es gibt drei Arten. `id` besteht aus Buchstaben, Ziffern, Binde- und
+Unterstrich:
 
-Ein Feld mit → ist ein **Verweis**: der Text `ART:ID` des anderen Objekts.
-Beispiel (erfunden), `aussagen/deploy-kiesel.yaml`:
+| Art | Pflicht | freiwillig |
+| --- | --- | --- |
+| `quelle` | `typ`, `titel` | `projekt` → projekt, `ordner`, `fundstelle`, `frage`, `zitat`, `gefunden`, `datum`, `commit` |
+| `aussage` | `text`, `status` | `typ`, `umfang`, `datum`, `commit`, `projekt` → projekt, `quellen` → Liste aus quelle und projekt, `frueher`, `urteil` |
+| `projekt` | siehe [Projektdateien](#projektdateien) | |
+
+Ein Merkmal mit → ist ein **Verweis**: der Text `ART:ID` des anderen Objekts.
+`python -m bewerbung zeigen aussage:deploy-kiesel` gibt ein Objekt als YAML aus,
+hier ein erfundenes:
 
 ```yaml
 art: aussage
@@ -496,25 +500,56 @@ quellen:
   `wiederkehrende_rolle` oder `einzelbeispiel`. `urteil` ist dein Urteil mit
   `grund` und `datum`, beide Pflicht; es kommt vom Befehl `urteil`.
   `frueher` ist die Liste ersetzter Wortlaute, der älteste zuerst.
-- `angelegt`, `datum` und `gefunden` sind Text `JJJJ-MM-TT`, `commit` hat 40 Hexzeichen.
-  Setze Tage und eine `id` nur aus Ziffern in Anführungszeichen, etwa
-  `id: '0001'`; sonst liest YAML sie nicht als Text.
-- Ein unbekanntes Feld ist ein Fehler.
+- `datum` und `gefunden` sind Text `JJJJ-MM-TT`, `commit` hat 40 Hexzeichen.
 
-Andere Dateien in diesen Ordnern, etwa Markdown oder CSV, sind keine
-Objekte, ebenso alles unter `confirmed/`, `angaben/`, `antworten/` und
-`faelle/`. Die Befehle `objekte` und `suchen` prüfen, zählen und finden
-Objekte, siehe [Objekte prüfen und suchen](bedienung.md#objekte-prüfen-und-suchen).
 Quellen und Aussagen legt `uebernehmen` an, siehe
-[Ablage der Aussagen](#ablage-der-aussagen); Akten und Stellen legt noch kein
-Befehl an. Der Ablauf belegt aus den bestätigten Aussagen; Akten und Stellen
-liest er nicht.
+[Ablage der Aussagen](#ablage-der-aussagen), Projekte der Befehl `projekte`.
+`objekte`, `suchen` und `zeigen` prüfen, finden und zeigen sie, siehe
+[Objekte prüfen, suchen und zeigen](bedienung.md#objekte-prüfen-suchen-und-zeigen).
+Die KI öffnet die Datenbank nie: Ein Lauf bekommt Kopien unter `eingabe/`.
+
+### Tabellen
+
+Je Art gibt es eine Tabelle mit einer Spalte je Merkmal, je Liste eine Tabelle
+`ART_MERKMAL` mit `position` ab 0:
+
+| Tabelle | Inhalt |
+| --- | --- |
+| `quelle` | Quellen |
+| `aussage` | Aussagen; `urteil` steht in `urteil_grund` und `urteil_datum` |
+| `aussage_quellen` | je Verweis eine Zeile, `quelle` oder `projekt` gesetzt |
+| `aussage_frueher` | ersetzte Wortlaute |
+| `projekt` | `id`, `commit` und `date` der Projekte |
+| `projekt_passages`, `projekt_parts`, `projekt_packages` | ihre Listen |
+
+Ein Verweis ist ein Fremdschlüssel: Die Spalte heißt wie die Art des Ziels und
+enthält nur dessen `id`. Welche Werte erlaubt sind, steht als Bedingung in der
+Tabelle, einmal für jedes Programm. Lesen und ändern kannst du auch mit
+`sqlite3`; die Verweise prüft es nur, wenn du das zuerst einschaltest:
+
+```sh
+sqlite3 DATENORDNER/bewerbung.sqlite
+```
+
+```sql
+PRAGMA foreign_keys = ON;
+SELECT id, text FROM aussage WHERE status = 'offen';
+```
+
+Prüfe nach einer Änderung mit `python -m bewerbung objekte`.
+
+Das Schema steht in `bewerbung_ops/object_schema/`, eine nummerierte SQL-Datei je
+Stand; die Datenbank trägt ihre Nummer in `user_version`. Eine niedrigere Nummer
+hebt der nächste Befehl an, der die Datenbank öffnet, und der Inhalt bleibt. Eine
+höhere als die des Pakets lehnt er ab und ändert nichts; aktualisiere dann das
+Paket.
 
 ## Ablage der Aussagen
 
 `confirmed/`, `angaben/` und `antworten/` sind der **Eingang**: Läufe,
-`untersuchen` und `bestaetigen` schreiben dort. `aussagen/` und `quellen/` sind
-die **Ablage**: je Aussage eine Datei mit Status, Quellen und deinem Urteil.
+`untersuchen` und `bestaetigen` schreiben dort. Die Objekte `aussage` und
+`quelle` in der [Datenbank](#objekte-im-datenordner) sind die **Ablage**: je
+Aussage Status, Quellen und dein Urteil.
 `python -m bewerbung uebernehmen` legt den Eingang dort ab und ändert ihn nie,
 siehe [Aussagen übernehmen und beurteilen](bedienung.md#aussagen-übernehmen-und-beurteilen).
 `start` und `revise` tun das vor jeder Bewerbung selbst.
@@ -531,7 +566,7 @@ siehe [Aussagen übernehmen und beurteilen](bedienung.md#aussagen-übernehmen-un
   einer Aussage, auch unter `frueher`, entsteht keine neue.
 - Die `id` einer Aussage ist der Hash ihres ersten Texts, die einer Quelle der
   Hash ihrer Felder ohne `gefunden` und `commit`.
-- `projekt` wird ein Verweis, wenn es `projekte/NAME.yaml` gibt; sonst steht
+- `projekt` wird ein Verweis, wenn es das Objekt `projekt:NAME` gibt; sonst steht
   der Name im Titel der Quelle.
 - Hat `quelle` die Form `/references/ORDNERNAME/PFAD` oder
   `/references/ORDNERNAME/PFAD:ZEILEN` und heißt genau ein Ordner aus
@@ -570,17 +605,17 @@ daraus nach `eingabe/aussagen/` schreibt, auch wenn sie leer sind:
 je Quelle ist `titel` Pflicht. `projekt` und `umfang` sind freiwillig. Jeder
 Text steht einmal. Eine abgelehnte Aussage ist in beiden Dateien ungültig. Ist
 eine Datei ungültig oder fehlt `belegt.yaml`, hält der Lauf vor dem ersten
-Aufruf der KI. Zeigt eine Aussage unter `quellen` auf eine Quelle, die es nicht
-gibt, bricht schon der Startbefehl ab. Enthält ein Zitat den Wortlaut einer
+Aufruf der KI. Zeigt ein Verweis in der Datenbank ins Leere, bricht schon der
+Startbefehl ab. Enthält ein Zitat den Wortlaut einer
 abgelehnten Aussage, fehlt `zitat` hier; Titel und Fundstelle bleiben.
 
 ## Projektdateien
 
-`python -m bewerbung projekte` schreibt je eigenem Git-Repo eine Datei
-`projekte/NAME.yaml` in den Datenordner, siehe
-[Eigene Projekte lesen](bedienung.md#eigene-projekte-lesen). Sie enthält nur
-Text und Pfade des Projekts, keine Aussage über dich. Sie ist ein Objekt der
-Art `projekt`, siehe [Objekte im Datenordner](#objekte-im-datenordner).
+`python -m bewerbung projekte` speichert je eigenem Git-Repo ein Objekt der Art
+`projekt` in der [Datenbank](#objekte-im-datenordner), siehe
+[Eigene Projekte lesen](bedienung.md#eigene-projekte-lesen). Es enthält nur
+Text und Pfade des Projekts, keine Aussage über dich. Jeder Lauf bekommt je
+Projekt eine Kopie, die **Projektdatei** `eingabe/projekte/NAME.yaml`.
 Beispiel (erfunden):
 
 ```yaml
@@ -604,13 +639,14 @@ packages:
 ```
 
 - `art`: immer `projekt`.
-- `id`: der Name aus `[quellen]`, zugleich der Dateiname ohne Endung.
+- `id`: der Name aus `[quellen]`, in der Kopie zugleich der Dateiname ohne
+  Endung.
 - `commit` und `date`: der gelesene Stand HEAD und der Tag dieses Commits
   als Text.
 - `passages`: die README aus der Wurzel, ungekürzt, je Absatz oder
   Codeblock ein Eintrag mit genauem Wortlaut. `source` ist `PFAD:ZEILE` oder
   `PFAD:VON-BIS`, `section` die Überschrift darüber oder `null`. Der
-  Wortlaut gilt ohne Zeilenendezeichen: CRLF steht als LF in der Datei, die
+  Wortlaut gilt ohne Zeilenendezeichen: CRLF steht als LF im Objekt, die
   Zeilennummern bleiben. Überschriften und Codeblöcke erkennt der Befehl
   nach Markdown. Eine Überschrift mit `#` steht nur in `section`; eine mit
   `===` oder `---` in der Zeile darunter ist dazu ein eigener Eintrag, weil
@@ -630,15 +666,12 @@ ersten Aufruf der KI und nennt Datei und Feldpfad, etwa
 `eingabe/projekte/kiesel.yaml: project.commit: 40 Hexzeichen erwartet`, nie
 den Wert.
 
-Eine Projektdatei alter Form, mit `name` statt `art` und `id`, ist ungültig.
-Rufe `python -m bewerbung projekte` erneut auf; der Befehl ersetzt sie.
-
 ### Projektdatei als Beleg
 
 Eine Textstelle unter `passages` gilt als Beleg: in den Belegen der Auswahl,
 bei Änderungen am Lebenslauf und als Fundstelle eines Vorschlags der
 Vorabfragen. Der Verweis ist `projekt:NAME:FUNDSTELLE`, also der Verweis
-`ART:ID` auf die Projektdatei und dahinter die `source` der Stelle. Zum
+`ART:ID` auf das Projekt und dahinter die `source` der Stelle. Zum
 Beispiel oben:
 
 ```yaml

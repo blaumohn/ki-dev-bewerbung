@@ -4,7 +4,7 @@ from ablage_hilfen import Ablage, antwort
 
 
 def _status(ablage):
-    return {a["text"]: a["status"] for a in ablage.objekte("aussagen").values()}
+    return {a["text"]: a["status"] for a in ablage.objekte("aussage").values()}
 
 
 def test_alter_text_kommt_nach_neuem_wortlaut_nicht_wieder(tmp_path):
@@ -27,11 +27,10 @@ def test_alter_text_kommt_nach_neuem_wortlaut_nicht_wieder(tmp_path):
 
 
 def test_ersetzter_text_bei_eigener_kennung_kommt_nicht_wieder(tmp_path):
-    ablage = Ablage(tmp_path / "daten", {
-        "aussagen/s.yaml": {"art": "aussage", "id": "s", "text": "Alt.",
-                            "status": "offen"},
-        "antworten/0001.yaml": [antwort("Alt.")],
-    })
+    ablage = Ablage(
+        tmp_path / "daten", {"antworten/0001.yaml": [antwort("Alt.")]},
+        [{"art": "aussage", "id": "s", "text": "Alt.", "status": "offen"}],
+    )
     ablage.gut("urteil", "s", "--bestaetigt", "--grund", "Besser.", "--text", "Neu.")
     vorher = ablage.stand()
 
@@ -58,13 +57,11 @@ def test_zweimal_ersetzter_text_kommt_nicht_wieder(tmp_path):
 
 
 def test_heutiger_wortlaut_geht_dem_frueheren_einer_anderen_aussage_vor(tmp_path):
-    ablage = Ablage(tmp_path / "daten", {
-        "aussagen/a.yaml": {"art": "aussage", "id": "a", "text": "Eins.",
-                            "status": "offen"},
-        "aussagen/b.yaml": {"art": "aussage", "id": "b", "text": "Zwei.",
-                            "status": "offen", "frueher": ["Eins."]},
-        "confirmed/a.yaml": [{"text": "Eins."}],
-    })
+    ablage = Ablage(tmp_path / "daten", {"confirmed/a.yaml": [{"text": "Eins."}]}, [
+        {"art": "aussage", "id": "a", "text": "Eins.", "status": "offen"},
+        {"art": "aussage", "id": "b", "text": "Zwei.", "status": "offen",
+         "frueher": ["Eins."]},
+    ])
 
     ablage.gut("uebernehmen")
 

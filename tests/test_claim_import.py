@@ -3,15 +3,13 @@
 import json
 import re
 from datetime import date
-from types import SimpleNamespace
 
 import pytest
 from ablage_hilfen import ZITAT, Ablage, antwort, dokumente, git_ordner
 from doku_hilfen import WURZEL
-from test_object_index import GEHEIM, KIESEL, _zahlen
+from objekt_hilfen import ablegen, mit_sqlite3
+from test_object_index import GEHEIM, PROJEKT, _zahlen
 
-from bewerbung import claim_import
-from bewerbung_ops.objects import write_object
 from bewerbung_ops.project_git import head
 
 ENTWURF = {
@@ -27,7 +25,6 @@ UMBRUCH = {
 ZAHL = {"text": "Er betreut 40 Server.", "projekt": "Moos", "quelle": "Gespräch im Mai"}
 EIGEN = {"text": "Er spricht Dänisch."}
 EINGANG = {
-    "projekte/kiesel.yaml": KIESEL["projekte/kiesel.yaml"],
     "confirmed/0001.yaml": [EIGEN, ENTWURF],
     "angaben/0001.yaml": [ENTWURF, UMBRUCH, ZAHL],
     "angaben/0001-antwort.yaml": {"confirmed": [1], "rejected": [3]},
@@ -46,7 +43,7 @@ def _heute():
 def ablage(tmp_path):
     zeile = json.dumps({"text": "Regel: Erst planen,\ndann bauen."})
     return Ablage(
-        tmp_path / "kiesel", EINGANG,
+        tmp_path / "kiesel", EINGANG, [PROJEKT],
         kiesel=git_ordner(tmp_path / "repos/kiesel", {"docs/a.md": f"a\n\n{ZITAT}\n"}),
         transkripte=dokumente(
             tmp_path / "gespraeche", {"lauf.jsonl": f'{{"a": 1}}\n{zeile}\n'},
@@ -55,7 +52,7 @@ def ablage(tmp_path):
 
 
 def _status(ablage):
-    return {a["text"]: a["status"] for a in ablage.objekte("aussagen").values()}
+    return {a["text"]: a["status"] for a in ablage.objekte("aussage").values()}
 
 
 def test_eingang_wird_zu_gueltigen_aussagen_mit_quelle(ablage):
@@ -68,14 +65,14 @@ def test_eingang_wird_zu_gueltigen_aussagen_mit_quelle(ablage):
         UMBRUCH["text"]: "offen", ZAHL["text"]: "abgelehnt",
         "Ich mag Steine.": "offen", "Steine begeistern mich.": "offen",
     }
-    assert all(a["quellen"] for a in ablage.objekte("aussagen").values())
+    assert all(a["quellen"] for a in ablage.objekte("aussage").values())
     assert "Neue Aussagen: 6 (offen 3, bestätigt 2, abgelehnt 1)" in ausgabe
     assert not any(text in ausgabe for text in _status(ablage))
     assert _zahlen(ablage.rufe("objekte"))["aussage"] == 6
     ablage.gut("objekte")
-    nachher = ablage.stand()
-    assert {n: nachher[n] for n in vorher} == vorher
-    assert {n.split("/")[0] for n in nachher.keys() - vorher} == {"aussagen", "quellen"}
+    # Der Eingang bleibt, wie er war; dazu kommt keine Datei.
+    del vorher["bewerbung.sqlite"], (nachher := ablage.stand())["bewerbung.sqlite"]
+    assert nachher == vorher
 
 
 def test_felder_der_aussage_und_ihrer_quellen(ablage, tmp_path):
@@ -122,7 +119,7 @@ def test_gleicher_text_aus_mehreren_dateien_ist_eine_aussage(ablage):
     ]
 
 
-def test_zweiter_aufruf_aendert_keine_datei(ablage):
+def test_zweiter_aufruf_aendert_nichts(ablage):
     ablage.gut("uebernehmen")
     vorher = ablage.stand()
 
@@ -136,21 +133,22 @@ def test_neue_angaben_kommen_dazu_beurteilte_bleiben(ablage):
     ablage.gut("uebernehmen")
     for text, option in ((ZAHL["text"], "--bestaetigt"), (EIGEN["text"], "--abgelehnt")):
         ablage.gut("urteil", ablage.aussage(text)["id"], option, "--grund", "Geprüft.")
-    vorher = ablage.stand()
+    vorher = ablage.objekte("aussage")
     ablage.lege("angaben/0002.yaml", [{"text": "Er leitet Schulungen."}, ZAHL, EIGEN])
 
     ausgabe = ablage.gut("uebernehmen")
 
     assert "Neue Aussagen: 1 (offen 1, " in ausgabe
     assert _status(ablage)["Er leitet Schulungen."] == "offen"
-    assert {n: s for n, s in ablage.stand().items() if n in vorher} == vorher
+    nachher = ablage.objekte("aussage")
+    assert {k: nachher[k] for k in vorher} == vorher
 
 
 def test_offene_aussage_wird_durch_confirmed_bestaetigt(ablage):
     ablage.gut("uebernehmen")
     (alte,) = ablage.quellen(UMBRUCH["text"])
     # Ein früherer Fund: Tag und Commit gehören nicht zur Kennung der Quelle.
-    ablage.lege(f"quellen/{alte['id']}.yaml", {**alte, "gefunden": "2026-01-02"})
+    ablegen(ablage.daten, {**alte, "gefunden": "2026-01-02"})
     ablage.lege("confirmed/untersuchung-0001.yaml", [UMBRUCH])
     ablage.lege("confirmed/lauf.yaml", [{"text": "Ich mag Steine."}])
 
@@ -202,14 +200,14 @@ def test_bestaetigt_und_abgelehnt_gilt_abgelehnt(ablage, vorher_uebernommen):
 
 
 def test_vorhandene_aussage_mit_eigener_kennung_zaehlt_ueber_den_text(ablage):
-    ablage.lege("aussagen/steine.yaml", {
+    steine = {
         "art": "aussage", "id": "steine", "text": "Ich mag\nSteine.", "status": "offen",
-    })
-    vorher = ablage.stand()["aussagen/steine.yaml"]
+    }
+    ablegen(ablage.daten, steine)
 
     ablage.gut("uebernehmen")
 
-    assert ablage.stand()["aussagen/steine.yaml"] == vorher
+    assert ablage.objekte("aussage")["steine"] == steine
     assert "Ich mag Steine." not in _status(ablage)
 
 
@@ -298,8 +296,6 @@ def test_nicht_lesbare_quelle_steht_mit_kennung_in_der_ausgabe(tmp_path, quelle,
     ("angaben/0007-antwort.yaml", {"confirmed": [], "rejected": []},
      "angaben/0007-antwort.yaml: angaben/0007.yaml fehlt"),
     ("confirmed/z.yaml", f"- [{GEHEIM}", "confirmed/z.yaml ist kein gültiges YAML"),
-    ("aussagen/z.yaml", {"art": "aussage", "id": "z", "text": GEHEIM},
-     "aussagen/z.yaml: status: fehlt"),
 ])
 def test_ungueltige_datei_nennt_feldpfad_und_schreibt_nichts(
         ablage, datei, inhalt, meldung):
@@ -351,17 +347,39 @@ def test_paket_nennt_keinen_pfad_eines_nutzers():
         assert not re.search(r"/(?:Users|home)/\w", pfad.read_text("utf-8")), pfad
 
 
-def test_abbruch_beim_schreiben_laesst_keinen_verweis_ins_leere(ablage, monkeypatch):
-    def abbrechen(ordner, objekt):
-        if objekt["art"] == "aussage" and (ordner / "aussagen").exists():
-            raise OSError("Platte voll")
-        return write_object(ordner, objekt)
+def test_abbruch_beim_schreiben_laesst_keinen_verweis_ins_leere(ablage):
+    # Die Datenbank scheitert nach der ersten geschriebenen Aussage.
+    mit_sqlite3(ablage.daten, """
+        CREATE TRIGGER abbruch BEFORE INSERT ON aussage
+        WHEN (SELECT count(*) FROM aussage) = 1
+        BEGIN SELECT RAISE(ABORT, 'Platte voll'); END
+    """)
+    vorher = ablage.stand()
 
-    monkeypatch.setattr(claim_import, "write_object", abbrechen)
-    with pytest.raises(OSError, match="Platte voll"):
-        claim_import.import_claims(SimpleNamespace(daten=ablage.daten, quellen={}))
+    ergebnis = ablage.rufe("uebernehmen")
 
-    assert len(ablage.objekte("aussagen")) == 1
+    assert ergebnis.returncode == 1
+    assert "Platte voll; nichts geschrieben" in ergebnis.stderr
+    assert ablage.stand() == vorher
+    assert ablage.objekte("aussage") == ablage.objekte("quelle") == {}
+    mit_sqlite3(ablage.daten, "DROP TRIGGER abbruch")
+    assert "Neue Aussagen: 6 " in ablage.gut("uebernehmen")
     ablage.gut("objekte")
-    assert "Neue Aussagen: 5 " in ablage.gut("uebernehmen")
-    ablage.gut("objekte")
+
+
+def test_verweis_ins_leere_einer_vorhandenen_aussage_haelt(ablage):
+    ablage.gut("uebernehmen")
+    kennung = ablage.aussage(UMBRUCH["text"])["id"]
+    mit_sqlite3(
+        ablage.daten, "UPDATE aussage SET projekt = 'weg' WHERE id = ?", kennung,
+    )
+    ablage.lege("confirmed/neu.yaml", [{"text": "Er malt."}, UMBRUCH])
+    vorher = ablage.stand()
+
+    ergebnis = ablage.rufe("uebernehmen")
+
+    assert ergebnis.returncode == 1
+    assert ergebnis.stderr == (
+        f"Fehler: aussage:{kennung}: projekt: Verweis ins Leere; nichts geschrieben\n"
+    )
+    assert ablage.stand() == vorher

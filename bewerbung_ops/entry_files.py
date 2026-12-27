@@ -59,17 +59,19 @@ def list_entry_files(folder, label):
     return sorted(folder.glob("*.yaml"))
 
 
+def dump_entries(entries):
+    """Die Daten als YAML-Text, wie ``write_entries`` ihn schreibt."""
+    return yaml.dump(
+        entries, Dumper=_Dumper, allow_unicode=True, sort_keys=False,
+    )
+
+
 def write_entries(path, entries):
     """Die Daten atomar über eine temporäre Datei schreiben."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(f".{path.name}.neu")
     try:
-        temp.write_text(
-            yaml.dump(
-                entries, Dumper=_Dumper, allow_unicode=True, sort_keys=False,
-            ),
-            encoding="utf-8",
-        )
+        temp.write_text(dump_entries(entries), encoding="utf-8")
         temp.replace(path)
     finally:
         # Nach einem Fehler bleibt sonst die halbe Datei liegen.

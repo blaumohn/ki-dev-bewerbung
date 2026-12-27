@@ -4,6 +4,7 @@ import re
 import subprocess
 import tomllib
 
+import pytest
 from doku_hilfen import WURZEL
 
 README = WURZEL / "README.md"
@@ -134,9 +135,12 @@ def test_pyproject_nennt_pyyaml_unter_den_abhängigkeiten():
     assert "pyyaml" in namen
 
 
-def test_antworten_des_beispielfalls_sind_ignoriert():
+@pytest.mark.parametrize("name", [
+    "antworten/0001.yaml", "bewerbung.sqlite", "bewerbung.sqlite-journal",
+])
+def test_daten_des_beispielfalls_sind_ignoriert(name):
     ergebnis = subprocess.run(
-        ["git", "check-ignore", "-q", "beispiele/fall/antworten/0001.yaml"],
+        ["git", "check-ignore", "-q", f"beispiele/fall/{name}"],
         cwd=WURZEL, timeout=30, check=False)
 
     assert ergebnis.returncode == 0

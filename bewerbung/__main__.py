@@ -1,6 +1,6 @@
 """Befehle: ``python -m bewerbung`` mit ``start``, ``revise``, ``stand``,
 ``probe``, ``rat``, ``untersuchen``, ``bestaetigen``, ``projekte``, ``uebernehmen``,
-``urteil``, ``objekte``, ``suchen``, ``pfad`` oder ``markdown``."""
+``urteil``, ``objekte``, ``suchen``, ``zeigen``, ``pfad`` oder ``markdown``."""
 
 import argparse
 import sys
@@ -17,7 +17,9 @@ def main(argumente=None):
         return _markdown(optionen.datei, optionen.sprache)
     try:
         orte = orte_lesen()
-        print(*orte.zeilen(), sep="\n", flush=True)
+        # stdout von zeigen ist nur das YAML des Objekts.
+        kopf = sys.stderr if optionen.befehl == "zeigen" else sys.stdout
+        print(*orte.zeilen(), sep="\n", file=kopf, flush=True)
         if optionen.befehl == "pfad":
             return _pfad(orte)
         if optionen.befehl == "stand":
@@ -40,6 +42,8 @@ def main(argumente=None):
             return _objekte(orte)
         if optionen.befehl == "suchen":
             return _suchen(orte, optionen)
+        if optionen.befehl == "zeigen":
+            return _zeigen(orte, optionen)
         return _starten(orte, optionen)
     except (StartFehler, OSError) as fehler:
         print(f"Fehler: {fehler}", file=sys.stderr)
@@ -171,6 +175,12 @@ def _suchen(orte, optionen):
     return search(orte, optionen.text, optionen.art, optionen.verweis)
 
 
+def _zeigen(orte, optionen):
+    from .object_index import show
+
+    return show(orte, optionen.objekt)
+
+
 def _parser():
     parser = argparse.ArgumentParser(prog="python -m bewerbung")
     befehle = parser.add_subparsers(dest="befehl", required=True)
@@ -283,17 +293,16 @@ def _parser():
     befehle.add_parser(
         "projekte",
         help="Git-Repos aus [quellen] ohne KI lesen (Stand HEAD); je Projekt "
-             "entsteht projekte/NAME.yaml für jede neue Bewerbung",
+             "entsteht das Objekt projekt:NAME für jede neue Bewerbung",
     )
     befehle.add_parser(
         "uebernehmen",
-        help="Aussagen aus confirmed/, angaben/ und antworten/ ohne KI nach "
-             "aussagen/ übernehmen, mit Status und Quelle",
+        help="Aussagen aus confirmed/, angaben/ und antworten/ ohne KI in die "
+             "Datenbank übernehmen, mit Status und Quelle",
     )
     urteil = befehle.add_parser(
         "urteil",
-        help="Eine Aussage aus aussagen/ zeigen oder ohne KI bestätigen oder "
-             "ablehnen",
+        help="Eine Aussage zeigen oder ohne KI bestätigen oder ablehnen",
     )
     urteil.add_argument("id", metavar="ID", help="Kennung der Aussage")
     entscheidung = urteil.add_mutually_exclusive_group()
@@ -308,11 +317,11 @@ def _parser():
     )
     befehle.add_parser(
         "objekte",
-        help="Objekte im Datenordner ohne KI prüfen und je Art zählen",
+        help="Objekte der Datenbank ohne KI prüfen und je Art zählen",
     )
     suchen = befehle.add_parser(
         "suchen",
-        help="Objekte im Datenordner ohne KI finden; mehrere Angaben gelten "
+        help="Objekte der Datenbank ohne KI finden; mehrere Angaben gelten "
              "zusammen",
     )
     suchen.add_argument(
@@ -323,6 +332,13 @@ def _parser():
     suchen.add_argument(
         "--verweis", metavar="ART:ID", type=_verweis,
         help="Nur Objekte, die auf dieses verweisen, etwa projekt:kiesel",
+    )
+    zeigen = befehle.add_parser(
+        "zeigen", help="Ein Objekt der Datenbank ohne KI als YAML ausgeben",
+    )
+    zeigen.add_argument(
+        "objekt", metavar="ART:ID", type=_verweis,
+        help="Das Objekt, etwa projekt:kiesel",
     )
     markdown = befehle.add_parser(
         "markdown", help="Lebenslauf-YAML als Markdown nach stdout"

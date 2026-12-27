@@ -133,8 +133,9 @@ Deine Einstellungen liegen unter `~/.config/ki-dev-bewerbung/`
 | `profil.toml` | ki-dev-Profil mit den Rollen |
 
 Im Datenordner liegen `lebenslauf.yaml` (oder `lebenslauf/`) und
-`anschreiben.md` (oder `anschreiben/` mit Bögen). Freiwillig legt der Befehl
-`projekte` Dateien zu deinen eigenen Git-Repos dazu, siehe
+`anschreiben.md` (oder `anschreiben/` mit Bögen). Freiwillig
+speichert der Befehl `projekte` deine eigenen Git-Repos in der Datenbank
+`bewerbung.sqlite` daneben, siehe
 [Eigene Projekte lesen](docs/bedienung.md#eigene-projekte-lesen). Weiter in
 [Start](docs/bedienung.md#start), [Daten](docs/daten.md) und
 [Kontaktdaten](docs/kontaktdaten.md).

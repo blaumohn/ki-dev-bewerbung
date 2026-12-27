@@ -525,9 +525,9 @@ def test_gescheiterter_schritt_wird_aufgeraeumt(
     assert anwender.stand() == vorher
 
 
-def test_lebenslauf_und_projekte_werden_unveraendert_kopiert(tmp_path):
+def test_lebenslauf_wird_unveraendert_kopiert(tmp_path):
     daten, ziel = tmp_path / "daten", tmp_path / "ziel"
-    for ordner in (daten / "lebenslauf", daten / "projekte", ziel):
+    for ordner in (daten / "lebenslauf", ziel):
         ordner.mkdir(parents=True)
     (daten / "anschreiben.md").write_text("V", "utf-8")
     stelle = tmp_path / "s.txt"
@@ -536,12 +536,10 @@ def test_lebenslauf_und_projekte_werden_unveraendert_kopiert(tmp_path):
         eingaben_pruefen(stelle, daten)
     fassung = daten / "lebenslauf" / "web.yaml"
     fassung.write_bytes(b"a:  1 # Kommentar\n")
-    (daten / "projekte" / "kiesel.yaml").write_bytes(b"name:  kiesel # x\n")
 
     eingaben_kopieren(eingaben_pruefen(stelle, daten), ziel)
 
     assert (ziel / "lebenslauf" / "web.yaml").read_bytes() == fassung.read_bytes()
-    assert (ziel / "eingabe/projekte/kiesel.yaml").read_bytes() == b"name:  kiesel # x\n"
     assert (ziel / "stelle.md").read_text("utf-8") == "S"
     (daten / "lebenslauf" / "alt.yaml").symlink_to(fassung)
     with pytest.raises(StartFehler, match="alt.yaml"):

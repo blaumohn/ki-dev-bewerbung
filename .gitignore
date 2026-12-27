@@ -2,13 +2,12 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 /beispiele/fall/antworten/
-/beispiele/fall/aussagen/
 /beispiele/fall/basis/
+/beispiele/fall/bewerbung.sqlite*
 /beispiele/fall/bewerbungen/
 /beispiele/fall/confirmed/
 /beispiele/fall/laeufe/
 /beispiele/fall/profile/
-/beispiele/fall/quellen/
 /beispiele/fall/rat/
 # Restdatei, wenn das Schreiben der Hinweise abbricht.
 **/ausgabe/*.neu

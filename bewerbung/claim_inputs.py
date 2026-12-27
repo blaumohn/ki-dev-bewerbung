@@ -1,9 +1,9 @@
 """Was ein neuer Lauf aus der Ablage der Aussagen bekommt; ohne KI.
 
-``collect`` übernimmt den Eingang und liest die Ablage. Bestätigtes geht mit
+``collect`` übernimmt den Eingang und liest den Bestand. Bestätigtes geht mit
 Status und Quelle in den Lauf, Offenes nur als Vorschlag für Vorabfragen,
-Abgelehntes gar nicht: Es fehlt in den Kopien von ``antworten/`` und
-``projekte/``, in Zitaten und in den früheren Antworten bei ``revise``
+Abgelehntes gar nicht: Es fehlt in den Kopien von ``antworten/`` und der
+Projekte, in Zitaten und in den früheren Antworten bei ``revise``
 (``rejected_previous``). Fassungen und Bögen ändert das Programm nie; steht
 dort Abgelehntes, hält der Start.
 """
@@ -12,8 +12,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bewerbung_ops.entry_files import read_entries, write_entries
-from bewerbung_ops.objects import CONFIRMED, OPEN, STATUS_LABELS, read_object
+from bewerbung_ops.objects import (
+    CONFIRMED,
+    OPEN,
+    STATUS_LABELS,
+    check_objects,
+    read_objects,
+)
 from bewerbung_ops.pre_questions import ANSWERS_SCHEMA
+from bewerbung_ops.project_files import PROJECT_FOLDER
 from bewerbung_ops.quotes import normalized
 from bewerbung_ops.reading import (
     BOGEN_DATEI,
@@ -26,13 +33,11 @@ from bewerbung_ops.run_claims import write_run_claims
 
 from .claim_import import import_claims
 from .daten import StartFehler
-from .object_index import read_all
 from .rejected import Rejected
 from .rejected_previous import mark_rejected
 from .text_values import searchable, text_values
 
 _ANSWERS = "eingabe/antworten/"
-_PROJECTS = "eingabe/projekte/"
 # Felder einer Quelle, die der Lauf sieht.
 _SOURCE_FIELDS = ("titel", "fundstelle", "zitat")
 
@@ -41,23 +46,29 @@ _SOURCE_FIELDS = ("titel", "fundstelle", "zitat")
 class ClaimInputs:
     """Die Aussagen eines Laufs und die Kopien ohne Abgelehntes.
 
-    ``filtered`` nennt nur Dateien, in denen etwas entfällt: Zielname →
-    Inhalt. Alle übrigen Kopien bleiben, wie sie sind. ``previous`` ist der
+    ``answers`` nennt nur Dateien aus ``antworten/``, in denen etwas
+    entfällt: Zielname → Inhalt. Die übrigen bleiben, wie sie sind.
+    ``projects`` sind alle Projekte je Kennung. ``previous`` ist der
     Inhalt von ``previous.json``, ohne frühere Bewerbung ``None``. ``notes``
     sind Zeilen für den Menschen, mit Kennungen statt Wortlaut.
     """
 
     confirmed: list
     unjudged: list
-    filtered: dict
+    answers: dict
+    projects: dict
     previous: dict | None
     notes: list
 
     def write(self, workdir):
-        """``eingabe/aussagen/`` anlegen und die Kopien ersetzen."""
+        """Aussagen und Projekte anlegen, die Kopien der Antworten ersetzen."""
         write_run_claims(workdir, self.confirmed, self.unjudged)
-        for name, content in self.filtered.items():
+        for name, content in self.answers.items():
             write_entries(Path(workdir) / name, content)
+        for project_id, project in self.projects.items():
+            write_entries(
+                Path(workdir) / PROJECT_FOLDER / f"{project_id}.yaml", project,
+            )
 
 
 def collect(orte, files, earlier=None):
@@ -65,29 +76,21 @@ def collect(orte, files, earlier=None):
 
     ``files`` ist Zielname → Quelle aus ``eingaben_pruefen``, ``earlier`` die
     ``FruehereBewerbung`` bei ``revise``. Der Eingang ist danach übernommen,
-    sonst ist nichts geändert. Eine ungültige Aussage oder Abgelehntes in
-    Fassung, Bogen oder Baustein ist ein ``StartFehler``.
+    sonst ist nichts geändert. Ein Verstoß im Bestand, etwa ein Verweis ins
+    Leere, oder Abgelehntes in Fassung, Bogen oder Baustein ist ein
+    ``StartFehler``.
     """
-    import_claims(orte)
-    index = read_all(orte.daten, ("aussage", "quelle"))
-    if index.errors:
-        raise StartFehler("; ".join(index.errors))
-    claims = {o.id: o.data for o in index.objects if o.kind == "aussage"}
-    sources = {o.id: o.data for o in index.objects if o.kind == "quelle"}
+    claims, sources, projects = _imported(orte)
     rejected = Rejected.of(claims)
     _check_evidence(files, orte.daten, rejected)
     try:
         answers = _answers(files)
-        filtered = {
-            **_filtered_answers(answers, rejected),
-            **_filtered_projects(files, rejected),
-        }
-        blocked = _blocked(claims, rejected)
-        allowed = {i: c for i, c in claims.items() if i not in blocked}
-        confirmed = _run_claims(allowed, sources, CONFIRMED, rejected)
-        unjudged = _run_claims(allowed, sources, OPEN, rejected)
     except ValueError as error:
         raise StartFehler(str(error)) from error
+    blocked = _blocked(claims, rejected)
+    allowed = {i: c for i, c in claims.items() if i not in blocked}
+    confirmed = _run_claims(allowed, sources, CONFIRMED, rejected)
+    unjudged = _run_claims(allowed, sources, OPEN, rejected)
     # Der Auswähler sieht diese Texte schon als frühere Antwort oder Beleg.
     shown = {
         normalized(text) for entries in answers.values()
@@ -97,9 +100,23 @@ def collect(orte, files, earlier=None):
     return ClaimInputs(
         confirmed,
         [c for c in unjudged if normalized(c["text"]) not in shown],
-        filtered, previous,
+        _filtered_answers(answers, rejected),
+        {i: _filtered_project(p, rejected) for i, p in projects.items()},
+        previous,
         [*_blocked_notes(claims, blocked), *notes],
     )
+
+
+def _imported(orte):
+    """Aussagen, Quellen und Projekte nach der Übernahme des Eingangs."""
+    try:
+        errors = check_objects(orte.daten)
+        if errors:
+            raise StartFehler("; ".join(errors))
+        import_claims(orte)
+        return read_objects(orte.daten, "aussage", "quelle", "projekt")
+    except ValueError as error:
+        raise StartFehler(str(error)) from error
 
 
 def _check_evidence(files, data_folder, rejected):
@@ -159,24 +176,12 @@ def _filtered_answers(answers, rejected):
     return {name: kept[name] for name in answers if kept[name] != answers[name]}
 
 
-def _filtered_projects(files, rejected):
-    """Projektdateien, in denen eine Textstelle Abgelehntes trägt."""
-    if not rejected.wordings:
-        return {}
-    filtered = {}
-    for name, path in files.items():
-        if not name.startswith(_PROJECTS):
-            continue
-        project = read_object(
-            "projekt", path.stem, path, name.removeprefix("eingabe/"),
-        )
-        kept = [
-            passage for passage in project["passages"]
-            if not rejected.found_in(text_values(passage))
-        ]
-        if kept != project["passages"]:
-            filtered[name] = {**project, "passages": kept}
-    return filtered
+def _filtered_project(project, rejected):
+    """Das Projekt ohne Textstellen, die Abgelehntes tragen."""
+    return {**project, "passages": [
+        passage for passage in project["passages"]
+        if not rejected.found_in(text_values(passage))
+    ]}
 
 
 def _marked_previous(earlier, answers, rejected):
@@ -235,11 +240,8 @@ def _run_claim(claim_id, claim, sources, rejected):
     entry = {
         "id": claim_id, "text": claim["text"], "status": claim["status"],
         "quellen": [
-            _source(
-                reference, sources, rejected,
-                f"aussagen/{claim_id}.yaml: quellen.{n}",
-            )
-            for n, reference in enumerate(claim.get("quellen", []))
+            _source(reference, sources, rejected)
+            for reference in claim.get("quellen", [])
         ],
     }
     if "projekt" in claim:
@@ -249,16 +251,14 @@ def _run_claim(claim_id, claim, sources, rejected):
     return entry
 
 
-def _source(reference, sources, rejected, place):
-    """Titel, Fundstelle und Zitat zum Verweis; ``place`` nennt sein Feld.
+def _source(reference, sources, rejected):
+    """Titel, Fundstelle und Zitat zum Verweis.
 
     Ein Zitat mit abgelehntem Wortlaut fehlt; Titel und Fundstelle bleiben.
     """
     kind, _, object_id = reference.partition(":")
     if kind == "projekt":
         return {"titel": f"Projekt {object_id}"}
-    if object_id not in sources:
-        raise ValueError(f"{place}: Verweis ins Leere")
     source = sources[object_id]
     fields = {name: source[name] for name in _SOURCE_FIELDS if name in source}
     if "zitat" in fields and rejected.found_in([fields["zitat"]]):

@@ -9,8 +9,10 @@ beiden ungültig. Meldungen nennen Datei und Feldpfad, nie einen Wert.
 import os
 from pathlib import Path
 
+from .confirmed_entries import SCOPE_SCHEMA
+from .contract_parts import IDENTIFIER, TEXT, constant, list_of, record
 from .entry_files import read_entries, write_entries
-from .objects import CONFIRMED, KINDS, OPEN
+from .objects import CONFIRMED, OPEN
 from .validierung import pruefen
 
 CLAIMS_FOLDER = "eingabe/aussagen"
@@ -18,35 +20,19 @@ CONFIRMED_FILE = f"{CLAIMS_FOLDER}/belegt.yaml"
 OPEN_FILE = f"{CLAIMS_FOLDER}/offen.yaml"
 _ROOT = "aussagen"
 
-_CLAIM = KINDS["aussage"].schema["properties"]
-_SOURCE = KINDS["quelle"].schema["properties"]
-_SOURCES = {
-    "type": "array", "description": "Liste erwartet",
-    "items": {
-        "type": "object", "description": "Objekt erwartet",
-        "required": ["titel"], "additionalProperties": False,
-        "properties": {n: _SOURCE[n] for n in ("titel", "fundstelle", "zitat")},
-    },
-}
+_SOURCES = list_of(record({"titel": TEXT}, {"fundstelle": TEXT, "zitat": TEXT}))
 
 
 def _schema(status):
     """Liste von Aussagen, alle mit ``status``."""
-    return {
-        "type": "array", "description": "Liste erwartet",
-        "items": {
-            "type": "object", "description": "Objekt erwartet",
-            "required": ["id", "text", "status", "quellen"],
-            "additionalProperties": False,
-            "properties": {
-                "id": _CLAIM["id"], "text": _CLAIM["text"],
-                "status": {"const": status, "description": f"{status} erwartet"},
-                "quellen": _SOURCES,
-                # Der Name des Projekts, kein Verweis.
-                "projekt": _CLAIM["text"], "umfang": _CLAIM["umfang"],
-            },
+    return list_of(record(
+        {
+            "id": IDENTIFIER, "text": TEXT, "status": constant(status),
+            "quellen": _SOURCES,
         },
-    }
+        # ``projekt`` ist der Name des Projekts, kein Verweis.
+        {"projekt": TEXT, "umfang": SCOPE_SCHEMA},
+    ))
 
 
 CONFIRMED_SCHEMA, OPEN_SCHEMA = _schema(CONFIRMED), _schema(OPEN)

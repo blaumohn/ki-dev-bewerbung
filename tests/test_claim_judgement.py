@@ -4,6 +4,8 @@ from datetime import date
 
 import pytest
 from ablage_hilfen import Ablage
+from objekt_hilfen import mit_sqlite3
+from test_object_index import PROJEKT
 
 DEPLOY = {
     "art": "aussage", "id": "deploy", "text": "Baut Deploys.", "status": "offen",
@@ -20,18 +22,14 @@ LEITUNG = {
 
 @pytest.fixture
 def ablage(tmp_path):
-    return Ablage(tmp_path / "kiesel", {
-        "aussagen/deploy.yaml": DEPLOY, "aussagen/leitung.yaml": LEITUNG,
-        "quellen/lob.yaml": LOB, "confirmed/a.yaml": [{"text": "Baut Deploys."}],
-    })
+    return Ablage(
+        tmp_path / "kiesel", {"confirmed/a.yaml": [{"text": "Baut Deploys."}]},
+        [DEPLOY, LEITUNG, LOB, PROJEKT],
+    )
 
 
 def _heute():
     return date.today().isoformat()  # noqa: DTZ011
-
-
-def _geaendert(vorher, nachher):
-    return {n for n in vorher.keys() | nachher if vorher.get(n) != nachher.get(n)}
 
 
 def test_ohne_option_zeigt_text_status_quellen_und_zitate(ablage):
@@ -50,15 +48,13 @@ def test_ohne_option_zeigt_text_status_quellen_und_zitate(ablage):
     ("--bestaetigt", "bestaetigt"), ("--abgelehnt", "abgelehnt"),
 ])
 def test_urteil_speichert_status_grund_und_datum(ablage, option, status):
-    vorher = ablage.stand()
-
-    ablage.gut("urteil", "deploy", option, "--grund", "Selbst nachgesehen.")
+    ausgabe = ablage.gut("urteil", "deploy", option, "--grund", "Selbst nachgesehen.")
 
     urteil = {"grund": "Selbst nachgesehen.", "datum": _heute()}
-    assert ablage.objekte("aussagen")["deploy"] == {
-        **DEPLOY, "status": status, "urteil": urteil,
+    assert ausgabe.endswith(f"\naussage:deploy: {status}\n")
+    assert ablage.objekte("aussage") == {
+        "deploy": {**DEPLOY, "status": status, "urteil": urteil}, "leitung": LEITUNG,
     }
-    assert _geaendert(vorher, ablage.stand()) == {"aussagen/deploy.yaml"}
     assert (
         f"\nUrteil vom {_heute()}: Selbst nachgesehen.\n"
         in ablage.gut("urteil", "deploy")
@@ -69,7 +65,7 @@ def test_neues_urteil_ersetzt_das_alte(ablage):
     ablage.gut("urteil", "deploy", "--bestaetigt", "--grund", "Erst so.")
     ablage.gut("urteil", "deploy", "--abgelehnt", "--grund", "Dann so.")
 
-    deploy = ablage.objekte("aussagen")["deploy"]
+    deploy = ablage.objekte("aussage")["deploy"]
     assert (deploy["status"], deploy["urteil"]["grund"]) == ("abgelehnt", "Dann so.")
 
 
@@ -79,7 +75,7 @@ def test_neuer_wortlaut_behaelt_die_kennung(ablage):
         "--text", "Baut Deploys in Python.",
     )
 
-    deploy = ablage.objekte("aussagen")["deploy"]
+    deploy = ablage.objekte("aussage")["deploy"]
     assert (deploy["id"], deploy["text"]) == ("deploy", "Baut Deploys in Python.")
     assert deploy["quellen"] == DEPLOY["quellen"]
     assert deploy["frueher"] == ["Baut Deploys."]
@@ -95,7 +91,7 @@ def test_frueher_nennt_jeden_ersetzten_wortlaut(ablage, texte, frueher):
     for text in texte:
         ablage.gut("urteil", "deploy", "--bestaetigt", "--grund", "x", "--text", text)
 
-    deploy = ablage.objekte("aussagen")["deploy"]
+    deploy = ablage.objekte("aussage")["deploy"]
     assert (deploy["text"], deploy.get("frueher")) == (texte[-1], frueher)
 
 
@@ -124,10 +120,23 @@ def test_falsche_angaben_schreiben_nichts(ablage, argumente, exitcode, meldung):
 
 
 def test_fehlende_quelle_steht_auf_stderr(ablage):
-    (ablage.daten / "quellen/lob.yaml").unlink()
+    mit_sqlite3(ablage.daten, "DELETE FROM quelle")
 
     ergebnis = ablage.rufe("urteil", "deploy")
 
     assert ergebnis.returncode == 1
     assert ergebnis.stderr == "Fehler: quelle:lob gibt es nicht\n"
     assert "Text: Baut Deploys." in ergebnis.stdout
+
+
+def test_urteil_ueber_eine_aussage_mit_verweis_ins_leere_speichert_nichts(ablage):
+    mit_sqlite3(ablage.daten, "UPDATE aussage SET projekt = 'weg'")
+    vorher = ablage.stand()
+
+    ergebnis = ablage.rufe("urteil", "leitung", "--bestaetigt", "--grund", "Ja.")
+
+    assert ergebnis.returncode == 1
+    assert ergebnis.stderr == (
+        "Fehler: aussage:leitung: projekt: Verweis ins Leere\n"
+    )
+    assert ablage.stand() == vorher

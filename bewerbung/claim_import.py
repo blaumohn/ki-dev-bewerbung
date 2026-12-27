@@ -1,8 +1,8 @@
 """Befehl ``uebernehmen``: den Eingang als Aussagen ablegen, ohne KI.
 
-Aus ``confirmed/``, ``angaben/`` und ``antworten/`` entstehen Objekte unter
-``aussagen/`` und ``quellen/``; der Eingang bleibt, wie er ist. Der Text ist
-der Schlüssel einer Aussage. Hat der Mensch mit ``urteil`` geurteilt, ändert
+Aus ``confirmed/``, ``angaben/`` und ``antworten/`` entstehen die Objekte
+``aussage`` und ``quelle``; der Eingang bleibt, wie er ist. Der Text ist der
+Schlüssel einer Aussage. Hat der Mensch mit ``urteil`` geurteilt, ändert
 die Übernahme die Aussage nicht mehr; sonst steigt der Status nur, von offen
 über bestätigt zu abgelehnt. Die Ausgabe nennt Kennungen und Dateien, nie den
 Text einer Aussage.
@@ -13,19 +13,17 @@ from dataclasses import dataclass, field
 
 from bewerbung_ops.objects import (
     CONFIRMED,
-    KINDS,
     OPEN,
     REJECTED,
     STATUS_LABELS,
-    object_files,
-    write_object,
+    read_objects,
+    write_objects,
 )
 from bewerbung_ops.quotes import normalized
 
 from .claim_entries import read_inputs
 from .claim_origin import short_hash, source_object, with_finding
 from .daten import StartFehler
-from .object_index import read_all
 from .text_values import SourceError
 
 # Der Status aus mehreren Einträgen ist der letzte, der vorkommt.
@@ -56,30 +54,24 @@ class Plan:
 def import_claims(orte):
     """Exitcode 0, wenn der Eingang übernommen ist.
 
-    Ist eine Datei im Eingang oder in der Ablage ungültig, hält der Befehl
-    vor dem Schreiben.
+    Ist eine Datei im Eingang oder ein Objekt ungültig, ist nichts gespeichert.
     """
     try:
         stored = _stored(orte.daten)
         plan = _plan(read_inputs(orte.daten), stored, orte.quellen)
+        # Quellen zuerst: Aussagen verweisen auf sie.
+        write_objects(orte.daten, [*plan.sources.values(), *plan.claims])
     except ValueError as error:
         raise StartFehler(f"{error}; nichts geschrieben") from error
-    _write(orte.daten, plan)
     _report(plan)
     return 0
 
 
 def _stored(data_folder):
-    index = read_all(data_folder, ("quelle", "aussage"))
-    if index.errors:
-        raise ValueError("; ".join(index.errors))
-    folder = KINDS["projekt"].folder
-    projects = object_files("projekt", data_folder / folder, folder)
-    return Stored(
-        {o.id: o.data for o in index.objects if o.kind == "aussage"},
-        {o.id for o in index.objects if o.kind == "quelle"},
-        {name for name, _path in projects},
+    claims, sources, projects = read_objects(
+        data_folder, "aussage", "quelle", "projekt",
     )
+    return Stored(claims, set(sources), set(projects))
 
 
 def _plan(entries, stored, folders):
@@ -160,7 +152,7 @@ def _new_claim(claim_id, group, projects):
 
 
 def _project(entry, projects):
-    """Verweis auf das Projekt des Eintrags, wenn es seine Datei gibt."""
+    """Verweis auf das Projekt des Eintrags, wenn es gespeichert ist."""
     name = entry.details.get("projekt")
     return f"projekt:{name}" if name in projects else None
 
@@ -176,12 +168,6 @@ def _plan_source(plan, claim_id, entry, stored, folders):
             plan.unread.append(f"aussage:{claim_id}: {reference}: {error}")
         plan.sources[source["id"]] = source
     return reference
-
-
-def _write(data_folder, plan):
-    """Quellen zuerst: Ein Abbruch lässt keinen Verweis ins Leere."""
-    for data in (*plan.sources.values(), *plan.claims):
-        write_object(data_folder, data)
 
 
 def _report(plan):

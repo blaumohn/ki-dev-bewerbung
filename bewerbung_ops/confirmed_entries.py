@@ -14,6 +14,10 @@ SCOPES = {
     "wiederkehrende_rolle": "wiederkehrende Rolle, nicht nur einmal",
     "einzelbeispiel": "ein einzelnes Beispiel, nicht verallgemeinern",
 }
+SCOPE_SCHEMA = {
+    "enum": list(SCOPES),
+    "description": f"einer von {', '.join(SCOPES)} erwartet",
+}
 
 # Die freiwilligen Felder neben ``text``, in der Reihenfolge der Anzeige.
 DETAIL_FIELDS = ("projekt", "umfang", "quelle", "zitat")
@@ -30,10 +34,7 @@ CONFIRMED_SCHEMA = {
         "required": ["text"], "additionalProperties": False,
         "properties": {
             "text": _TEXT, "projekt": _TEXT, "quelle": _TEXT, "zitat": _TEXT,
-            "umfang": {
-                "enum": list(SCOPES),
-                "description": f"einer von {', '.join(SCOPES)} erwartet",
-            },
+            "umfang": SCOPE_SCHEMA,
         },
     },
 }

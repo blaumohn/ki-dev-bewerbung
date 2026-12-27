@@ -122,6 +122,7 @@ def _erwartete_laufdaten():
         "confirmed_file": CONFIRMED,
         "confirmed_claims": [], "confirmed_details": {},
         "confirmed": None, "rejected": None, "struck_claims": [],
+        "earlier_claims": [],
         "questions_asked": 0,
         "answered_questions": [],
         "letter_check_rounds": 0,

@@ -53,7 +53,10 @@ sieht nur, was sie braucht;
   Kennzahl, eine Adresse oder einen Ausschluss der Stelle, ist das ein
   Befund zum Brief. Eine unbelegte Tatsache meldet er nicht als Befund,
   sondern in `unsupported` mit wörtlichem Zitat; sie steht in der
-  Freigabe. Bestätigte Angaben gelten ihm als belegt; er sieht sie mit
+  Freigabe. Bestätigst du sie dort nicht und verlangst eine Änderung, bleibt
+  sie an der Freigabe, solange ihr Zitat in Anschreiben, E-Mail oder
+  Lebenslauf steht, auch wenn der nächste Prüfer sie nicht mehr meldet.
+  Bestätigte Angaben gelten ihm als belegt; er sieht sie mit
   demselben Wortlaut, Status und derselben Quelle wie der Schreiber. Ein Zitat aus einer
   Projektdatei gilt nur für das, was es sagt, nicht für deinen Anteil. Nach einer
   Streichung an der Freigabe sieht er die nicht bestätigten Aussagen mit

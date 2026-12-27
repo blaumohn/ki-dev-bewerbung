@@ -145,6 +145,7 @@ def _sammle(tmp_path, brief, pre_answers, protected=()):
         "vorschlag": {"aussagen": []}, "bogen": "anschreiben",
         "stelle": "Stelle", "pre_answers": pre_answers,
         "protected_findings": list(protected),
+        "earlier_claims": [], "confirmed_claims": [],
     }))
 
 

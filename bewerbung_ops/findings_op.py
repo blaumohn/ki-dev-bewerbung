@@ -1,7 +1,7 @@
 """Arbeitszustand vor der Freigabe: die offenen Funde und die Restliste."""
 
 from .blind_read import read_letter_text
-from .claim_sources import ANSCHREIBEN, EMAIL, claim_sources
+from .claim_sources import ANSCHREIBEN, EMAIL, claim_sources, standing_claims
 from .confirmed_text import confirmed_texts, missing_confirmed
 from .findings import (
     earlier_split,
@@ -26,8 +26,11 @@ def collect_findings(context):
     gegebenen Befund mit ``sent_to_correction``, je mit ``origin``. Die Op
     läuft auf jedem Weg zur Freigabe, auch ohne Anschreiben und nach einer
     zweimal abgewiesenen Antwort des Lesers; die Liste ist dann gültig,
-    notfalls leer. ``claim_sources`` nennt zu jeder offenen unbelegten
-    Aussage ihre Orte (``claim_sources.claim_sources``); Freigabe und
+    notfalls leer. ``unsupported`` nennt die unbelegten Aussagen des
+    letzten Prüfers, dahinter die an einer Freigabe offen gebliebenen aus
+    ``earlier_claims``, deren Zitat noch im Ergebnis steht
+    (``claim_sources.standing_claims``). ``claim_sources`` nennt zu jeder
+    ihre Orte (``claim_sources.claim_sources``); Freigabe und
     Streichbefunde zeigen sie gleich.
 
     Vor allen anderen stehen die Funde zu bestätigtem Text
@@ -51,9 +54,10 @@ def collect_findings(context):
         context.workdir,
         restliste(eintraege, daten["sent_to_correction"], geaendert),
     )
+    aussagen, orte = _open_claims(context)
     return {
         "event": "done", "open_findings": funde,
-        "claim_sources": _claim_sources(context),
+        "unsupported": aussagen, "claim_sources": orte,
         "missing_confirmed": _missing_confirmed(context),
     }
 
@@ -86,13 +90,18 @@ def _earlier(context, letzte):
     return earlier_split(daten["earlier_findings"], letzte, texts)
 
 
-def _claim_sources(context):
-    """Die Orte der offenen Aussagen; den Brief liest nur, wer einen hat."""
+def _open_claims(context):
+    """Die offenen Aussagen und ihre Orte; den Brief liest nur, wer einen hat."""
     daten = context.inputs
-    if not daten["unsupported"]:
-        return []
+    gemeldet, frueher = daten["unsupported"], daten["earlier_claims"]
+    if not gemeldet and not frueher:
+        return [], []
     texte = [] if daten["bogen"] is None else brief_texte(context.workdir)
-    return claim_sources(
-        daten["unsupported"], daten["vorschlag"], daten["fassung"],
+    ergebnis = (
+        daten["vorschlag"], daten["fassung"],
         dict(zip((ANSCHREIBEN, EMAIL), texte)),
     )
+    offen = [*gemeldet, *standing_claims(
+        frueher, gemeldet, daten["confirmed_claims"], *ergebnis,
+    )]
+    return offen, claim_sources(offen, *ergebnis)

@@ -231,14 +231,19 @@ Antwort; `--max-zeichen` muss dafür Platz lassen.
 **Unbelegte Aussagen.** Meldet der Prüfer eine Aussage über dich, die weder
 die Lebenslauf-Daten noch die Belege tragen, ersetzt der Schreiber sie nicht
 still. Der Lauf hält deswegen nicht an: Brief-Leser und HR-Leser lesen wie
-sonst, und die Freigabe zeigt zuerst jede Aussage der letzten Prüfung mit
+sonst, und die Freigabe zeigt zuerst jede offene Aussage mit
 Nummer, wörtlichem Zitat und Quelle: dem Ort, an dem das Zitat steht
 (Belege, Anschreiben, E-Mail, Lebenslauf), bei Belegen mit Fundstelle und
 belegtem Wert, etwa `Quelle: Belege, Fundstelle lebenslauf:titel, belegter
 Wert „Softwareentwicklung“; Anschreiben.` Findet das Programm das Zitat
 nirgends, steht dort `Quelle: Zitat nicht gefunden.` Meldet der Prüfer
 zugleich Befunde, gehen diese sofort in die Korrektur; der nächste Prüfer
-meldet noch Unbelegtes neu. Solange Aussagen offen sind, beantwortet
+meldet noch Unbelegtes neu. Offen sind die Aussagen der letzten Prüfung und
+jede, die du an einer früheren Freigabe mit `aendern` oder `brief_aendern`
+nicht bestätigt hast: Sie bleibt an der Freigabe, solange ihr Zitat wörtlich
+in Anschreiben, E-Mail oder Lebenslauf steht, auch wenn der nächste Prüfer
+sie nicht mehr meldet. Steht es nur noch in den Belegen oder nirgends,
+entfällt sie. Solange Aussagen offen sind, beantwortet
 `freigeben` jede: `confirmed` nennt die Nummern derer, die stimmen,
 `rejected` die Nummern derer, die nicht stimmen; jede Nummer steht in genau
 einer der beiden Listen. Den Befehl zeigt `start` hinter `Mit unbelegten

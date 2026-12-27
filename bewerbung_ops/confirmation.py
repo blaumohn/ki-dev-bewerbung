@@ -9,7 +9,9 @@ prüft der Prüfer gleich neu (``strike_to_evidence``). Sonst geht sie als
 Befund an die Rolle, die sie geschrieben hat. Jeder Streichbefund nennt
 die Quelle, wie die Freigabe sie zeigt (``claim_sources.source_text``).
 Bei ``aendern`` und ``brief_aendern`` bleibt eine nicht bestätigte
-Aussage offen.
+Aussage offen und bleibt es über den nächsten Prüfer hinweg, solange ihr
+Zitat im Ergebnis steht (``earlier_claims``,
+``claim_sources.standing_claims``).
 Bestätigte Texte liegen in der Datei, die ``eingabe/ablauf.json`` als
 ``confirmed_file`` nennt (``confirmed_entries``).
 """
@@ -213,6 +215,8 @@ def _confirm(data, problem_of):
     ``problem_of`` prüft die Antwort (``_release_problem`` oder
     ``_change_problem``). Mit Meldung wird nichts geschrieben, keine
     Aussage gilt als nicht bestätigt, und jede bleibt offen.
+    ``earlier_claims`` ist dieselbe Liste wie ``unsupported``: Der nächste
+    Prüfer schreibt ``unsupported`` neu, ``earlier_claims`` nicht.
     ``confirmed`` und ``rejected`` sind danach ``None``: Sie gelten nur
     für eine Antwort. Ist die vorhandene Datei ungültig, bricht es mit
     ``ValueError`` ab, ohne sie zu ändern.
@@ -226,12 +230,14 @@ def _confirm(data, problem_of):
     quotes = [claims[n - 1]["quote"] for n in sorted(numbers)]
     if quotes:
         append_confirmed(Path(data["confirmed_file"]), quotes)
+    still_open = [
+        claim for number, claim in enumerate(claims, 1)
+        if number not in numbers and number not in rejected
+    ]
     state = {
         "confirmed_claims": extend_claims(data["confirmed_claims"], quotes),
-        "unsupported": [
-            claim for number, claim in enumerate(claims, 1)
-            if number not in numbers and number not in rejected
-        ],
+        "unsupported": still_open,
+        "earlier_claims": still_open,
         "confirmed": None,
         "rejected": None,
         "confirmation_findings": [problem] if problem else [],

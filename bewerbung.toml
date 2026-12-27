@@ -12,7 +12,10 @@
 # schickt sie in diese Runde. Eine unbelegte Aussage ersetzt niemand
 # still: Die Freigabe nennt sie, der Mensch bestätigt mit ihrer Nummer;
 # bei freigeben wird der Rest
-# gestrichen. Auswähler, Schreiber und Korrektor bekommen in jeder
+# gestrichen. Nach aendern und brief_aendern bleibt eine nicht bestätigte
+# an der Freigabe (earlier_claims), solange ihr Zitat in Anschreiben, E-Mail
+# oder Lebenslauf steht, auch wenn der nächste Prüfer sie nicht meldet.
+# Auswähler, Schreiber und Korrektor bekommen in jeder
 # Übergabe die Leitlinien ihrer Rolle aus dem Paket und dahinter die aus
 # anschreiben/<sprache>/leitlinien-<rolle>.md; in pre_questions und wording
 # bekommt der Auswähler dazu die des Schreibers. Ein Hinweis des Menschen
@@ -229,6 +232,9 @@ output.rejected = ["rejected"]
 # claim_sources; beginnt leer, release schreibt es neu. Der Prüfer sieht
 # sie mit derselben Quellangabe wie die Freigabe.
 output.struck_claims = ["struck_claims"]
+# Die an der letzten Freigabe offen gebliebenen Aussagen; beginnt leer,
+# release und confirm_named schreiben es neu, der Prüfer nicht.
+output.earlier_claims = ["earlier_claims"]
 output.confirmed_file = ["confirmed_file"]
 output.confirmed_claims = ["confirmed_claims"]
 # Je Text aus eingabe/aussagen/belegt.yaml Status, Projekt, Umfang und
@@ -641,6 +647,9 @@ output.runde = ["runde"]
 output.sent_to_correction = ["sent_to_correction"]
 output.confirmed_claims = ["confirmed_claims"]
 output.unsupported = ["unsupported"]
+# Dieselbe Liste wie unsupported: leer, wenn jede beantwortet ist, bei
+# unclear alle.
+output.earlier_claims = ["earlier_claims"]
 output.confirmed = ["confirmed"]
 output.rejected = ["rejected"]
 output.confirmation_findings = ["confirmation_findings"]
@@ -650,7 +659,8 @@ events = [
 ]
 
 # aendern und brief_aendern: Genannte Nummern gelten als bestätigt und
-# fallen aus unsupported; die übrigen bleiben offen, ohne Streichung.
+# fallen aus unsupported; die übrigen bleiben offen, ohne Streichung, und
+# stehen in earlier_claims, das der nächste Prüfer nicht überschreibt.
 # confirmed darf hier fehlen; eine ungültige Nummer oder ein rejected ist
 # unclear: zurück zur Freigabe, nichts geschrieben.
 [op.confirm_named]
@@ -661,6 +671,7 @@ input = [
 ]
 output.confirmed_claims = ["confirmed_claims"]
 output.unsupported = ["unsupported"]
+output.earlier_claims = ["earlier_claims"]
 output.confirmed = ["confirmed"]
 output.rejected = ["rejected"]
 output.confirmation_findings = ["confirmation_findings"]
@@ -774,6 +785,9 @@ events = ["done", "rejected", "gave_up", "ueberarbeiten"]
 # gegebenen Befunde mit sent_to_correction. Die Op läuft auf jedem Weg zur
 # Freigabe, auch ohne Anschreiben und nach einer zweimal abgewiesenen
 # Antwort des Lesers; die Liste ist dann gültig, notfalls leer.
+# unsupported nennt danach die Aussagen des letzten Prüfers und dahinter die
+# aus earlier_claims, deren Zitat noch in Anschreiben, E-Mail oder
+# Lebenslauf steht und die er nicht wieder meldet; bestätigte nie.
 # claim_sources nennt zu jeder offenen unbelegten Aussage ihr Zitat und die
 # Orte, an denen es steht: Belege (mit Fundstelle und belegtem Wert),
 # Anschreiben und E-Mail aus ausgabe/ (nur mit Bogen), Lebenslauf. Die
@@ -784,9 +798,10 @@ input = [
   "letter_alarms", "blind_objections", "kept_objections", "blind_notes",
   "decided_objections", "sent_to_correction", "earlier_findings",
   "fassung", "stelle", "unsupported", "vorschlag", "bogen", "pre_answers",
-  "protected_findings",
+  "protected_findings", "earlier_claims", "confirmed_claims",
 ]
 output.open_findings = ["open_findings"]
+output.unsupported = ["unsupported"]
 output.claim_sources = ["claim_sources"]
 # Je bestätigtem Text aus pre_answers, der nicht wörtlich im Anschreiben
 # steht, Frage und Text; die Freigabe nennt sie vor allen Funden.
@@ -1992,9 +2007,10 @@ context = [
 bogen = { from = ["auswahl", "previous"], optional = true }
 email = { from = ["brief", "previous"], optional = true }
 hint_findings = { from = "letter_hint", optional = true }
-# Die offenen Aussagen der letzten Prüfung; confirm_named nimmt die
+# Die offenen Aussagen der letzten Prüfung und die früheren, deren Zitat
+# noch im Ergebnis steht (open_findings); confirm_named nimmt die
 # bestätigten heraus.
-unsupported = { from = ["pruefung", "release", "confirm_change", "confirm_letter"], optional = true }
+unsupported = { from = ["pruefung", "open_findings", "release", "confirm_change", "confirm_letter"], optional = true }
 confirmation_findings = { from = ["release", "confirm_change", "confirm_letter"], optional = true }
 # Ort, Fundstelle und belegter Wert je offener Aussage, gebildet vor der
 # Freigabe; release nennt sie in den Streichbefunden gleich.

@@ -124,6 +124,7 @@ def lesen(context):
         "confirmed_claims": confirmed,
         "confirmed_details": details,
         "confirmed": None, "rejected": None, "struck_claims": [],
+        "earlier_claims": [],
         "questions_asked": 0, "answered_questions": [],
         "answers_file": ablauf["answers_file"], "earlier_answers": earlier,
         "pre_answers": [], "earlier_hints": [], "suggestion_findings": [],

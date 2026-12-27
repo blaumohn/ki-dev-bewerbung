@@ -3,6 +3,8 @@
 Eine Quelle für Freigabe und Befund: ``collect_findings`` bestimmt die
 Orte vor der Freigabe (``claim_sources``), der Block der Freigabe und die
 Streichbefunde von ``release`` geben sie mit ``source_text`` wieder.
+``standing_claims`` hält an der Freigabe offen gebliebene Aussagen, solange
+ihr Zitat im Ergebnis steht.
 Ohne KI und ohne Dateizugriff; die Brieftexte liest der Aufrufer.
 """
 
@@ -28,6 +30,25 @@ def claim_sources(claims, vorschlag, fassung, brief):
             claim["quote"], vorschlag["aussagen"], fassung, brief,
         )}
         for claim in claims
+    ]
+
+
+def standing_claims(earlier, current, confirmed, vorschlag, fassung, brief):
+    """Die früheren offenen Aussagen, die weiter an die Freigabe gehören.
+
+    Eine Aussage aus ``earlier`` bleibt, wenn ihr Zitat in Anschreiben,
+    E-Mail oder Lebenslauf steht; die Belege allein reichen nicht. Sie
+    entfällt, wenn der letzte Prüfer (``current``) dasselbe Zitat meldet,
+    gleich mit welchem ``target``, oder der Mensch es bestätigt hat
+    (``confirmed``). Leerraum zählt nicht.
+    """
+    answered = {normalized(claim["quote"]) for claim in current}
+    answered |= {normalized(text) for text in confirmed}
+    sources = claim_sources(earlier, vorschlag, fassung, brief)
+    return [
+        claim for claim, source in zip(earlier, sources, strict=True)
+        if normalized(claim["quote"]) not in answered
+        and any(ort["ort"] != BELEGE for ort in source["orte"])
     ]
 
 

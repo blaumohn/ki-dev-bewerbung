@@ -262,6 +262,7 @@ def test_op_collects_without_a_reader_answer(tmp_path):
         "fassung": {}, "sent_to_correction": [{"origin": "pruefer", "text": "B."}],
         "unsupported": [], "vorschlag": {"aussagen": []}, "bogen": None,
         "pre_answers": [], "protected_findings": [],
+        "earlier_claims": [], "confirmed_claims": [],
     }
 
     ergebnis = collect_findings(
@@ -270,7 +271,7 @@ def test_op_collects_without_a_reader_answer(tmp_path):
 
     assert ergebnis == {
         "event": "done", "open_findings": [], "claim_sources": [],
-        "missing_confirmed": [],
+        "missing_confirmed": [], "unsupported": [],
     }
     datei = tmp_path / "ausgabe" / "restliste.yaml"
     assert yaml.safe_load(datei.read_text("utf-8")) == [

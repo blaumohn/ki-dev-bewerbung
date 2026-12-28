@@ -1,0 +1,26 @@
+Du hast an einem Vorschlag eine Angabe oder ihren Beleg bemängelt. Bevor eine
+neue Fassung entsteht, klärt der Lauf die Angabe selbst. Unten steht je Einwand,
+was bisher gilt, wo es steht und was danach gelten würde.
+
+Wähle je Vorschlag genau eins:
+- candidate: die Nummer eines Kandidaten.
+- text: dein eigener Wortlaut für die Angabe; er hat keine Quelle.
+- omit: true lässt die Angabe weg. Bleibt vom gewählten Vorschlag etwas übrig,
+  gilt dieser Rest, sonst entfällt die Frage.
+- keep: true behält die Angabe. Das ist keine Zustimmung: Nichts wird abgelegt,
+  und dein Einwand geht wie bisher nur an die Fassungen.
+
+Ein Kandidat, dein Text und ein Rest gelten sofort als bestätigt; das Paket legt
+sie im Datenordner unter confirmed/ ab, und neue Bewerbungen kennen sie. Die
+Fassungen entstehen dann nur aus dem neuen Wert, und vor dem Brief läuft die
+Auswahl erneut. Deine Lebenslauf-Dateien bleiben, wie sie sind.
+
+Antworte mit genau einem JSON-Objekt, jede Nummer genau einmal, etwa:
+- {"event": "answered", "answers": [{"number": 1, "candidate": 1}]}
+  stimmt zu Frage 1 dem Kandidaten 1 zu
+- {"event": "answered", "answers": [{"number": 1, "text": "…"}, {"number": 2, "omit": true}, {"number": 3, "keep": true}]}
+  setzt zu Frage 1 deinen Text ein, lässt zu Frage 2 die Angabe weg und behält
+  sie zu Frage 3
+
+Fehlt eine Nummer oder gibt es sie nicht, schreibt der Lauf nichts und fragt
+erneut.

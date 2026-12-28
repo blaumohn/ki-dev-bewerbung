@@ -207,7 +207,8 @@ def _detail_lines(detail):
 
 # Die Zustände von Auswähler und Schreiber.
 REJECTED_STATES = (
-    "auswahl", "pre_questions", "wording", "brief", "ueberarbeitung",
+    "auswahl", "pre_questions", "concern_sort", "wording", "brief",
+    "ueberarbeitung",
 )
 
 REJECTED_RULES = """\

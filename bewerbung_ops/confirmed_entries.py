@@ -7,6 +7,7 @@ Vergleiche und Entdoppelung gehen nur über den Text.
 """
 
 from .entry_files import read_entries, read_entry_dir, write_entries
+from .validierung import pruefen
 
 # Die Werte von ``umfang`` und was sie Schreiber und Prüfer sagen.
 SCOPES = {
@@ -49,9 +50,11 @@ def append_confirmed_entries(path, entries):
     """Einträge mit noch nicht enthaltenem Text an ``path`` anhängen.
 
     Jeder Eintrag behält seine Felder; von mehreren mit demselben Text
-    zählt der erste. Liest die vorhandene Datei und prüft sie gegen
-    ``CONFIRMED_SCHEMA``, bevor etwas geschrieben wird (``write_entries``).
+    zählt der erste. Prüft die neuen Einträge und die vorhandene Datei gegen
+    ``CONFIRMED_SCHEMA``, bevor etwas geschrieben wird (``write_entries``);
+    ein Verstoß ist ein ``ValueError``.
     """
+    pruefen(CONFIRMED_SCHEMA, entries, "confirmed")
     existing = read_entries(path, CONFIRMED_SCHEMA, "confirmed")
     known = {entry["text"] for entry in existing}
     new = {}

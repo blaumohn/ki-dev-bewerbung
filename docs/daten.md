@@ -560,6 +560,13 @@ siehe [Aussagen übernehmen und beurteilen](bedienung.md#aussagen-übernehmen-un
 | `angaben/NNNN.yaml` | `abgelehnt`, wenn die Nummer in `angaben/NNNN-antwort.yaml` unter `rejected` steht, sonst `offen` | wie bei `confirmed/` |
 | `antworten/*.yaml` | `offen`, auch mit bestätigter Fassung | `aeusserung` mit `frage`, dem Titel der Bewerbung und der Datei |
 
+- In `confirmed/` liegt auch jede zugestimmte Angabe nach einem Einwand an den
+  [Vorabfragen](bedienung.md). `quelle` und `zitat` kommen dann vom gewählten
+  Kandidaten: aus der bestätigten oder offenen Aussage, sonst Fundstelle und
+  Wert dort. `zitat` ist immer Text: Eine Sprachkarte zählt mit ihrem Text in
+  der Sprache der Bewerbung (sonst `default`, sonst der erste), Zahl, Ja/Nein,
+  Liste und Zuordnung stehen als JSON. Eigener Text und ein Rest nach dem
+  Weglassen haben keine Quelle.
 - Der Text einer Aussage ist die Fassung (`wording`), wenn es eine gibt, sonst
   der Text oder die Antwort. Derselbe Text aus mehreren Dateien ist eine
   Aussage mit mehreren Quellen; Leerraum zählt nicht. Steht der Text schon in

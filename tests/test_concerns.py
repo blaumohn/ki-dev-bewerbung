@@ -22,6 +22,7 @@ from wording_hilfen import (
     ZWEITE_FASSUNG,
     ZWEITE_STICHWORTE,
     _context,
+    _einordnung,
     _einwandpruefung,
     _entscheide,
     _entwurf,
@@ -61,8 +62,10 @@ def test_concern_runs_through_hit_and_return_to_release(fall):
         "awaiting_input", "pre_wording",
     )
     wege = _wege(fall)
-    start = wege.index(("pre_answering", "tune", "wording"))
+    start = wege.index(("pre_answering", "with_concern", "concern_sort"))
     assert wege[start + 1:] == [
+        ("concern_sort", "done", "concern_sort_check"),
+        ("concern_sort_check", "done", "wording"),
         ("wording", "done", "wording_check"),
         ("wording_check", "rejected", "wording"),
         ("wording", "done", "wording_check"),
@@ -175,7 +178,7 @@ def test_only_versions_of_the_concern_are_checked(fall):
         _zum_einwand(_wording(1)), _wording(2, ZWEITE_FASSUNG, ZWEITE_ANDERE),
     )
     _starte(
-        fall, urteil, pruefungen=(_einwandpruefung(),),
+        fall, _einordnung(), urteil, pruefungen=(_einwandpruefung(),),
         lesungen=(_lesung_beide("A"), _lesung_beide("B")),
     )
 
@@ -235,12 +238,13 @@ def test_only_a_named_concern_is_in_the_draft_and_tuned(tmp_path):
         answers_file=str(datei), bewerbung=None,
     ))
 
-    assert ergebnis["event"] == "tune"
+    assert ergebnis["event"] == "with_concern"
     assert ergebnis["concern_returns"] == 0
+    assert ergebnis["concern_sort_rejections"] == 0
     ohne, mit = ergebnis["pre_drafts"]
-    assert "concern" not in ohne
-    assert (mit["answer"], mit["own"], mit["concern"]) == (
-        "Ich.", False, BEDENKEN,
+    assert not {"concern", "suggestion"} & set(ohne)
+    assert (mit["answer"], mit["own"], mit["concern"], mit["suggestion"]) == (
+        "Ich.", False, BEDENKEN, 1,
     )
     assert not datei.exists()
 

@@ -31,6 +31,7 @@ from wording_hilfen import (
     STICHWORTE,
     ZWEITE_ANDERE,
     ZWEITE_FASSUNG,
+    _einordnung,
     _einwandpruefung,
     _entscheide,
     _gelesen,
@@ -181,12 +182,12 @@ def _erste_auswahl():
     return antwort
 
 
-def _starte(fall, zweite, urteil, lesungen, pruefungen=()):
+def _starte(fall, zweite, *urteile, lesungen, pruefungen=()):
     """Bis zum Halt der Vorabfragen; der alte Wert steht auch im Bestand."""
     write_run_claims(fall.ordner, [aussage(ALT)], [])
     status = fall.starte(
         _erste_auswahl(), zweite,
-        vorab=[_vorab_antwort(fall.ordner, objection=EINWAND), urteil],
+        vorab=[_vorab_antwort(fall.ordner, objection=EINWAND), *urteile],
         blind_reader=(*lesungen, *OHNE_EINDRUCK),
         letter_checker=(*pruefungen, *OHNE_ALARM),
     )
@@ -207,8 +208,9 @@ def test_agreed_value_reaches_wordings_selection_letter_and_release(fall):
     quelle = fall.ordner / "lebenslauf.yaml"
     vorher = quelle.read_bytes()
     _starte(
-        fall, _ersetzt(), GUT, (_lesung_eins(), _lesung_eins(leser="B")),
-        (_einwandpruefung(),),
+        fall, _ersetzt(), _einordnung(), GUT,
+        lesungen=(_lesung_eins(), _lesung_eins(leser="B")),
+        pruefungen=(_einwandpruefung(),),
     )
     _setze(fall, _eintrag(), bestaetigt=[NEU])
 
@@ -284,7 +286,8 @@ def test_dropped_value_leaves_the_resume_or_is_named(fall, nimmt_heraus):
     )
     _starte(
         fall, _antwort(auswahl=auswahl),
-        _urteil(_wording(2, ZWEITE_FASSUNG, ZWEITE_ANDERE)), (lesung, lesung),
+        _urteil(_wording(2, ZWEITE_FASSUNG, ZWEITE_ANDERE)),
+        lesungen=(lesung, lesung),
     )
     fall.beantworte_vorab(
         {"number": 1, "suggestion": 1}, {"number": 2, "text": STICHWORTE},

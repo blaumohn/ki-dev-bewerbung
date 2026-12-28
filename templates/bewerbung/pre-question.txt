@@ -6,7 +6,10 @@ Beantworte jede Frage mit der Nummer eines Vorschlags oder mit eigenem Text
 wähle ihn und nenne das in concern: Der Einwand sagt, was die Fassung nicht
 enthalten oder nahelegen darf, und steht selbst nicht im Brief. Eine Frage, die du nicht nennst, gilt als weggelassen:
 Der Brief sagt dazu nichts, ohne Antwort zur Motivation nennt er keinen
-Grund. Zu eigenem Text und zu einem Einwand bekommst du zuerst zwei Fassungen
+Grund. Gilt dein Einwand einer Angabe oder ihrem Beleg, bekommst du zuerst einen
+Vorschlag zur Angabe: eine andere aus dem Bestand dieses Laufs oder das
+Weglassen; erst nach deiner Zustimmung entstehen Fassungen aus dem neuen Wert.
+Zu eigenem Text und zu einem Einwand bekommst du zwei Fassungen
 und bestätigst eine, änderst sie oder lässt die Frage weg. Jede Antwort, zu
 eigenem Text und Einwand die bestätigte Fassung, gilt in diesem Lauf als bestätigte Angabe; das Paket legt
 sie im Datenordner unter antworten/ ab und schlägt sie dir bei der nächsten

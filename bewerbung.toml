@@ -99,12 +99,18 @@
 # blind_reader lesen die Fassungen ohne Absicht, Antwort und Einwand. Der
 # Mensch sieht beide Lesungen als Auskunft und wählt, ändert oder lässt weg
 # (eine Runde). Danach gehen die Antworten an den Schreiber und nach antworten/ im Datenordner.
+# Vor den Fassungen ordnet eine frische Sitzung des Auswählers jeden Einwand ein
+# (concern_sort): Angabe falsch oder unklar (correct), Beleg trägt nicht oder
+# hat falsches Gewicht (replace), Wirkung des Satzes (rephrase). Zu den ersten
+# zwei hält der Lauf (data_question) mit einem Vorschlag zur Angabe aus dem
+# Bestand des Laufs oder als Weglassen; der Mensch wählt einen Kandidaten,
+# eigenen Text, Weglassen oder Behalten. Ein zugestimmter Wert gilt sofort als
+# bestätigt und liegt in confirmed_file; der alte kommt in replaced_claims.
 # Hat der Mensch dabei Angaben abgelöst (replaced_claims), entstehen die
 # Fassungen nur aus dem neuen Wert: wording sieht Belege und gebaute Fassung
 # ohne den alten (current_evidence, current_resume). Danach läuft vor dem Brief
 # die Auswahl erneut (reselect), ohne neue Vorabfragen, und die Freigabe nennt,
-# welcher alte Wert noch im Lebenslauf steht. Bisher füllt kein Schritt die
-# Liste; sie beginnt leer.
+# welcher alte Wert noch im Lebenslauf steht.
 # Fehlt der Sprache der Bewerbung ein Text (Sprachkarte ohne Text der
 # Sprache und ohne default; Bogen, wenn es zur Sprache keinen gibt, und
 # seine Bausteine), übersetzt nach der Ablage der Auswahl einmal die Rolle
@@ -125,10 +131,11 @@ events = [
   "gemerkt", "brief_aendern", "no_letter", "unclear", "question", "ask_human", "limit_reached", "answered",
   "with_letter", "revise", "select", "check_only", "keep_letter", "rejected",
   "gave_up", "ask_first", "skip_questions", "tune", "recheck", "translate",
-  "read_again", "with_concern", "reselect",
+  "read_again", "with_concern", "reselect", "propose",
 ]
 operations = [
   "question_gate", "check_suggestions", "store_answers",
+  "check_concern_sorts", "store_data_answers",
   "check_wordings", "check_concerns", "check_readings", "record_wordings", "store_wordings",
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
   "merken", "remember_letter_hint", "release", "confirm_named", "check_questions", "answer_questions", "turn", "ask",
@@ -151,7 +158,7 @@ context = [
   "answers_to_tune", "wording_findings", "wording_proposals",
   "texts_to_read", "reading_findings", "concerns_to_check",
   "concern_check_findings", "replaced_claims", "current_evidence",
-  "current_resume",
+  "current_resume", "concern_sort_findings", "data_proposals",
   "struck_claims", "translation_request", "translation_findings",
   "translations", "phrase_notice", "language_source", "reworded_answers",
 ]
@@ -299,6 +306,7 @@ output.hint_after_answers = ["hint_after_answers"]
 output.reworded = ["reworded"]
 # Vom Menschen abgelöste Angaben, je Eintrag number (Frage), place
 # (Fundstelle), before (alter Wert) und after (neuer Text oder null: entfällt).
+# Beginnt leer; store_data_answers füllt die Liste nach der Zustimmung.
 # Der Entwurf der Frage in pre_drafts nennt als answer den neuen Wert.
 output.replaced_claims = ["replaced_claims"]
 output.suggestion_findings = ["suggestion_findings"]
@@ -431,9 +439,10 @@ output.suggestion_findings = ["suggestion_findings"]
 output.suggestion_rejections = ["suggestion_rejections"]
 events = ["done", "rejected"]
 
-# Nimmt die Antworten des Menschen an. Mit eigenem Text oder einem Einwand
-# gegen einen Vorschlag tune: erst die Abstimmung, abgelegt wird noch nichts;
-# concern_returns beginnt bei 0. Sonst legt sie in answers_file ab;
+# Nimmt die Antworten des Menschen an. Mit einem Einwand gegen einen Vorschlag
+# with_concern: erst die Einordnung; sonst mit eigenem Text tune: erst die
+# Abstimmung. Abgelegt wird dann noch nichts; concern_returns und
+# concern_sort_rejections beginnen bei 0. Sonst legt sie in answers_file ab;
 # die Antworten gelten im Lauf als bestätigte Angaben. Eine unbekannte oder
 # doppelte Nummer ist unclear. Abgelegte Antworten sind jünger als jeder
 # Hinweis davor (hint_after_answers false), sonst bleibt der Wert.
@@ -451,7 +460,53 @@ output.pre_drafts = ["pre_drafts"]
 output.wording_findings = ["wording_findings"]
 output.wording_rejections = ["wording_rejections"]
 output.concern_returns = ["concern_returns"]
-events = ["done", "tune", "unclear"]
+output.concern_sort_findings = ["concern_sort_findings"]
+output.concern_sort_rejections = ["concern_sort_rejections"]
+events = ["done", "tune", "with_concern", "unclear"]
+
+# Je Einwand genau ein Eintrag mit den Feldern seiner Art; jede source eines
+# Kandidaten führt zu einem Wert im Bestand des Laufs und ist nicht die
+# bemängelte. Beim ersten Fehler rejected: Die Rolle antwortet einmal erneut.
+# Danach entfallen Kandidaten ohne gültige source, jeder andere Fehler hält den
+# Lauf. propose: data_proposals nennt je Einwand gegen eine Angabe number, kind,
+# fault, missing, place, before (alter Wert), candidates (text, evidence),
+# rest, search_question und search_note (not_searched ohne Kandidat, sonst
+# null). done: nur Einwände zur Wirkung (rephrase), sie gehen an die Fassungen.
+# Offene Aussagen liest die Funktion aus dem Arbeitsordner.
+[op.check_concern_sorts]
+do = "check_concern_sorts"
+input = [
+  "concern_sorts", "pre_drafts", "pre_questions", "lebenslauf_daten",
+  "confirmed_claims", "confirmed_details", "projects", "sprache",
+  "concern_sort_rejections",
+]
+output.data_proposals = ["data_proposals"]
+output.concern_sort_findings = ["concern_sort_findings"]
+output.concern_sort_rejections = ["concern_sort_rejections"]
+events = ["done", "propose", "rejected"]
+
+# Nimmt die Wahl je Vorschlag an; jede Nummer aus data_proposals genau einmal,
+# sonst unclear, und nichts wird geschrieben. Ein Kandidat, eigener Text oder
+# der Rest nach dem Weglassen kommt in confirmed_file, confirmed_claims (dort
+# ohne den alten Wert) und als answer in den Entwurf; replaced_claims nennt alt
+# und neu. Weglassen ohne Rest: Die Frage entfällt. Behalten ändert nichts.
+# done: Es bleibt etwas abzustimmen; sonst legt sie wie store_answers ab und
+# reselect führt zur erneuten Auswahl.
+[op.store_data_answers]
+do = "store_data_answers"
+input = [
+  "data_proposals", "answers", "pre_drafts", "confirmed_claims",
+  "confirmed_details", "confirmed_file", "replaced_claims", "answers_file",
+  "bewerbung", "pre_answers", "hint_after_answers",
+]
+output.pre_drafts = ["pre_drafts"]
+output.pre_answer_findings = ["pre_answer_findings"]
+output.confirmed_claims = ["confirmed_claims"]
+output.confirmed_details = ["confirmed_details"]
+output.replaced_claims = ["replaced_claims"]
+output.pre_answers = ["pre_answers"]
+output.hint_after_answers = ["hint_after_answers"]
+events = ["done", "reselect", "unclear"]
 
 # Je eigenem Text und je Vorschlag mit Einwand genau ein Eintrag mit zwei
 # verschiedenen Fassungen und Absichten; jedes job_quote wörtlich aus stelle,
@@ -1202,6 +1257,127 @@ kind = "work"
 operation = [{ do = "store_answers", repeatable = true }]
 
 [[state]]
+id = "concern_sort"
+kind = "work"
+actor = "Auswähler"
+
+# Nur mit einem Einwand, vor den Fassungen; eigene frische Sitzung mit dem
+# Kontext von wording.
+[[state.operation]]
+do = "turn"
+role = "auswaehler"
+session = "fresh"
+template = "concern-sort"
+context = [
+  { use = "leitlinien" },
+  { use = "stelle" }, { use = "language" }, { use = "selection_files" },
+  { use = "current_resume" }, { use = "current_evidence" },
+  { use = "confirmed_claims" }, { use = "replaced_claims" },
+  { use = "decided_points" },
+  { use = "answers_to_tune" }, { use = "concern_sort_findings" },
+]
+[state.operation.input]
+leitlinien = "einlesen"
+stelle = "einlesen"
+selection_files = "einlesen"
+confirmed_claims = "einlesen"
+confirmed_details = "einlesen"
+replaced_claims = "einlesen"
+decided_points = "einlesen"
+pre_questions = "suggestion_check"
+pre_drafts = "pre_answering"
+concern_sort_findings = { from = "concern_sort_check", optional = true }
+fassung = "auswahl_ablage"
+sprache = "auswahl_ablage"
+vorschlag = ["auswahl", "previous", "release"]
+
+# Ob die Nummern genau die Einwände treffen, die Felder zu kind passen und jede
+# source gilt, prüft check_concern_sorts.
+[state.answer_schema]
+required = ["concern_sorts"]
+
+[state.answer_schema.properties.concern_sorts]
+type = "array"
+
+[state.answer_schema.properties.concern_sorts.items]
+type = "object"
+required = ["number", "kind", "fault", "missing"]
+additionalProperties = false
+
+[state.answer_schema.properties.concern_sorts.items.properties]
+number = { type = "integer", minimum = 1 }
+kind = { enum = ["correct", "replace", "rephrase"] }
+fault = { type = "string", minLength = 1, pattern = "\\S" }
+# Leer, wenn der Rolle nichts fehlt.
+missing = { type = "string" }
+# Leer, wenn ohne die Angabe nichts vom Vorschlag bleibt.
+rest = { type = "string" }
+search_question = { type = "string", minLength = 1, pattern = "\\S" }
+
+[state.answer_schema.properties.concern_sorts.items.properties.candidates]
+type = "array"
+maxItems = 3
+
+[state.answer_schema.properties.concern_sorts.items.properties.candidates.items]
+type = "object"
+required = ["text", "source"]
+additionalProperties = false
+
+[state.answer_schema.properties.concern_sorts.items.properties.candidates.items.properties]
+text = { type = "string", minLength = 1, pattern = "\\S" }
+source = { type = "string", minLength = 1 }
+
+[[state]]
+id = "concern_sort_check"
+kind = "work"
+operation = [{ do = "check_concern_sorts", repeatable = true }]
+
+[[state]]
+id = "data_question"
+kind = "wait"
+actor = "Mensch"
+
+# Je Vorschlag ein Kandidat, eigener Text, weglassen oder behalten; ob jede
+# Nummer genau einmal vorkommt und es den Kandidaten gibt, prüft
+# store_data_answers.
+[[state.operation]]
+do = "ask"
+template = "data-question"
+context = [{ use = "data_proposals" }, { use = "pre_answer_findings" }]
+[state.operation.input]
+data_proposals = "concern_sort_check"
+pre_drafts = "pre_answering"
+fassung = "auswahl_ablage"
+pre_answer_findings = { from = "data_answering", optional = true }
+
+[state.answer_schema]
+required = ["answers"]
+
+[state.answer_schema.properties.answers]
+type = "array"
+
+[state.answer_schema.properties.answers.items]
+type = "object"
+required = ["number"]
+additionalProperties = false
+oneOf = [
+  { required = ["candidate"] }, { required = ["text"] },
+  { required = ["omit"] }, { required = ["keep"] },
+]
+
+[state.answer_schema.properties.answers.items.properties]
+number = { type = "integer", minimum = 1 }
+candidate = { type = "integer", minimum = 1 }
+text = { type = "string", minLength = 1, pattern = "\\S" }
+omit = { const = true }
+keep = { const = true }
+
+[[state]]
+id = "data_answering"
+kind = "work"
+operation = [{ do = "store_data_answers", repeatable = true }]
+
+[[state]]
 id = "wording"
 kind = "work"
 actor = "Auswähler"
@@ -1230,7 +1406,7 @@ confirmed_details = "einlesen"
 replaced_claims = "einlesen"
 decided_points = "einlesen"
 pre_questions = "suggestion_check"
-pre_drafts = "pre_answering"
+pre_drafts = ["pre_answering", "data_answering"]
 wording_findings = { from = ["wording_check", "concern_read_check"], optional = true }
 fassung = "auswahl_ablage"
 sprache = "auswahl_ablage"
@@ -1292,7 +1468,7 @@ session = "fresh"
 template = "concern-check"
 context = [{ use = "concerns_to_check" }, { use = "concern_check_findings" }]
 [state.operation.input]
-pre_drafts = "pre_answering"
+pre_drafts = ["pre_answering", "data_answering"]
 pre_wordings = "wording_check"
 replaced_claims = "einlesen"
 concern_check_findings = { from = "concern_read_check", optional = true }
@@ -1392,7 +1568,7 @@ do = "ask"
 template = "pre-wording"
 context = [{ use = "wording_proposals" }, { use = "pre_answer_findings" }]
 [state.operation.input]
-pre_drafts = "pre_answering"
+pre_drafts = ["pre_answering", "data_answering"]
 pre_wordings = "wording_check"
 text_readings = "wording_read_check"
 wording_file = "wording_record"
@@ -1456,7 +1632,7 @@ replaced_claims = "einlesen"
 questions_asked = "einlesen"
 answered_questions = { from = "answering", optional = true }
 # Nach einem Hinweis oder einer Korrektur im nachgeführten Wortlaut.
-pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answering", "brief_ablage", "anwenden"], optional = true }
+pre_answers = { from = ["einlesen", "previous", "pre_answering", "data_answering", "wording_answering", "brief_ablage", "anwenden"], optional = true }
 question_findings = { from = "question_check", optional = true }
 previous = { from = "einlesen", optional = true }
 bogen = ["auswahl", "previous"]
@@ -1825,7 +2001,7 @@ context = [
 ]
 [state.operation.input]
 # Nach einem Hinweis oder einer Korrektur im nachgeführten Wortlaut.
-pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answering", "brief_ablage", "anwenden"], optional = true }
+pre_answers = { from = ["einlesen", "previous", "pre_answering", "data_answering", "wording_answering", "brief_ablage", "anwenden"], optional = true }
 stelle = "einlesen"
 confirmed_claims = "einlesen"
 confirmed_details = "einlesen"
@@ -1921,7 +2097,7 @@ context = [
 ]
 [state.operation.input]
 # Nach einem Hinweis oder einer Korrektur im nachgeführten Wortlaut.
-pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answering", "brief_ablage", "anwenden"], optional = true }
+pre_answers = { from = ["einlesen", "previous", "pre_answering", "data_answering", "wording_answering", "brief_ablage", "anwenden"], optional = true }
 stelle = "einlesen"
 confirmed_claims = "einlesen"
 confirmed_details = "einlesen"
@@ -2056,7 +2232,7 @@ missing_confirmed = "open_findings"
 # Was die Korrektur geändert hat.
 letter_changes = { from = "anwenden", optional = true }
 # Nur nach einem Hinweis: frühere Wortlaute der Antworten und der jetzige.
-pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answering", "brief_ablage", "anwenden"], optional = true }
+pre_answers = { from = ["einlesen", "previous", "pre_answering", "data_answering", "wording_answering", "brief_ablage", "anwenden"], optional = true }
 hinweise = { from = ["einlesen", "previous", "hinweise", "letter_hint"], optional = true }
 earlier_hints = { from = ["einlesen", "previous", "anwenden"], optional = true }
 # Die Eindrücke des Lesers ohne Vorwissen; auch hier der letzte Wert, den
@@ -2230,7 +2406,62 @@ hint = "Nummer ungültig, erneut fragen"
 source = "pre_answering"
 event = "tune"
 target = "wording"
-hint = "Eigene Antwort oder Einwand abstimmen"
+hint = "Eigene Antwort abstimmen"
+
+[[transition]]
+source = "pre_answering"
+event = "with_concern"
+target = "concern_sort"
+hint = "Einwand einordnen, bevor eine Fassung entsteht"
+
+[[transition]]
+source = "concern_sort"
+event = "done"
+target = "concern_sort_check"
+
+[[transition]]
+source = "concern_sort_check"
+event = "rejected"
+target = "concern_sort"
+hint = "Unpassende Nummern, Felder oder Fundstelle, einmal erneut"
+
+[[transition]]
+source = "concern_sort_check"
+event = "propose"
+target = "data_question"
+hint = "Vorschlag zur Angabe an den Menschen"
+
+[[transition]]
+source = "concern_sort_check"
+event = "done"
+target = "wording"
+hint = "Einwand zur Wirkung des Satzes abstimmen"
+
+[[transition]]
+source = "data_question"
+event = "answered"
+target = "data_answering"
+hint = "Zugestimmte Angabe ablegen"
+
+[[transition]]
+source = "data_answering"
+event = "unclear"
+target = "data_question"
+hint = "Nummer ungültig oder fehlt, erneut fragen"
+
+[[transition]]
+source = "data_answering"
+event = "done"
+target = "wording"
+hint = "Fassungen aus dem zugestimmten Wert"
+
+# Alle Vorschläge ganz weggelassen: keine Fassung, aber die Auswahl nimmt die
+# alte Angabe vor dem Brief heraus.
+[[transition]]
+source = "data_answering"
+event = "reselect"
+target = "auswahl"
+hint = "Abgelöste Angaben vor dem Brief aus dem Lebenslauf nehmen"
 
 [[transition]]
 source = "wording"

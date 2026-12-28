@@ -290,8 +290,9 @@ Nummer unbekannt, doppelt oder keine ganze Zahl (auch `1.0`), hält der Lauf
 mit einer Meldung wieder in `freigabe`, schreibt nichts und streicht
 nichts: Nicht genannt heißt nicht nein.
 
-**Abgelöste Angaben.** Hast du im Lauf einem neuen Wert für eine Angabe
-zugestimmt oder sie ganz entfallen lassen, gilt der alte Wert als abgelöst. Die
+**Abgelöste Angaben.** Hast du nach einem Einwand (siehe **Vorabfragen** unten)
+einem neuen Wert für eine Angabe zugestimmt oder sie ganz entfallen lassen, gilt
+der alte Wert als abgelöst. Die
 Fassungen zu den Vorabfragen entstehen dann nur aus dem neuen Wert. Nach deiner
 Wahl läuft die Auswahl vor dem Brief erneut, ohne neue Vorabfragen: Der
 Auswähler ersetzt den alten Wert im Lebenslauf dieser Bewerbung oder nimmt ihn
@@ -307,9 +308,8 @@ gültigen Wert und ob der alte noch im gebauten Lebenslauf steht:
 
 Ein Text zählt als ganze Textstelle an Wortgrenzen; steht er nur als Teil des
 neuen Werts da, meldet die Freigabe ihn nicht. Deine Lebenslauf-Dateien und
-`eingabe/aussagen/belegt.yaml` bleiben gleich. Bisher löst noch kein Schritt des
-Laufs eine Angabe ab; ohne abgelöste Angabe fehlt der Abschnitt, und auf deine
-Wahl folgt gleich der Brief.
+`eingabe/aussagen/belegt.yaml` bleiben gleich. Ohne abgelöste Angabe fehlt der
+Abschnitt, und auf deine Wahl folgt gleich der Brief.
 
 Bestätigte Angaben gelten im Rest des Laufs als belegt: Prüfer, Auswahl,
 Schreiber und Korrektor sehen sie im Wortlaut in einem eigenen Abschnitt. Das Paket
@@ -423,6 +423,48 @@ Eine nicht genannte Frage ist weggelassen; ohne Antwort zur Motivation nennt
 der Brief keinen Grund. Eine unbekannte oder doppelte Nummer schreibt nichts,
 der Lauf fragt erneut.
 
+Zu einem Einwand klärt der Lauf zuerst die Angabe, bevor eine Fassung entsteht.
+Eine frische Sitzung des Auswählers ordnet ihn ein:
+
+- `correct`: Die Angabe ist falsch oder unklar.
+- `replace`: Der Beleg trägt nicht oder hat das falsche Gewicht.
+- `rephrase`: Nur die Wirkung des Satzes stört. Dann gibt es keinen Vorschlag zur
+  Angabe, und der Einwand geht gleich an die Fassungen.
+
+Zu `correct` und `replace` sucht sie im Bestand des Laufs (bestätigte und offene
+Aussagen, Projektdateien, Lebenslauf-Daten) bis zu drei Kandidaten mit
+Fundstelle; das Programm prüft jede. Ist eine ungültig, leer oder die bemängelte
+selbst, passt eine Nummer nicht oder fehlt eine Angabe, antwortet die Rolle
+einmal erneut; danach entfällt ein solcher Kandidat, und jeder andere Fehler
+hält den Lauf.
+
+Dann hält der Lauf in `data_question`. Je Vorschlag stehen dort dein Einwand im
+Wortlaut, Art und Stelle, der Wert vorher und zu jeder Wahl der Wert nachher,
+zu einem Kandidaten mit Quelle und Zitat, dazu, was sich ändert, ob die Angabe
+nur für den Brief vorgesehen ist oder auch im gebauten Lebenslauf steht, und was
+dem Auswähler fehlte. Ohne Kandidaten ist Weglassen der Vorschlag. In deinen
+Quellen (`[quellen]`) sucht der Lauf nicht; der Halt sagt das und nennt eine
+Frage für [`untersuchen`](#angaben-untersuchen). Du wählst zu jeder Nummer genau
+eins:
+
+```bash
+ki-dev -f bewerbung.toml resume 0001 --answer '{"event": "answered", "answers": [{"number": 1, "candidate": 1}, {"number": 2, "omit": true}]}' --runs-dir DATENORDNER/laeufe
+```
+
+- `"candidate": 1` stimmt diesem Kandidaten zu.
+- `"text": "…"` setzt deinen Wortlaut für die Angabe ein; er hat keine Quelle.
+- `"omit": true` lässt die Angabe weg. Bleibt vom gewählten Vorschlag ein Rest,
+  gilt er, sonst entfällt die Frage.
+- `"keep": true` behält die Angabe. Das ist keine Zustimmung: Nichts wird
+  abgelegt, und der Einwand geht wie bei `rephrase` an die Fassungen.
+
+Ein zugestimmter Wert gilt sofort als bestätigt und liegt mit Quelle und Zitat
+des Kandidaten in `DATENORDNER/confirmed/NNNN.yaml`; neue Bewerbungen kennen ihn
+von dort. Der alte gilt in diesem Lauf als abgelöst, siehe **Abgelöste Angaben**
+oben; im Datenordner bleibt er, wie er war. Ist danach nichts mehr abzustimmen,
+läuft gleich die Auswahl erneut. Fehlt eine Nummer, ist sie doppelt oder gibt es
+sie oder den Kandidaten nicht, schreibt der Lauf nichts und fragt erneut.
+
 Hast du eine Frage mit eigenem Text beantwortet oder zu einem Vorschlag einen
 Einwand genannt, stimmt der Lauf die Antwort mit dir ab, bevor geschrieben
 wird. Eine frische Sitzung des Auswählers nennt Fehlendes und legt zwei
@@ -451,7 +493,7 @@ Lesung unbrauchbar (Kennung fehlt, doppelt oder unbekannt, Zitat leer oder
 nicht in der Fassung), antwortet die Rolle einmal erneut; danach hält der Lauf
 mit Fehler.
 
-Der zweite Halt (`pre_wording`) ist kurz. Je Frage zeigt er Nummer, Art und
+Der Halt der Abstimmung (`pre_wording`) ist kurz. Je Frage zeigt er Nummer, Art und
 was fehlt, zu einem Einwand auch „Dein Einwand:“, „So verstanden:“ und je
 Fassung „Fassung N behebt es so:“. Hat der Lauf den Einwand falsch verstanden,
 setze mit `text` deinen Wortlaut ein. Dann folgt je Fassung:
@@ -482,9 +524,9 @@ ki-dev -f bewerbung.toml resume 0001 --answer '{"event": "answered", "answers": 
 Lesung, `omit` lässt die Frage weg. Fehlt eine Nummer oder gibt es sie oder
 die Fassung nicht, schreibt der Lauf nichts und fragt erneut. Vorschläge ohne
 Einwand und weggelassene Fragen brauchen keine Abstimmung; ohne eigenen Text
-und ohne Einwand gibt es keinen zweiten Halt.
+und ohne Einwand gibt es keinen weiteren Halt.
 
-Abgelegt wird erst nach dem letzten Halt. Die Antworten gehen an Schreiber und
+Die Antworten legt der Lauf erst nach dem letzten Halt ab. Sie gehen an Schreiber und
 Korrektor, zu eigenem Text und Einwand als bestätigte Fassung, gelten so im
 Lauf als bestätigte Angaben und liegen unter `DATENORDNER/antworten/NNNN.yaml`
 mit `kind`, `question`, `answer`, `title` und zu eigenem Text `wording`. Zu

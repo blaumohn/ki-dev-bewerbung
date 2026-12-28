@@ -22,6 +22,7 @@ from .claim_blocks import (
     unsupported_claims,
 )
 from .concerns import CONCERN_BLOCKS
+from .data_concerns import DATA_CONCERN_BLOCKS
 from .email import AUSGESCHLOSSEN
 from .findings_blocks import (
     confirmed_changes,
@@ -68,6 +69,7 @@ def _stelle(turn):
 GUIDELINE_ROLES = {
     "auswahl": ("auswaehler",),
     "pre_questions": ("auswaehler", "schreiber"),
+    "concern_sort": ("auswaehler",),
     "wording": ("auswaehler", "schreiber"),
     "brief": ("schreiber",),
     "ueberarbeitung": ("schreiber",), "nachbesserung": ("schreiber",),
@@ -370,6 +372,7 @@ BLOCKS = {
     "texts_to_read": texts_to_read,
     "reading_findings": reading_findings,
     **CONCERN_BLOCKS,
+    **DATA_CONCERN_BLOCKS,
     **REPLACED_BLOCKS,
     **TRANSLATION_BLOCKS,
 }

@@ -139,14 +139,23 @@ def store_wordings(context):
 
 def _coverage_problem(numbers, drafts):
     """Meldung, wenn ``numbers`` nicht genau die abzustimmenden trifft."""
-    problem = check_numbers(numbers, len(drafts), "Frage(n)")
+    to_tune = {n for n, draft in enumerate(drafts, 1) if needs_tuning(draft)}
+    return coverage_problem(numbers, len(drafts), to_tune, "keine Abstimmung")
+
+
+def coverage_problem(numbers, count, expected, nothing):
+    """Meldung, wenn ``numbers`` nicht genau die Menge ``expected`` trifft.
+
+    ``count`` ist die Zahl aller Fragen, ``nothing`` benennt, was es zu einer
+    anderen Frage nicht gibt (etwa „keine Abstimmung“).
+    """
+    problem = check_numbers(numbers, count, "Frage(n)")
     if problem:
         return problem
-    to_tune = {n for n, draft in enumerate(drafts, 1) if needs_tuning(draft)}
-    unknown, missing = set(numbers) - to_tune, to_tune - set(numbers)
+    unknown, missing = set(numbers) - expected, expected - set(numbers)
     problems = []
     if unknown:
-        problems.append(f"Zu {_named(unknown)} gibt es keine Abstimmung.")
+        problems.append(f"Zu {_named(unknown)} gibt es {nothing}.")
     if missing:
         problems.append(f"Zu {_named(missing)} fehlt die Antwort.")
     return " ".join(problems) or None

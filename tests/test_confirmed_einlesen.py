@@ -199,7 +199,7 @@ def test_zusatzfelder_gehen_an_jede_rolle_mit_bestaetigten_angaben():
             ziel = mit if "confirmed_claims" in bloecke else ohne
             ziel.append((zustand["id"], set(op["input"])))
 
-    assert len(mit) == 8
+    assert len(mit) == 9
     assert all("confirmed_details" in eingaben for _, eingaben in mit)
     assert all("confirmed_details" not in eingaben for _, eingaben in ohne)
     assert "blind_read" in {name for name, _ in ohne}

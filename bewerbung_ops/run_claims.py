@@ -60,7 +60,9 @@ def read_confirmed_claims(workdir):
             "die Bewerbung mit start oder revise neu an."
         )
     claims = read_entries(path, CONFIRMED_SCHEMA, _ROOT, CONFIRMED_FILE)
-    return [c["text"] for c in claims], {c["text"]: _details(c) for c in claims}
+    return [c["text"] for c in claims], {
+        c["text"]: claim_details(c) for c in claims
+    }
 
 
 def read_open_claims(workdir):
@@ -81,7 +83,8 @@ def open_claims_list(workdir):
     }]
 
 
-def _details(claim):
+def claim_details(claim):
+    """``status`` und die Zusatzfelder einer Aussage aus ihrer ersten Quelle."""
     details = {
         name: claim[name] for name in ("status", "projekt", "umfang")
         if name in claim

@@ -206,7 +206,7 @@ def test_sprachen_und_bewerbung_gibt_nur_das_einlesen_aus():
         assert quellen == ["einlesen"]
         # Die Ablage der Antworten hält den Titel zu jeder fest.
         answers = (
-            {"store_answers", "store_wordings"} if name == "bewerbung"
+            {"store_answers", "store_data_answers", "store_wordings"} if name == "bewerbung"
             else set()
         )
         assert leser == {"auswahl_ablage", "brief_ablage"} | answers

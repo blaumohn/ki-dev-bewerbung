@@ -51,7 +51,11 @@ Die Rollen im Einzelnen:
   Antwort zwei Fassungen mit Absicht und Zitat der Anzeige vor. Ein Einwand
   ist für ihn eine Vorgabe an die Fassung, keine Aussage über dich: Er nennt,
   was der Einwand bemängelt (`criticized`) und wie jede Fassung es behebt
-  (`remedy`). Hast du eine Angabe
+  (`remedy`). Vor den Fassungen ordnet er in eigener frischer Sitzung mit
+  denselben Unterlagen, ohne die Leitlinien des Schreibers, jeden Einwand ein
+  (`concern_sorts`): Gilt er einer Angabe oder ihrem Beleg, sucht er im Bestand
+  des Laufs Kandidaten mit Fundstelle und nennt, was ihm fehlt (`missing`); du
+  entscheidest darüber. Hast du eine Angabe
   [abgelöst](bedienung.md), sieht er in der Abstimmung Belege und gebaute
   Fassung ohne den alten Wert und wählt danach erneut aus. Für
   Vorabfragen und Abstimmung bekommt er zu seinen Leitlinien
@@ -401,6 +405,8 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
   Leser ohne Vorwissen); ohne Anschreiben 2 (Auswahl, Prüfer);
 - die Vorabfragen: 1 je Lauf mit Anschreiben (Auswähler), bei ungültiger
   Fundstelle 2;
+- die Einordnung der Einwände: 1 je Lauf mit mindestens einem Einwand
+  (Auswähler), bei unpassender Antwort oder ungültiger Fundstelle 2;
 - die Abstimmung: 3 je Lauf mit eigenem Text oder Einwand zu einer Vorabfrage
   (Auswähler, zweimal Leser ohne Vorwissen), mit mindestens einem Einwand 1
   mehr (Brief-Leser), nach einem Treffer der Einwandprüfung einmal 2 mehr
@@ -440,10 +446,11 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
 
 Ein Lauf mit einer Korrekturrunde des Prüfers, einer des Lesers und einem
 Hinweis braucht also 5 + 1 + 2 + 4 + 5 = 17 Aufrufe, mit Abstimmung 20
-(mit Einwand 21, nach einem Treffer 23).
+(mit Einwand samt Einordnung 22, nach einem Treffer 24, nach einer abgelösten
+Angabe je 1 mehr).
 `beispiele/profil.toml` setzt 19 und lässt so Reserve für zwei
-Fehlschläge, etwa einen Ersetzungsfehler und einen Befund der Ablage; die
-Abstimmung ist darin nicht enthalten.
+Fehlschläge, etwa einen Ersetzungsfehler und einen Befund der Ablage;
+Einordnung und Abstimmung sind darin nicht enthalten.
 Der Schreiber ist teuer und wird selten gerufen; wer mehr Korrekturrunden
 zulässt, braucht eine höhere Grenze.
 

@@ -11,6 +11,7 @@ from vorab_hilfen import _vorab_antwort
 ABSTIMMUNG_TEXT = (VORLAGEN / "wording.txt").read_text("utf-8")
 LESER_TEXT = (VORLAGEN / "wording-read.txt").read_text("utf-8")
 EINWAND_TEXT = (VORLAGEN / "concern-check.txt").read_text("utf-8")
+EINORDNUNG_TEXT = (VORLAGEN / "concern-sort.txt").read_text("utf-8")
 
 STICHWORTE = "Stichworte: Cluster, lange betrieben."
 FASSUNG = "Ich habe Cluster über lange Zeit betrieben."
@@ -27,6 +28,7 @@ AUFGABE = "Automatische Tests und die Auslieferung pflegen"
 # Der Einwand gegen einen Vorschlag und wie der Auswähler ihn versteht.
 BEDENKEN = "Das klingt nach Leitung; die habe ich nie behauptet."
 BEMAENGELT = "Der Vorschlag legt eine Leitungsrolle nahe."
+SUCHFRAGE = "Welche Dienste habe ich allein betrieben?"
 BEHEBUNGEN = ("Nennt nur den Betrieb.", "Nennt nur den Dienst bei Nacht.")
 
 
@@ -65,6 +67,22 @@ def _einwandpruefung(*treffer, kennungen=("1a", "1b")):
         gefunden.get(k, {"id": k, "verdict": "clear", "quote": "", "reason": ""})
         for k in kennungen
     ]}
+
+
+def _sort(number=1, kind="rephrase", **weitere):
+    """Die Einordnung eines Einwands; zu einer Angabe auch ihre Felder."""
+    felder = {} if kind == "rephrase" else {
+        "candidates": [], "rest": "", "search_question": SUCHFRAGE,
+    }
+    return {
+        "number": number, "kind": kind, "fault": BEMAENGELT, "missing": "",
+        **felder, **weitere,
+    }
+
+
+def _einordnung(*sorts):
+    """Antwort auf den Einordnungs-Aufruf; ohne ``sorts`` nur die Wirkung."""
+    return {"event": "done", "concern_sorts": list(sorts) or [_sort()]}
 
 
 def _urteil(*wordings):
@@ -126,10 +144,13 @@ def _stimme_ab(fall, *lesungen, urteile=(EINS,)):
 
 
 def _mit_einwand(fall, *pruefungen, urteile, lesungen=None):
-    """Frage 1 mit Vorschlag 1 und Einwand beantwortet; der Stand danach."""
+    """Frage 1 mit Vorschlag 1 und Einwand zur Wirkung; der Stand danach."""
     if lesungen is None:
         lesungen = (_lesung_eins(), _lesung_eins(leser="B"))
-    _starte(fall, *urteile, lesungen=lesungen, pruefungen=pruefungen)
+    _starte(
+        fall, _einordnung(), *urteile, lesungen=lesungen,
+        pruefungen=pruefungen,
+    )
     return fall.beantworte_vorab(
         {"number": 1, "suggestion": 1, "concern": BEDENKEN},
     )

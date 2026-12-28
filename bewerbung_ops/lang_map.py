@@ -37,6 +37,21 @@ def lookup(lang_map, language):
     return None
 
 
+def resolved(value, language):
+    """``value`` mit Text statt jeder Sprachkarte, auch innerer.
+
+    Es gilt der Text der Sprache, sonst ``default``, sonst der erste.
+    """
+    if is_lang_map(value):
+        found = lookup(value, language)
+        return next(iter(value.values())) if found is None else found[1]
+    if isinstance(value, dict):
+        return {key: resolved(inner, language) for key, inner in value.items()}
+    if isinstance(value, list):
+        return [resolved(inner, language) for inner in value]
+    return value
+
+
 def _is_key(key):
     return isinstance(key, str) and (
         key == DEFAULT or LANGUAGE_CODE.fullmatch(key) is not None

@@ -3,9 +3,9 @@
 Eine frische Sitzung des Auswählers schlägt Fragen mit Antworten aus den
 Daten des Menschen vor (``proposal``). ``question_gate`` lässt das je Lauf
 einmal zu, ``check_suggestions`` prüft die Fundstellen, ``store_answers``
-nimmt die Antworten des Menschen an. Eigener Text und ein Vorschlag mit
-Einwand gehen zuerst in die Abstimmung (``wordings``); ``store_drafts`` legt
-unter ``antworten/`` ab.
+nimmt die Antworten des Menschen an. Ein Vorschlag mit Einwand geht zuerst an
+die Einordnung (``data_concerns``), eigener Text gleich in die Abstimmung
+(``wordings``); ``store_drafts`` legt unter ``antworten/`` ab.
 """
 
 from pathlib import Path
@@ -131,7 +131,7 @@ def check_suggestions(context):
             continue
         suggestions = []
         for suggestion in proposed["suggestions"]:
-            found = _locate(suggestion["source"], data, open_texts)
+            found = locate_source(suggestion["source"], data, open_texts)
             if found is None:
                 problems.append(_source_message(kind, suggestion))
             else:
@@ -152,8 +152,11 @@ def check_suggestions(context):
     }
 
 
-def _locate(source, data, open_texts):
-    """``origin`` und ``value`` zur ``source`` oder ``None``."""
+def locate_source(source, data, open_texts):
+    """``origin`` und ``value`` zur ``source`` oder ``None``.
+
+    ``open_texts`` nennt die offenen Aussagen je normalisiertem Text.
+    """
     if source in data["confirmed_claims"]:
         return {"origin": CONFIRMED_ORIGIN, "value": source}
     # Die neueste frühere Bewerbung zuerst.
@@ -197,10 +200,10 @@ def store_answers(context):
     Je Frage nennt eine Antwort die Nummer eines Vorschlags, dazu auf Wunsch
     einen Einwand (``concern``), oder einen eigenen Text; eine nicht genannte Frage gilt als weggelassen
     (``answer`` ``None``). Eine unbekannte, doppelte oder nicht ganzzahlige
-    Nummer ist ``unclear``, und nichts wird geschrieben. Mit eigenem Text
-    oder Einwand (``needs_tuning``) ist das Ereignis ``tune``: Die Antworten stehen als ``pre_drafts`` für die
-    Abstimmung bereit, abgelegt wird noch nichts. Sonst legt
-    ``store_drafts`` sie ab (``done``).
+    Nummer ist ``unclear``, und nichts wird geschrieben. Mit einem Einwand ist
+    das Ereignis ``with_concern`` (erst die Einordnung), sonst mit eigenem Text
+    ``tune``: Die Antworten stehen als ``pre_drafts`` bereit, abgelegt wird
+    noch nichts. Sonst legt ``store_drafts`` sie ab (``done``).
     """
     data = context.inputs
     questions, answers = data["pre_questions"], data["answers"]
@@ -210,6 +213,7 @@ def store_answers(context):
         "hint_after_answers": data["hint_after_answers"],
         "pre_drafts": [], "wording_findings": [], "wording_rejections": 0,
         "concern_returns": 0,
+        "concern_sort_findings": [], "concern_sort_rejections": 0,
     }
     problem = _number_problem(questions, answers)
     if problem:
@@ -218,6 +222,8 @@ def store_answers(context):
         }
     drafts = _drafts(questions, answers)
     pending.update(pre_drafts=drafts, pre_answer_findings=[])
+    if any("concern" in draft for draft in drafts):
+        return {**pending, "event": "with_concern"}
     if any(needs_tuning(draft) for draft in drafts):
         return {**pending, "event": "tune"}
     return {**pending, **store_drafts(data, drafts), "event": "done"}
@@ -226,15 +232,18 @@ def store_answers(context):
 def _drafts(questions, answers):
     """Je Frage die Antwort; ``own`` heißt eigener Text des Menschen.
 
-    ``concern`` steht nur da, wenn der Mensch zum Vorschlag einen Einwand
-    nennt.
+    ``concern`` und die Nummer des bemängelten Vorschlags (``suggestion``)
+    stehen nur da, wenn der Mensch zum Vorschlag einen Einwand nennt.
     """
     given = {a["number"]: a for a in answers}
     drafts = []
     for number, question in enumerate(questions, 1):
         answer = given.get(number)
         concern = (
-            {"concern": answer["concern"]}
+            {
+                "concern": answer["concern"],
+                "suggestion": answer["suggestion"],
+            }
             if answer is not None and "concern" in answer else {}
         )
         drafts.append({

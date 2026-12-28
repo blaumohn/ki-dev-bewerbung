@@ -21,6 +21,8 @@ from .confirmation import confirm_named as confirm_named
 from .confirmation import release as release
 from .corrections import KEINE_AENDERUNG as KEINE_AENDERUNG
 from .corrections import anwenden as anwenden
+from .data_answers import store_data_answers as store_data_answers
+from .data_concerns import check_concern_sorts as check_concern_sorts
 from .email import email_befunde, email_text, given_title
 from .evidence import befunde
 from .findings import REVIEWER, sent

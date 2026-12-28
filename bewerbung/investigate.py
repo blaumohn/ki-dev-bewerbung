@@ -47,13 +47,17 @@ GOAL = (
 )
 
 
-def investigate(orte, question):
+def investigate(orte, question, note_start=None):
     """Exitcode 0, wenn ``angaben/NNNN.yaml`` angelegt ist.
 
     Fehlt ein Quellordner, hält der Befehl vor dem Start und legt nichts
     an. Hält der Lauf oder ist der Bericht nicht lesbar, bleibt der
     Bericht unter ``untersuchungen/NNNN/bericht.md`` und es entsteht keine
     Datei unter ``angaben/``.
+
+    ``note_start(number, created)`` hält vor dem Start die Nummer fest und
+    merkt die Datei dafür in ``created``: Scheitert der Befehl, bevor ein
+    Lauf entsteht, wird sie mit gelöscht, danach bleibt sie.
     """
     if not question.strip():
         raise StartFehler("FRAGE ist leer")
@@ -72,6 +76,8 @@ def investigate(orte, question):
             f"1. {ANSWER_FORM}", _source_refs(sources),
         )
         write_profile(run, template, sources.values(), created)
+        if note_start is not None:
+            note_start(number, created)
     code = launch(
         programs, run, bead, created,
         ("Untersuchung", "Profil der Untersuchung"),

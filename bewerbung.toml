@@ -103,9 +103,12 @@
 # (concern_sort): Angabe falsch oder unklar (correct), Beleg trägt nicht oder
 # hat falsches Gewicht (replace), Wirkung des Satzes (rephrase). Zu den ersten
 # zwei hält der Lauf (data_question) mit einem Vorschlag zur Angabe aus dem
-# Bestand des Laufs oder als Weglassen; der Mensch wählt einen Kandidaten,
-# eigenen Text, Weglassen oder Behalten. Ein zugestimmter Wert gilt sofort als
-# bestätigt und liegt in confirmed_file; der alte kommt in replaced_claims.
+# Bestand des Laufs. Hat der nichts Besseres, sucht das Programm vorher in den
+# Quellen des Menschen (source_search, ein eigener Lauf von investigate); die
+# Funde sind unbestätigte Kandidaten, ohne Fund bleibt Weglassen. Der Mensch
+# wählt einen Kandidaten, eigenen Text, Weglassen oder Behalten. Ein
+# zugestimmter Wert gilt sofort als bestätigt und liegt in confirmed_file; der
+# alte kommt in replaced_claims.
 # Hat der Mensch dabei Angaben abgelöst (replaced_claims), entstehen die
 # Fassungen nur aus dem neuen Wert: wording sieht Belege und gebaute Fassung
 # ohne den alten (current_evidence, current_resume). Danach läuft vor dem Brief
@@ -131,11 +134,11 @@ events = [
   "gemerkt", "brief_aendern", "no_letter", "unclear", "question", "ask_human", "limit_reached", "answered",
   "with_letter", "revise", "select", "check_only", "keep_letter", "rejected",
   "gave_up", "ask_first", "skip_questions", "tune", "recheck", "translate",
-  "read_again", "with_concern", "reselect", "propose",
+  "read_again", "with_concern", "reselect", "propose", "search",
 ]
 operations = [
   "question_gate", "check_suggestions", "store_answers",
-  "check_concern_sorts", "store_data_answers",
+  "check_concern_sorts", "search_sources", "store_data_answers",
   "check_wordings", "check_concerns", "check_readings", "record_wordings", "store_wordings",
   "einlesen", "auswahl_ablage", "brief_ablage", "auswerten", "anwenden",
   "merken", "remember_letter_hint", "release", "confirm_named", "check_questions", "answer_questions", "turn", "ask",
@@ -468,10 +471,11 @@ events = ["done", "tune", "with_concern", "unclear"]
 # Kandidaten führt zu einem Wert im Bestand des Laufs und ist nicht die
 # bemängelte. Beim ersten Fehler rejected: Die Rolle antwortet einmal erneut.
 # Danach entfallen Kandidaten ohne gültige source, jeder andere Fehler hält den
-# Lauf. propose: data_proposals nennt je Einwand gegen eine Angabe number, kind,
-# fault, missing, place, before (alter Wert), candidates (text, evidence),
-# rest, search_question und search_note (not_searched ohne Kandidat, sonst
-# null). done: nur Einwände zur Wirkung (rephrase), sie gehen an die Fassungen.
+# Lauf. data_proposals nennt je Einwand gegen eine Angabe number, kind, fault,
+# missing, place, before (alter Wert), candidates (text, evidence), rest,
+# search_question und search_note (hier immer null). search: Mindestens ein
+# Vorschlag hat keinen Kandidaten; propose: alle haben einen. done: nur
+# Einwände zur Wirkung (rephrase), sie gehen an die Fassungen.
 # Offene Aussagen liest die Funktion aus dem Arbeitsordner.
 [op.check_concern_sorts]
 do = "check_concern_sorts"
@@ -483,7 +487,20 @@ input = [
 output.data_proposals = ["data_proposals"]
 output.concern_sort_findings = ["concern_sort_findings"]
 output.concern_sort_rejections = ["concern_sort_rejections"]
-events = ["done", "propose", "rejected"]
+events = ["done", "propose", "search", "rejected"]
+
+# Sucht je Vorschlag ohne Kandidaten in den Quellen des Menschen, über den
+# Befehl bewerbung.run_investigation als eigenen Prozess. Funde kommen mit
+# Quelle und Zitat in candidates; sonst sagt search_note, warum es keine gibt:
+# no_hits (nichts Belegtes) oder no_sources (config.toml nennt keine
+# [quellen]). Der Datenordner folgt aus confirmed_file. Das Ergebnis je Frage
+# liegt in ausgabe/untersuchung-N.json; nach einem Fehler, etwa einem fehlenden
+# Quellordner, liest resume eine begonnene Untersuchung dort weiter.
+[op.search_sources]
+do = "search_sources"
+input = ["data_proposals", "confirmed_file"]
+output.data_proposals = ["data_proposals"]
+events = ["done"]
 
 # Nimmt die Wahl je Vorschlag an; jede Nummer aus data_proposals genau einmal,
 # sonst unclear, und nichts wird geschrieben. Ein Kandidat, eigener Text oder
@@ -1333,6 +1350,11 @@ kind = "work"
 operation = [{ do = "check_concern_sorts", repeatable = true }]
 
 [[state]]
+id = "source_search"
+kind = "work"
+operation = [{ do = "search_sources", repeatable = true }]
+
+[[state]]
 id = "data_question"
 kind = "wait"
 actor = "Mensch"
@@ -1345,7 +1367,7 @@ do = "ask"
 template = "data-question"
 context = [{ use = "data_proposals" }, { use = "pre_answer_findings" }]
 [state.operation.input]
-data_proposals = "concern_sort_check"
+data_proposals = ["concern_sort_check", "source_search"]
 pre_drafts = "pre_answering"
 fassung = "auswahl_ablage"
 pre_answer_findings = { from = "data_answering", optional = true }
@@ -2430,6 +2452,18 @@ source = "concern_sort_check"
 event = "propose"
 target = "data_question"
 hint = "Vorschlag zur Angabe an den Menschen"
+
+[[transition]]
+source = "concern_sort_check"
+event = "search"
+target = "source_search"
+hint = "Vorschlag ohne Kandidaten: in den Quellen des Menschen suchen"
+
+[[transition]]
+source = "source_search"
+event = "done"
+target = "data_question"
+hint = "Vorschläge mit den Funden an den Menschen"
 
 [[transition]]
 source = "concern_sort_check"

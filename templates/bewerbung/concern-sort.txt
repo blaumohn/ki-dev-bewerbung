@@ -19,8 +19,8 @@ die Dateien der Liste dafür nach, statt zu raten.
 - Erfinde nichts. Ein Kandidat sagt nur, was an seiner Fundstelle steht.
 - Ein Kandidat, der das Bemängelte behält, ist keiner, etwa eine neuere Zahl
   zum selben schwachen Beleg. Prüfe jeden gegen den Einwand.
-- Findest du keinen, bleibt candidates leer; das Programm schlägt dann
-  Weglassen vor.
+- Findest du keinen, bleibt candidates leer; das Programm sucht dann mit
+  search_question in den Quellen des Menschen.
 
 Je Einwand genau ein Eintrag:
 - number: die Nummer der Frage.
@@ -42,8 +42,9 @@ Nur bei correct und replace, dort immer:
     - eine offene Aussage im Wortlaut (text).
 - rest: was vom gewählten Vorschlag ohne die bemängelte Angabe übrig bleibt, als
   ganzer Satz in der Sprache der Bewerbung; "", wenn nichts Brauchbares bleibt.
-- search_question: eine Frage auf Deutsch, mit der man in den Quellen des
-  Menschen nach einer besseren Angabe suchen könnte; nie leer.
+- search_question: die Frage auf Deutsch, mit der ohne Kandidaten in den
+  Quellen des Menschen nach einer besseren Angabe gesucht wird. Wer sie liest,
+  kennt weder Einwand noch Bewerbung; sie steht für sich. Nie leer.
 Bei rephrase lässt du diese drei weg.
 
 Das Programm prüft Nummern, Felder und jede source.

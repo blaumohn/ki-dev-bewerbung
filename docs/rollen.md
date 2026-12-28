@@ -407,6 +407,10 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
   Fundstelle 2;
 - die Einordnung der Einwände: 1 je Lauf mit mindestens einem Einwand
   (Auswähler), bei unpassender Antwort oder ungültiger Fundstelle 2;
+- die Suche in den Quellen: 0 in diesem Lauf. Je Vorschlag ohne Kandidaten aus
+  dem Bestand ist sie ein eigener Lauf von `investigate` mit eigener Grenze
+  (`[limits]` in `bewerbung/investigate_profile.toml`, dort `max_agent_calls`
+  6); ohne `[quellen]` entfällt sie;
 - die Abstimmung: 3 je Lauf mit eigenem Text oder Einwand zu einer Vorabfrage
   (Auswähler, zweimal Leser ohne Vorwissen), mit mindestens einem Einwand 1
   mehr (Brief-Leser), nach einem Treffer der Einwandprüfung einmal 2 mehr

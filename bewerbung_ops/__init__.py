@@ -57,6 +57,7 @@ from .schema import (
     pruefer,
     verstoesse,
 )
+from .source_search import search_sources as search_sources
 from .sprachen import datum, laufsprache
 from .store import (
     anschreiben_schreiben,

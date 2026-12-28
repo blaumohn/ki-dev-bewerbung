@@ -5,7 +5,8 @@ Eine frische Sitzung des Auswählers ordnet jeden Einwand ein
 (Beleg trägt nicht oder hat falsches Gewicht) oder ``rephrase`` (Wirkung des
 Satzes). Zu den ersten beiden nennt sie Kandidaten aus dem Bestand des Laufs.
 ``check_concern_sorts`` prüft deren Fundstellen und bildet daraus
-``data_proposals``; der Block ``data_proposals`` legt sie dem Menschen vor,
+``data_proposals``; zu denen ohne Kandidaten sucht ``source_search`` in den
+Quellen. Der Block ``data_proposals`` legt sie dem Menschen vor,
 ``data_answers`` nimmt seine Wahl an. Wie ``blocks`` importiert dieses Modul
 kein ki_dev.
 """
@@ -32,7 +33,9 @@ DATA_KINDS = {
 }
 # Nur zu einer Art aus ``DATA_KINDS``, dort immer.
 DATA_FIELDS = ("candidates", "rest", "search_question")
-NOT_SEARCHED = "not_searched"
+# Werte von ``search_note``: gesucht ohne Fund; ohne [quellen] nicht gesucht.
+NO_HITS = "no_hits"
+NO_SOURCES = "no_sources"
 
 
 def check_concern_sorts(context):
@@ -42,8 +45,10 @@ def check_concern_sorts(context):
     jeder Kandidat eine Fundstelle mit Wert, die nicht die bemängelte ist.
     Beim ersten Verstoß ist das Ereignis ``rejected``, und die Rolle antwortet
     einmal erneut. Danach entfallen Kandidaten ohne gültige Fundstelle; jeder
-    andere Verstoß bricht mit ``ValueError`` ab. ``propose``: Mindestens ein
-    Einwand geht an die Daten; ``done``: alle gehen gleich an die Fassungen.
+    andere Verstoß bricht mit ``ValueError`` ab. ``search``: Mindestens ein
+    Vorschlag hat keinen Kandidaten, ``source_search`` sucht dazu in den
+    Quellen; ``propose``: alle haben einen; ``done``: Jeder Einwand geht
+    gleich an die Fassungen.
     """
     data = context.inputs
     sorts, rejections = data["concern_sorts"], data["concern_sort_rejections"]
@@ -60,10 +65,17 @@ def check_concern_sorts(context):
             "concern_sort_rejections": 1,
         }
     return {
-        "event": "propose" if proposals else "done",
+        "event": _event(proposals),
         "data_proposals": proposals, "concern_sort_findings": [],
         "concern_sort_rejections": rejections,
     }
+
+
+def _event(proposals):
+    if not proposals:
+        return "done"
+    complete = all(proposal["candidates"] for proposal in proposals)
+    return "propose" if complete else "search"
 
 
 def _concerned(drafts):
@@ -119,7 +131,7 @@ def _proposals(sorts, data, workdir):
             "before": resolved(criticized["value"], data["sprache"]),
             "candidates": candidates, "rest": sort["rest"].strip(),
             "search_question": sort["search_question"],
-            "search_note": None if candidates else NOT_SEARCHED,
+            "search_note": None,
         })
     return proposals, problems
 
@@ -245,7 +257,10 @@ OMIT_PROPOSED = (
     "Vorschlag: weglassen. Im Bestand dieses Laufs steht keine bessere belegte "
     "Angabe."
 )
-CANDIDATE_PROPOSED = "Vorschlag: eine andere Angabe aus dem Bestand dieses Laufs."
+CANDIDATE_PROPOSED = (
+    "Vorschlag: eine andere belegte Angabe. Woher sie kommt, steht unter "
+    "„Quelle“; für diese Bewerbung gilt sie erst mit deiner Zustimmung."
+)
 DROPPED = "nichts; die Angabe und die Antwort auf diese Frage entfallen."
 
 
@@ -287,24 +302,28 @@ def _evidence_lines(evidence):
     return lines
 
 
-# Je Wert von ``search_note`` sein Text am Halt.
+# Je Wert von ``search_note`` sein Text am Halt; danach steht die Frage.
 SEARCH_NOTES = {
-    NOT_SEARCHED: (
-        "In deinen Quellen ([quellen] in config.toml) wurde nicht gesucht, nur "
-        "im Bestand dieses Laufs. Diese Frage kannst du selbst untersuchen "
-        "lassen:"
+    NO_HITS: (
+        "In deinen Quellen ([quellen] in config.toml) wurde mit dieser Frage "
+        "gesucht; eine belegte Angabe fand sich nicht:"
+    ),
+    NO_SOURCES: (
+        "In deinen Quellen wurde nicht gesucht: config.toml nennt keine "
+        "[quellen]. Trägst du sie dort ein, kannst du diese Frage selbst "
+        "untersuchen lassen:"
     ),
 }
 
 
 def _search_lines(proposal):
-    if proposal["search_note"] is None:
+    note = proposal["search_note"]
+    if note is None:
         return []
-    question = shlex.quote(normalized(proposal["search_question"]))
-    return [
-        "", SEARCH_NOTES[proposal["search_note"]],
-        "", f"    python -m bewerbung untersuchen {question}",
-    ]
+    question = normalized(proposal["search_question"])
+    if note == NO_SOURCES:
+        question = f"python -m bewerbung untersuchen {shlex.quote(question)}"
+    return ["", SEARCH_NOTES[note], "", *indented(question)]
 
 
 DATA_CONCERN_BLOCKS = {

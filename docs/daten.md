@@ -546,8 +546,8 @@ Paket.
 
 ## Ablage der Aussagen
 
-`confirmed/`, `angaben/` und `antworten/` sind der **Eingang**: Läufe,
-`untersuchen` und `bestaetigen` schreiben dort. Die Objekte `aussage` und
+`confirmed/`, `angaben/` und `antworten/` sind der **Eingang**: Läufe (auch
+ihre Suche in den Quellen), `untersuchen` und `bestaetigen` schreiben dort. Die Objekte `aussage` und
 `quelle` in der [Datenbank](#objekte-im-datenordner) sind die **Ablage**: je
 Aussage Status, Quellen und dein Urteil.
 `python -m bewerbung uebernehmen` legt den Eingang dort ab und ändert ihn nie,

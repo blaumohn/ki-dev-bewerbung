@@ -442,10 +442,41 @@ Dann hält der Lauf in `data_question`. Je Vorschlag stehen dort dein Einwand im
 Wortlaut, Art und Stelle, der Wert vorher und zu jeder Wahl der Wert nachher,
 zu einem Kandidaten mit Quelle und Zitat, dazu, was sich ändert, ob die Angabe
 nur für den Brief vorgesehen ist oder auch im gebauten Lebenslauf steht, und was
-dem Auswähler fehlte. Ohne Kandidaten ist Weglassen der Vorschlag. In deinen
-Quellen (`[quellen]`) sucht der Lauf nicht; der Halt sagt das und nennt eine
-Frage für [`untersuchen`](#angaben-untersuchen). Du wählst zu jeder Nummer genau
-eins:
+dem Auswähler fehlte. Ohne Kandidaten ist Weglassen der Vorschlag.
+
+**Suche in deinen Quellen.** Findet der Auswähler zu einem Vorschlag im Bestand
+keinen Kandidaten, sucht der Lauf vor diesem Halt selbst in den Ordnern aus
+`[quellen]`, auf dem Weg von [`untersuchen`](#angaben-untersuchen) und mit einer
+Frage aus dem Einwand. Haben alle Vorschläge einen Kandidaten, sucht er nicht.
+Die Funde stehen mit Quelle und Zitat als Kandidaten am Halt und sind
+unbestätigt, bis du zustimmst; sie liegen auch in `DATENORDNER/angaben/`. Ohne
+belegten Fund sagt der Halt das und nennt die Frage. Nennt `config.toml` keine
+`[quellen]`, entfällt die Suche; der Halt sagt es und nennt den Befehl, mit dem
+du später selbst suchst.
+
+Die Suche ist ein eigener Lauf `untersuchung-NNNN` und kann lange dauern; es
+gelten die Grenzen seiner Vorlage. Scheitert sie, hält die Bewerbung in
+`source_search`, und die Meldung nennt den Grund:
+
+- Fehlt ein Ordner aus `[quellen]`, nennt sie seinen Pfad. Lege ihn an oder
+  berichtige `config.toml`.
+- Hält die Untersuchung, etwa an einer Grenze, nennt sie den Befehl, der die
+  Untersuchung fortsetzt. Führe ihn zuerst aus; `untersuchen --weiter` ist
+  danach nicht nötig.
+
+Dann setzt du die Bewerbung ohne Antwort fort:
+
+```bash
+ki-dev -f bewerbung.toml resume 0001 --runs-dir DATENORDNER/laeufe
+```
+
+Der Auswähler wird dabei nicht erneut gerufen. Nummer und Ergebnis der
+Untersuchung zu Frage N stehen im Arbeitsordner in
+`ausgabe/untersuchung-N.json`; darum liest der Lauf eine begonnene Untersuchung
+weiter und startet keine neue. Willst du eine neue, etwa weil ihr Laufordner
+fehlt, lösche diese Datei vor dem Fortsetzen.
+
+Am Halt wählst du zu jeder Nummer genau eins:
 
 ```bash
 ki-dev -f bewerbung.toml resume 0001 --answer '{"event": "answered", "answers": [{"number": 1, "candidate": 1}, {"number": 2, "omit": true}]}' --runs-dir DATENORDNER/laeufe

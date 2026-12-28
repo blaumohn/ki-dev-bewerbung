@@ -13,6 +13,7 @@ from ablauf_hilfen import (
 )
 from blind_hilfen import OHNE_EINDRUCK
 from eingabe_hilfen import aussage
+from search_hilfen import SourceFolder
 from test_claim_inputs import Daten, _angaben_block
 from test_confirmation import _entries, _message
 from test_pre_questions import _abgelegt
@@ -271,6 +272,7 @@ def test_without_candidate_omitting_is_proposed_and_selection_runs_again(fall):
     erfunden = _einordnung(_sort(1, "replace", candidates=[
         {"text": "Leitet zehn Dienste", "source": "lebenslauf:fehlt"},
     ]))
+    SourceFolder(fall.ordner.parent, fall.env).set_sources()
     zweite = _antwort(auswahl={PUNKTE: [f"{PUNKTE}.1", f"{PUNKTE}.2"]})
 
     status = _starte(fall, zweite=zweite, urteile=(erfunden, erfunden))
@@ -282,7 +284,7 @@ def test_without_candidate_omitting_is_proposed_and_selection_runs_again(fall):
     meldung = _message(fall)
     assert "Leitet zehn Dienste" not in meldung
     assert OMIT_PROPOSED in meldung
-    assert SEARCH_NOTES["not_searched"] in meldung
+    assert SEARCH_NOTES["no_sources"] in meldung
     assert SUCHFRAGE in meldung
 
     status = _entscheide(fall, {"number": 1, "omit": True})

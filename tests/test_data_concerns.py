@@ -171,7 +171,23 @@ def test_criticized_wording_is_no_candidate_and_names_its_origin(tmp_path):
         "bestätigte Angabe", BESTAETIGT,
     )
     assert vorschlag["candidates"] == []
-    assert vorschlag["search_note"] == "not_searched"
+    # Ohne Kandidaten sucht der Lauf erst in den Quellen.
+    assert ergebnis["event"] == "search"
+    assert vorschlag["search_note"] is None
+
+
+def test_one_proposal_without_candidate_is_enough_to_search(tmp_path):
+    frage = {"kind": "evidence", "text": "?", "suggestions": [_vorschlag()]}
+    entwurf = _entwurf(concern=BEDENKEN, suggestion=1)
+
+    ergebnis = _pruefe(
+        tmp_path, {**_mit_kandidat("cv:jahre"), "number": 1},
+        _sort(2, "correct"), pre_questions=[frage, frage],
+        pre_drafts=[entwurf, entwurf],
+    )
+
+    assert ergebnis["event"] == "search"
+    assert [len(v["candidates"]) for v in ergebnis["data_proposals"]] == [1, 0]
 
 
 def test_rephrase_goes_on_without_a_proposal(tmp_path):
@@ -202,7 +218,7 @@ def _halt(fassung, **felder):
     vorschlag = {
         "number": 1, "kind": "correct", "fault": BEMAENGELT, "missing": "",
         "place": ORT, "before": ALT, "candidates": [], "rest": "",
-        "search_question": SUCHFRAGE, "search_note": "not_searched", **felder,
+        "search_question": SUCHFRAGE, "search_note": "no_hits", **felder,
     }
     return "\n".join(BLOCKS["data_proposals"](SimpleNamespace(
         state="data_question", data={
@@ -212,7 +228,7 @@ def _halt(fassung, **felder):
     )))
 
 
-def test_halt_shows_objection_omission_and_missing_search():
+def test_halt_shows_objection_omission_and_search_without_hits():
     text = _halt({"a": "Anderes"}, missing="Zugang zum Zeugnis")
 
     assert "Dein Einwand:\n\n    Erste\n    ## Zeile\n" in text
@@ -221,7 +237,15 @@ def test_halt_shows_objection_omission_and_missing_search():
     assert OMIT_PROPOSED in text
     assert "Weglassen (omit), nachher: nichts" in text
     assert "Dem Auswähler fehlt: Zugang zum Zeugnis" in text
-    assert SEARCH_NOTES["not_searched"] in text
+    assert f"{SEARCH_NOTES['no_hits']}\n\n    {SUCHFRAGE}" in text
+    assert "python -m bewerbung untersuchen" not in text
+
+
+def test_halt_without_sources_names_the_command_to_search():
+    text = _halt({}, search_note="no_sources")
+
+    assert OMIT_PROPOSED in text
+    assert "wurde nicht gesucht: config.toml nennt keine [quellen]" in text
     assert f"python -m bewerbung untersuchen '{SUCHFRAGE}'" in text
 
 
@@ -286,5 +310,8 @@ def test_role_text_and_manual_describe_the_way_to_the_new_claim():
     )
     for wort in ("data_question", '"candidate": 1', '"keep": true'):
         assert wort in bedienung
+    for wort in ("source_search", "ausgabe/untersuchung-N.json"):
+        assert wort in bedienung
     assert "Einordnung der Einwände: 1" in rollen
+    assert "die Suche in den Quellen: 0 in diesem Lauf" in rollen
     assert "zugestimmte Angabe" in daten

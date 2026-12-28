@@ -114,7 +114,9 @@ def store_wordings(context):
     ``version`` wählt eine der zwei Fassungen, ``text`` ersetzt sie ohne
     weitere Lesung, ``omit`` lässt die Frage weg. Fehlt eine Nummer oder ist
     eine (auch die der Fassung) unbekannt, doppelt oder nicht ganzzahlig, ist
-    das Ereignis ``unclear``, und nichts wird geschrieben.
+    das Ereignis ``unclear``, und nichts wird geschrieben. Hat der Mensch
+    Angaben abgelöst (``replaced_claims``), ist es sonst ``reselect`` statt
+    ``done``: Der Auswähler ersetzt sie vor dem Brief im Lebenslauf.
     """
     data = context.inputs
     answers = data["answers"]
@@ -130,8 +132,8 @@ def store_wordings(context):
         }
     drafts = _decided(data["pre_drafts"], data["pre_wordings"], answers)
     return {
-        "event": "done", "pre_answer_findings": [],
-        **store_drafts(data, drafts),
+        "event": "reselect" if data["replaced_claims"] else "done",
+        "pre_answer_findings": [], **store_drafts(data, drafts),
     }
 
 

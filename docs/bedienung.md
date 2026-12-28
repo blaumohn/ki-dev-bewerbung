@@ -290,6 +290,27 @@ Nummer unbekannt, doppelt oder keine ganze Zahl (auch `1.0`), hält der Lauf
 mit einer Meldung wieder in `freigabe`, schreibt nichts und streicht
 nichts: Nicht genannt heißt nicht nein.
 
+**Abgelöste Angaben.** Hast du im Lauf einem neuen Wert für eine Angabe
+zugestimmt oder sie ganz entfallen lassen, gilt der alte Wert als abgelöst. Die
+Fassungen zu den Vorabfragen entstehen dann nur aus dem neuen Wert. Nach deiner
+Wahl läuft die Auswahl vor dem Brief erneut, ohne neue Vorabfragen: Der
+Auswähler ersetzt den alten Wert im Lebenslauf dieser Bewerbung oder nimmt ihn
+heraus. Die Freigabe nennt je Angabe die Fundstelle, den alten und den jetzt
+gültigen Wert und ob der alte noch im gebauten Lebenslauf steht:
+
+- `ACHTUNG: Der alte Wert steht noch im gebauten Lebenslauf.` Der Auswähler
+  hat ihn weder ersetzt noch herausgenommen. Verlange mit `aendern` eine
+  andere Lösung oder ändere deine Lebenslauf-Datei und starte neu.
+- `Der alte Wert steht nicht mehr im gebauten Lebenslauf.` War der alte Wert
+  eine Liste oder Zuordnung, sucht das Programm nur nach ihr als Ganzem, nicht
+  nach einzelnen Teilen, und sagt das dazu.
+
+Ein Text zählt als ganze Textstelle an Wortgrenzen; steht er nur als Teil des
+neuen Werts da, meldet die Freigabe ihn nicht. Deine Lebenslauf-Dateien und
+`eingabe/aussagen/belegt.yaml` bleiben gleich. Bisher löst noch kein Schritt des
+Laufs eine Angabe ab; ohne abgelöste Angabe fehlt der Abschnitt, und auf deine
+Wahl folgt gleich der Brief.
+
 Bestätigte Angaben gelten im Rest des Laufs als belegt: Prüfer, Auswahl,
 Schreiber und Korrektor sehen sie im Wortlaut in einem eigenen Abschnitt. Das Paket
 legt sie je Bewerbung in `DATENORDNER/confirmed/NNNN.yaml` ab, einer Liste

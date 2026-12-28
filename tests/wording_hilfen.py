@@ -155,7 +155,7 @@ def _entscheide(fall, *antworten):
 
 
 def _context(**inputs):
-    inputs = {"hint_after_answers": False, **inputs}
+    inputs = {"hint_after_answers": False, "replaced_claims": [], **inputs}
     return type("Context", (), {"inputs": inputs, "data": inputs})()
 
 

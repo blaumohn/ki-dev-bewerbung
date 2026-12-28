@@ -7,6 +7,7 @@ liest sie.
 
 from .block_teile import indented
 from .concerns import open_hit_lines
+from .replaced_claims import agreed_lines
 from .store import ABSTIMMUNG_DATEI, AUSGABE_ORDNER, abstimmung_schreiben
 from .wording_reads import reading_lines
 from .wordings import missing_text
@@ -21,7 +22,7 @@ def record_wordings(context):
     lines = ["# Abstimmung deiner Antworten"]
     for wording in data["pre_wordings"]:
         draft = data["pre_drafts"][wording["number"] - 1]
-        lines += _question_lines(wording, draft)
+        lines += _question_lines(wording, draft, data["replaced_claims"])
         for number, version in enumerate(wording["versions"], 1):
             lines += [
                 "", f"### Frage {wording['number']}, Fassung {number}",
@@ -36,23 +37,21 @@ def record_wordings(context):
     }
 
 
-def _question_lines(wording, draft):
+def _question_lines(wording, draft, replaced):
     return [
         "", f"## Frage {wording['number']} ({draft['kind']})",
         "", *indented(draft["question"]),
-        *_answer_lines(draft),
+        *(agreed_lines(wording["number"], replaced) or _answer_lines(draft)),
+        *_optional("Dein Einwand:", draft, "concern"),
         "", "Es fehlt:", "", *indented(missing_text(wording)),
         *_optional("So verstanden:", wording, "criticized"),
     ]
 
 
 def _answer_lines(draft):
-    """Die Antwort; zu einem Einwand der Vorschlag und der Einwand."""
+    """Die Antwort; zu einem Einwand der gewählte Vorschlag."""
     label = "Gewählter Vorschlag:" if "concern" in draft else "Deine Antwort:"
-    return [
-        "", label, "", *indented(draft["answer"]),
-        *_optional("Dein Einwand:", draft, "concern"),
-    ]
+    return ["", label, "", *indented(draft["answer"])]
 
 
 def _optional(label, entry, key):

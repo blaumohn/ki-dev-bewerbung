@@ -99,6 +99,12 @@
 # blind_reader lesen die Fassungen ohne Absicht, Antwort und Einwand. Der
 # Mensch sieht beide Lesungen als Auskunft und wählt, ändert oder lässt weg
 # (eine Runde). Danach gehen die Antworten an den Schreiber und nach antworten/ im Datenordner.
+# Hat der Mensch dabei Angaben abgelöst (replaced_claims), entstehen die
+# Fassungen nur aus dem neuen Wert: wording sieht Belege und gebaute Fassung
+# ohne den alten (current_evidence, current_resume). Danach läuft vor dem Brief
+# die Auswahl erneut (reselect), ohne neue Vorabfragen, und die Freigabe nennt,
+# welcher alte Wert noch im Lebenslauf steht. Bisher füllt kein Schritt die
+# Liste; sie beginnt leer.
 # Fehlt der Sprache der Bewerbung ein Text (Sprachkarte ohne Text der
 # Sprache und ohne default; Bogen, wenn es zur Sprache keinen gibt, und
 # seine Bausteine), übersetzt nach der Ablage der Auswahl einmal die Rolle
@@ -119,7 +125,7 @@ events = [
   "gemerkt", "brief_aendern", "no_letter", "unclear", "question", "ask_human", "limit_reached", "answered",
   "with_letter", "revise", "select", "check_only", "keep_letter", "rejected",
   "gave_up", "ask_first", "skip_questions", "tune", "recheck", "translate",
-  "read_again", "with_concern",
+  "read_again", "with_concern", "reselect",
 ]
 operations = [
   "question_gate", "check_suggestions", "store_answers",
@@ -144,7 +150,8 @@ context = [
   "proposed_questions", "pre_answer_findings", "pre_answers",
   "answers_to_tune", "wording_findings", "wording_proposals",
   "texts_to_read", "reading_findings", "concerns_to_check",
-  "concern_check_findings",
+  "concern_check_findings", "replaced_claims", "current_evidence",
+  "current_resume",
   "struck_claims", "translation_request", "translation_findings",
   "translations", "phrase_notice", "language_source", "reworded_answers",
 ]
@@ -290,6 +297,10 @@ output.earlier_hints = ["earlier_hints"]
 # setzt es, brief_ablage leert es.
 output.hint_after_answers = ["hint_after_answers"]
 output.reworded = ["reworded"]
+# Vom Menschen abgelöste Angaben, je Eintrag number (Frage), place
+# (Fundstelle), before (alter Wert) und after (neuer Text oder null: entfällt).
+# Der Entwurf der Frage in pre_drafts nennt als answer den neuen Wert.
+output.replaced_claims = ["replaced_claims"]
 output.suggestion_findings = ["suggestion_findings"]
 output.suggestion_rejections = ["suggestion_rejections"]
 # Die geprüfte Übersetzung des Laufs beginnt leer; auswahl_ablage und
@@ -495,28 +506,34 @@ events = ["done", "read_again", "rejected"]
 
 # Schreibt ausgabe/abstimmung.md: Fragen, Antworten, Einwände, Fassungen,
 # offene Treffer der Einwandprüfung und Lesungen vollständig, nur zum Lesen für den Menschen; wording_file ist ihr Pfad im
-# Arbeitsordner.
+# Arbeitsordner. Zu einer abgelösten Angabe steht statt des Vorschlags der neue
+# und der alte Wert.
 [op.record_wordings]
 do = "record_wordings"
-input = ["pre_drafts", "pre_wordings", "text_readings", "concern_hits"]
+input = [
+  "pre_drafts", "pre_wordings", "text_readings", "concern_hits",
+  "replaced_claims",
+]
 output.wording_file = ["wording_file"]
 events = ["done"]
 
 # Legt ab, was der Mensch gewählt oder geändert hat; die Fassung gilt im
 # Lauf als bestätigte Angabe. Zu einem Einwand legt sie nur die Fassung ab,
 # weder den Vorschlag noch den Einwand. Jede Nummer der Abstimmung genau einmal,
-# sonst unclear. hint_after_answers wie bei store_answers.
+# sonst unclear. hint_after_answers wie bei store_answers. reselect statt done:
+# replaced_claims ist nicht leer, die Auswahl muss vor dem Brief erneut laufen.
 [op.store_wordings]
 do = "store_wordings"
 input = [
   "pre_drafts", "pre_wordings", "answers", "answers_file", "bewerbung",
   "confirmed_claims", "pre_answers", "hint_after_answers",
+  "replaced_claims",
 ]
 output.pre_answers = ["pre_answers"]
 output.pre_answer_findings = ["pre_answer_findings"]
 output.confirmed_claims = ["confirmed_claims"]
 output.hint_after_answers = ["hint_after_answers"]
-events = ["done", "unclear"]
+events = ["done", "reselect", "unclear"]
 
 # Prüft Plätze und E-Mail, setzt Bausteine und Felder ein und schreibt
 # ausgabe/anschreiben.md und ausgabe/email.md; schließt die Antwort
@@ -867,7 +884,7 @@ context = [
   { use = "stelle" }, { use = "language" }, { use = "selection_files" },
   { use = "auswahl_befunde" },
   { use = "letzte_auswahl" }, { use = "hinweis" },
-  { use = "confirmed_claims" },
+  { use = "confirmed_claims" }, { use = "replaced_claims" },
 ]
 [state.operation.input]
 leitlinien = "einlesen"
@@ -875,13 +892,14 @@ stelle = "einlesen"
 selection_files = "einlesen"
 confirmed_claims = "einlesen"
 confirmed_details = "einlesen"
+replaced_claims = "einlesen"
 sprachen = "einlesen"
 # Die vorgegebene Sprache; ohne bewerbung.json ist bewerbung null.
 bewerbung = { from = "einlesen", optional = true }
 auswahl_befunde = { from = "auswahl_ablage", optional = true }
 hinweise = { from = ["hinweise", "previous"], optional = true }
-# Die letzte Auswahl, sichtbar nach einem Hinweis des Menschen und im nur
-# prüfenden Lauf (entry in previous).
+# Die letzte Auswahl, sichtbar nach einem Hinweis des Menschen, nach
+# abgelösten Angaben und im nur prüfenden Lauf (entry in previous).
 previous = { from = "einlesen", optional = true }
 vorschlag = { from = ["auswahl", "previous", "release"], optional = true }
 bogen = { from = ["auswahl", "previous"], optional = true }
@@ -1189,7 +1207,7 @@ kind = "work"
 actor = "Auswähler"
 
 # Eigene frische Sitzung: Sie bekommt Fragen, Vorschläge und Antworten als
-# Kontext.
+# Kontext, gebaute Fassung und Belege ohne abgelöste Angaben.
 [[state.operation]]
 do = "turn"
 role = "auswaehler"
@@ -1198,8 +1216,9 @@ template = "wording"
 context = [
   { use = "leitlinien" },
   { use = "stelle" }, { use = "language" }, { use = "selection_files" },
-  { use = "fassung" }, { use = "belege" },
-  { use = "confirmed_claims" }, { use = "decided_points" },
+  { use = "current_resume" }, { use = "current_evidence" },
+  { use = "confirmed_claims" }, { use = "replaced_claims" },
+  { use = "decided_points" },
   { use = "answers_to_tune" }, { use = "wording_findings" },
 ]
 [state.operation.input]
@@ -1208,6 +1227,7 @@ stelle = "einlesen"
 selection_files = "einlesen"
 confirmed_claims = "einlesen"
 confirmed_details = "einlesen"
+replaced_claims = "einlesen"
 decided_points = "einlesen"
 pre_questions = "suggestion_check"
 pre_drafts = "pre_answering"
@@ -1274,6 +1294,7 @@ context = [{ use = "concerns_to_check" }, { use = "concern_check_findings" }]
 [state.operation.input]
 pre_drafts = "pre_answering"
 pre_wordings = "wording_check"
+replaced_claims = "einlesen"
 concern_check_findings = { from = "concern_read_check", optional = true }
 
 # Kennungen und Zitate prüft check_concerns.
@@ -1421,7 +1442,8 @@ context = [
   { use = "bogen" }, { use = "belege" },
   { use = "fassung" }, { use = "brief_befunde" },
   { use = "letzter_brief" }, { use = "email" }, { use = "hinweis" },
-  { use = "confirmed_claims" }, { use = "answered_questions" },
+  { use = "confirmed_claims" }, { use = "replaced_claims" },
+  { use = "answered_questions" },
   { use = "question_findings" }, { use = "pre_answers" },
 ]
 [state.operation.input]
@@ -1430,6 +1452,7 @@ stelle = "einlesen"
 vorlage = "einlesen"
 confirmed_claims = "einlesen"
 confirmed_details = "einlesen"
+replaced_claims = "einlesen"
 questions_asked = "einlesen"
 answered_questions = { from = "answering", optional = true }
 # Nach einem Hinweis oder einer Korrektur im nachgeführten Wortlaut.
@@ -1588,6 +1611,7 @@ session = "fresh"
 template = "pruefer"
 context = [
   { use = "stelle" }, { use = "fassung" }, { use = "confirmed_claims" },
+  { use = "replaced_claims" },
   { use = "struck_claims" }, { use = "resume_changes" },
   { use = "confirmed_changes" }, { use = "ergebnis" }, { use = "translations" },
 ]
@@ -1596,6 +1620,7 @@ stelle = "einlesen"
 vorlage = "einlesen"
 confirmed_claims = "einlesen"
 confirmed_details = "einlesen"
+replaced_claims = "einlesen"
 # Nach einer Streichung an der Freigabe: die nicht bestätigten Aussagen mit
 # derselben Quellangabe; der Prüfer prüft, dass nichts mehr sagt als der
 # belegte Wert.
@@ -1794,7 +1819,8 @@ context = [
   { use = "stelle" }, { use = "belege" }, { use = "fassung" },
   { use = "plaetze" }, { use = "email" }, { use = "brief_befunde" },
   { use = "ersetzung_befunde" }, { use = "hinweis" },
-  { use = "confirmed_claims" }, { use = "language" },
+  { use = "confirmed_claims" }, { use = "replaced_claims" },
+  { use = "language" },
   { use = "job_title" }, { use = "pre_answers" },
 ]
 [state.operation.input]
@@ -1803,6 +1829,7 @@ pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answer
 stelle = "einlesen"
 confirmed_claims = "einlesen"
 confirmed_details = "einlesen"
+replaced_claims = "einlesen"
 vorschlag = ["auswahl", "previous", "release"]
 bogen = ["auswahl", "previous"]
 fassung = "auswahl_ablage"
@@ -1888,7 +1915,8 @@ context = [
   { use = "stelle" }, { use = "belege" }, { use = "fassung" },
   { use = "plaetze" }, { use = "email" }, { use = "brief_befunde" },
   { use = "ersetzung_befunde" }, { use = "hinweis" },
-  { use = "confirmed_claims" }, { use = "language" },
+  { use = "confirmed_claims" }, { use = "replaced_claims" },
+  { use = "language" },
   { use = "job_title" }, { use = "pre_answers" },
 ]
 [state.operation.input]
@@ -1897,6 +1925,7 @@ pre_answers = { from = ["einlesen", "previous", "pre_answering", "wording_answer
 stelle = "einlesen"
 confirmed_claims = "einlesen"
 confirmed_details = "einlesen"
+replaced_claims = "einlesen"
 vorschlag = ["auswahl", "previous", "release"]
 bogen = ["auswahl", "previous"]
 fassung = "auswahl_ablage"
@@ -1993,7 +2022,8 @@ context = [
   { use = "letter_changes" }, { use = "reworded_answers" },
   { use = "missing_confirmed" },
   { use = "confirmation_findings" }, { use = "hint_findings" },
-  { use = "unsupported_claims" }, { use = "resume_changes" },
+  { use = "unsupported_claims" }, { use = "replaced_claims" },
+  { use = "resume_changes" },
   { use = "freigabe_anschreiben" }, { use = "open_findings" },
   { use = "blind_notes" }, { use = "blind_notice" },
   { use = "language_source" }, { use = "translations" },
@@ -2016,6 +2046,9 @@ confirmation_findings = { from = ["release", "confirm_change", "confirm_letter"]
 # Freigabe; release nennt sie in den Streichbefunden gleich.
 claim_sources = "open_findings"
 resume_changes = { from = "auswahl_ablage", optional = true }
+# Abgelöste Angaben und ob der alte Wert noch in der gebauten Fassung steht.
+replaced_claims = "einlesen"
+fassung = "auswahl_ablage"
 # Die offenen Funde aller prüfenden Rollen, nummeriert; jeder Weg zur
 # Freigabe führt über open_findings, nach unclear bleibt die Liste gleich.
 open_findings = "open_findings"
@@ -2285,6 +2318,14 @@ source = "wording_answering"
 event = "done"
 target = "brief"
 hint = "Gewählte Fassung an den Schreiber"
+
+# Fassungen entstehen vor der neuen Auswahl; question_gate fragt danach nicht
+# erneut.
+[[transition]]
+source = "wording_answering"
+event = "reselect"
+target = "auswahl"
+hint = "Abgelöste Angaben vor dem Brief im Lebenslauf ersetzen"
 
 [[transition]]
 source = "wording_answering"

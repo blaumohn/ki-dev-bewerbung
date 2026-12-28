@@ -12,6 +12,7 @@ nicht.
 
 from .block_teile import befundliste, indented
 from .quotes import normalized, quoted_in
+from .replaced_claims import agreed_lines
 
 CLEAR = "clear"
 # Je Urteil mit Treffer, was die Fassung falsch macht.
@@ -143,7 +144,8 @@ def concerns_to_check(turn):
     """Je Antwort mit Einwand Frage, Vorschlag, Einwand und Fassungen.
 
     ``criticized``, ``remedy`` und ``intent`` bleiben aus: Die Rolle soll
-    selbst urteilen.
+    selbst urteilen. Hat der Mensch die Angabe des Vorschlags abgelöst,
+    stehen statt seiner der neue und der alte Wert da.
     """
     lines = ["", "## Einwände und Fassungen"]
     for wording in turn.data["pre_wordings"]:
@@ -153,8 +155,9 @@ def concerns_to_check(turn):
         lines += [
             "", f"### Frage {wording['number']}",
             "", *indented(draft["question"]),
-            "", "Gewählter Vorschlag:", "", *indented(draft["answer"]),
-            "", "Einwand des Menschen gegen diesen Vorschlag:",
+            *_criticized_lines(
+                wording["number"], draft, turn.data["replaced_claims"],
+            ),
             "", *indented(draft["concern"]),
         ]
         for version in wording["versions"]:
@@ -163,6 +166,18 @@ def concerns_to_check(turn):
                 "", *indented(version["wording"]),
             ]
     return lines
+
+
+def _criticized_lines(number, draft, replaced):
+    """Wogegen sich der Einwand richtet, darunter sein Name."""
+    if agreed := agreed_lines(number, replaced):
+        return [
+            *agreed, "", "Einwand des Menschen gegen die abgelöste Angabe:",
+        ]
+    return [
+        "", "Gewählter Vorschlag:", "", *indented(draft["answer"]),
+        "", "Einwand des Menschen gegen diesen Vorschlag:",
+    ]
 
 
 def concern_check_findings(turn):

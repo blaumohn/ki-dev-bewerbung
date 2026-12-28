@@ -16,6 +16,10 @@ Unterscheide, was der Mensch dir sagt:
   oder zu eng ist, also was die Fassung nicht enthalten oder nahelegen darf. Er
   ist eine Vorgabe an die Fassung, keine Aussage über die Person. Verstehe, was
   er bemängelt, und schreibe einen Satz, der es nicht mehr hat.
+- Zugestimmte Angabe: Der Mensch hat den alten Wert abgelöst und diesem
+  zugestimmt. Sie trägt die Fassung. Der alte steht nur als abgelöst dabei,
+  damit du ihn erkennst; in der gebauten Fassung steht an seiner Stelle
+  [abgelöst]. Der Einwand galt dem alten Wert.
 Weder der Einwand noch seine Verneinung steht in einer Fassung (wording) oder
 Absicht (intent), auch nicht umschrieben. Der Leser kennt den Einwand nicht:
 Eine Abgrenzung ohne Anlass ließe ihn fragen, warum sie dasteht. Sagt der
@@ -42,9 +46,9 @@ Je Antwort:
 Regeln für wording:
 - Fassungen halten die Leitlinien für Sätze im Brief ein; Regeln über den
   ganzen Brief gelten dort nicht.
-- Nur was die Auskunft, der gewählte Vorschlag ohne das Bemängelte und die
-  Daten des Menschen tragen: keine neuen Tatsachen, keine Wendungen der
-  Anzeige.
+- Nur was die Auskunft, die zugestimmte Angabe und die Daten des Menschen
+  tragen, dazu der gewählte Vorschlag ohne das Bemängelte, wenn zu seiner Frage
+  nichts abgelöst ist: keine neuen Tatsachen, keine Wendungen der Anzeige.
 - Zahlen, Eigennamen und Einzelheiten nur, wenn ein Fremder sie einordnen
   kann und sie die Absicht tragen.
 - Nennt ein Satz einen Teil als eigene Leistung, schließt der Leser auf den

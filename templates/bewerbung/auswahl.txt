@@ -117,6 +117,16 @@ Regeln:
 - Stehen unten Befunde, behebe jeden davon.
 - Unter "Vom Menschen bestätigte Angaben" stehende Angaben darfst du wie
   Belege nutzen; sie gelten als belegt.
+- Stehen unten abgelöste Angaben, gehe von deiner letzten Auswahl aus und
+  bringe den Lebenslauf auf den jetzt gültigen Wert. Der alte Wert ist nie
+  Beleg, weder in vorschlag.aussagen noch in belege, auch wenn er in einer
+  Datei steht.
+  - Mit neuem Wert: Ersetze den alten über aenderungen, mit beleg
+    bestaetigt und dem neuen Wert im vollen Wortlaut als wert.
+  - Entfällt die Angabe ohne Ersatz, nimm sie heraus: Lass den Eintrag in
+    lebenslauf.auswahl aus seiner Liste weg, oder fasse den Text über
+    aenderungen ohne die Angabe neu, gestützt auf andere Belege.
+  - Geht beides nicht, lass die Stelle, wie sie ist; die Freigabe nennt sie.
 - Offene Aussagen in der Dateiliste hat der Mensch nicht bestätigt: Sie sind
   nie Beleg, nur Vorschlag einer Vorabfrage. Übernimm nichts daraus.
 - Lege keine Dateien an; das macht der Ablauf.

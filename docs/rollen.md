@@ -51,7 +51,10 @@ Die Rollen im Einzelnen:
   Antwort zwei Fassungen mit Absicht und Zitat der Anzeige vor. Ein Einwand
   ist für ihn eine Vorgabe an die Fassung, keine Aussage über dich: Er nennt,
   was der Einwand bemängelt (`criticized`) und wie jede Fassung es behebt
-  (`remedy`). Für Vorabfragen und Abstimmung bekommt er zu seinen Leitlinien
+  (`remedy`). Hast du eine Angabe
+  [abgelöst](bedienung.md), sieht er in der Abstimmung Belege und gebaute
+  Fassung ohne den alten Wert und wählt danach erneut aus. Für
+  Vorabfragen und Abstimmung bekommt er zu seinen Leitlinien
   die des Schreibers, denn seine Sätze können wörtlich in den Brief gehen.
 - `schreiber`: Stelle, gewählten Bogen, Belege und gebaute Fassung,
   nach einem Befund der Ablage oder einem Hinweis (und in einem
@@ -402,7 +405,8 @@ Kosten in Aufrufen der KI, alle zählen gegen `max_agent_calls`:
   (Auswähler, zweimal Leser ohne Vorwissen), mit mindestens einem Einwand 1
   mehr (Brief-Leser), nach einem Treffer der Einwandprüfung einmal 2 mehr
   (Auswähler, Brief-Leser), jede Neufrage nach einer unbrauchbaren Antwort,
-  auch der Einwandprüfung, 1; ohne eigenen Text und ohne Einwand 0;
+  auch der Einwandprüfung, 1; nach einer abgelösten Angabe 1 mehr (erneute
+  Auswahl vor dem Brief); ohne eigenen Text und ohne Einwand 0;
 - jede Korrekturrunde des Prüfers: 2 (Schreiber oder Korrektor, Prüfer);
   die beiden Leser ruft erst die Prüfung ohne Befund;
 - ein Alarm der Fragenliste: eine Korrektur, also 3 mehr (Schreiber,

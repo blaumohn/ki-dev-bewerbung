@@ -3,8 +3,6 @@
 import shlex
 from pathlib import Path
 
-import yaml
-
 from .anschreiben import zusammensetzen
 from .blind_blocks import (
     blind_findings,
@@ -14,7 +12,9 @@ from .blind_blocks import (
     blind_questions,
     decided_points,
 )
+from .block_teile import as_yaml as _als_yaml
 from .block_teile import befundliste as _befundliste
+from .block_teile import evidence_lines, resume_lines
 from .claim_blocks import (
     confirmation_findings,
     human_claims,
@@ -50,6 +50,7 @@ from .question_blocks import (
     questions,
 )
 from .reading import PAKETWURZEL
+from .replaced_claims import REPLACED_BLOCKS
 from .resume_blocks import job_title, language, resume_changes
 from .selection_blocks import selection_files
 from .translation import letter_sheets
@@ -99,10 +100,6 @@ def _gebautes_anschreiben(data):
     return zusammensetzen(boegen, anschreiben)
 
 
-def _als_yaml(daten):
-    return yaml.safe_dump(daten, allow_unicode=True, sort_keys=False)
-
-
 def _auswahl_befunde(turn):
     return _befundliste(
         "## Befunde zur letzten Auswahl", turn.data.get("auswahl_befunde")
@@ -133,8 +130,16 @@ def _brief_befunde(turn):
 
 
 def _letzte_auswahl(turn):
-    """Die letzte Antwort der Auswahl: nach einem Hinweis, nur prüfend."""
-    if not (turn.data.get("hinweise") or _behaelt_den_brief(turn)):
+    """Die letzte Antwort der Auswahl.
+
+    Sichtbar nach einem Hinweis, im nur prüfenden Lauf und wenn der Mensch
+    Angaben abgelöst hat.
+    """
+    data = turn.data
+    if not (
+        data.get("hinweise") or data["replaced_claims"]
+        or _behaelt_den_brief(turn)
+    ):
         return []
     kopf = "## Deine letzte Auswahl:"
     return [
@@ -152,18 +157,12 @@ def _bogen(turn):
 
 
 def _belege(turn):
-    return [
-        "", "## Belege", "",
-        _als_yaml(turn.data["vorschlag"]["aussagen"]),
-    ]
+    return evidence_lines(turn.data["vorschlag"]["aussagen"])
 
 
 def _fassung(turn):
     """Die gebaute Fassung, wie sie unter ``ausgabe/`` liegt."""
-    return [
-        "", "## Lebenslauf (gebaute Fassung)", "",
-        _als_yaml(turn.data["fassung"]),
-    ]
+    return resume_lines(turn.data["fassung"])
 
 
 def _letzter_sichtbar(turn):
@@ -230,8 +229,7 @@ def _ergebnis(turn):
     Er steht vor dem Anschreiben, das so den Schluss bildet.
     """
     zeilen = [
-        "", "## Belege", "",
-        _als_yaml(turn.data["vorschlag"]["aussagen"]),
+        *evidence_lines(turn.data["vorschlag"]["aussagen"]),
         "", "## Freie Texte", "", _als_yaml(turn.data["lebenslauf"]["frei"]),
     ]
     email = turn.data.get("email")
@@ -372,6 +370,7 @@ BLOCKS = {
     "texts_to_read": texts_to_read,
     "reading_findings": reading_findings,
     **CONCERN_BLOCKS,
+    **REPLACED_BLOCKS,
     **TRANSLATION_BLOCKS,
 }
 

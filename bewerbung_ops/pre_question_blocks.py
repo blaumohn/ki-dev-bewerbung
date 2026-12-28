@@ -10,12 +10,11 @@ dieses Modul kein ki_dev.
 
 from pathlib import Path
 
-import yaml
-
-from .block_teile import FORMER_WORDING, befundliste
+from .block_teile import FORMER_WORDING, befundliste, value_text
 from .block_teile import indented as _indented
 from .concerns import open_hit_lines, short_concern_lines
 from .quotes import normalized
+from .replaced_claims import agreed_lines
 from .reworded_answers import is_demoted
 from .stock_files import answers_line
 from .wording_reads import short_reading_lines
@@ -27,14 +26,6 @@ NO_REASON = (
 )
 OMITTED = "weggelassen: nimm dazu nichts an."
 NO_SUGGESTION = "Kein Vorschlag mit gültiger Fundstelle."
-
-
-def _value(value):
-    if isinstance(value, str):
-        return value
-    text = yaml.safe_dump(value, allow_unicode=True, sort_keys=False)
-    # Einen einzelnen Wert schließt YAML mit der Endmarke "..." ab.
-    return text.removesuffix("...\n").rstrip()
 
 
 EARLIER_RULES = """\
@@ -84,13 +75,18 @@ def proposed_questions(turn):
                 "", f"Vorschlag {choice}:",
                 "", *_indented(suggestion["text"]),
                 "", f"Fundstelle: {suggestion['origin']}",
-                "", *_indented(_value(suggestion["value"]), 8),
+                "", *_indented(value_text(suggestion["value"]), 8),
             ]
     return lines
 
 
 def answers_to_tune(turn):
-    """Jede Frage mit Vorschlägen und der Antwort des Menschen."""
+    """Jede Frage mit Vorschlägen und der Antwort des Menschen.
+
+    Hat der Mensch Angaben abgelöst, fehlen die Vorschläge zu jeder Frage:
+    Auch ein nicht gewählter könnte den alten Wert nennen.
+    """
+    replaced = turn.data["replaced_claims"]
     lines = ["", "## Fragen und Antworten des Menschen"]
     pairs = zip(
         turn.data["pre_questions"], turn.data["pre_drafts"], strict=True
@@ -100,22 +96,39 @@ def answers_to_tune(turn):
             "", f"Frage {number} ({question['kind']}):",
             "", *_indented(question["text"]),
         ]
-        for suggestion in question["suggestions"]:
-            lines += [
-                "", f"Vorschlag, Fundstelle {suggestion['origin']}:",
-                "", *_indented(suggestion["text"]),
-            ]
+        if not replaced:
+            lines += _suggestion_lines(question["suggestions"])
+        agreed = agreed_lines(number, replaced, ", abzustimmen")
+        lines += agreed
         if draft["answer"] is None:
             lines += ["", "Weggelassen; keine Abstimmung."]
             continue
-        lines += ["", _answer_label(draft), "", *_indented(draft["answer"])]
+        if not agreed:
+            lines += [
+                "", _answer_label(draft), "", *_indented(draft["answer"]),
+            ]
         if "concern" in draft:
-            lines += ["", CONCERN_LABEL, "", *_indented(draft["concern"])]
+            label = REPLACED_CONCERN_LABEL if agreed else CONCERN_LABEL
+            lines += ["", label, "", *_indented(draft["concern"])]
+    return lines
+
+
+def _suggestion_lines(suggestions):
+    lines = []
+    for suggestion in suggestions:
+        lines += [
+            "", f"Vorschlag, Fundstelle {suggestion['origin']}:",
+            "", *_indented(suggestion["text"]),
+        ]
     return lines
 
 
 CONCERN_LABEL = (
     "Einwand des Menschen gegen diesen Vorschlag (Vorgabe an die Fassung, "
+    "keine Aussage über die Person):"
+)
+REPLACED_CONCERN_LABEL = (
+    "Einwand des Menschen gegen die abgelöste Angabe (Vorgabe an die Fassung, "
     "keine Aussage über die Person):"
 )
 

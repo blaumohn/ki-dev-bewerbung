@@ -30,14 +30,20 @@ def _eingelesen(fall, inhalt):
     datei.write_text(yaml.safe_dump(inhalt), "utf-8")
 
 
-def _block(text):
-    """Text, Status und Quelle einer Aussage, wie jede Rolle sie sieht."""
-    return f"    {text}\n      Status: bestätigt\n      Quelle: Eigene Angabe"
+def _datei(fall):
+    """Der Inhalt von ``belegt.yaml``, auf den die Übergaben verweisen."""
+    datei = fall.ordner / "eingabe" / "aussagen" / "belegt.yaml"
+    return yaml.safe_load(datei.read_text("utf-8"))
+
+
+def _verweis(anzahl):
+    """Anfang der Verweiszeile; dahinter steht die Zeichenzahl."""
+    return f"- eingabe/aussagen/belegt.yaml ({anzahl} Angaben, "
 
 
 def test_eingelesene_angaben_sehen_alle_rollen(fall):
     _eingelesen(fall, [aussage("Alt.")])
-    angabe = _block("Alt.")
+    verweis = _verweis(1)
     zusatz = {"ziel": "brief", "befund": "Satz zwei ist zu lang."}
 
     status = _ask(
@@ -48,11 +54,12 @@ def test_eingelesene_angaben_sehen_alle_rollen(fall):
 
     assert status["state"] == "freigabe"
     assert all(
-        BLOCK in text and angabe in text
+        BLOCK in text and verweis in text and "Alt." not in text
         for rolle in (PRUEFER_TEXT, SCHREIBER_TEXT, KORREKTUR_TEXT)
         for text in fall.uebergaben(rolle)
     )
-    assert angabe in fall.uebergaben()[0]
+    assert verweis in fall.uebergaben()[0]
+    assert _datei(fall) == [aussage("Alt.")]
     assert not fall.confirmed_file.exists()
 
 
@@ -73,19 +80,18 @@ def test_zusatzfelder_sehen_schreiber_und_pruefer_nicht_der_leser(fall):
     status = _ask(fall, aussagen=[])
 
     assert status["state"] == "freigabe"
-    erwartet = [
-        f"    {MIT_FELDERN['text']}", "Umfang: grundentwurf",
-        "Quelle: Gespräch (transkript-0042)", "Projekt: Kiesel",
-        "Status: bestätigt",
-        "Zitat: Wir nehmen einen Automaten.",
-    ]
+    assert _datei(fall) == [MIT_FELDERN]
     for rolle in (SCHREIBER_TEXT, PRUEFER_TEXT):
-        for text in erwartet:
-            assert text in fall.uebergaben(rolle)[0], (rolle[:20], text)
+        uebergabe = fall.uebergaben(rolle)[0]
+        assert _verweis(1) in uebergabe
+        assert "- grundentwurf: eigener Grundentwurf" in uebergabe
+        assert MIT_FELDERN["text"] not in uebergabe
+        assert "transkript-0042" not in uebergabe
     leser = fall.uebergaben(BLIND_TEXT)
     assert leser
     for uebergabe in leser:
         assert "transkript-0042" not in uebergabe
+        assert "eingabe/aussagen" not in uebergabe
         assert "grundentwurf" not in uebergabe
 
 
@@ -109,10 +115,14 @@ def test_eingelesene_und_neue_angaben_zusammen(fall):
 
     assert _answer(fall, [1], rejected=[2])["state"] == "freigabe"
 
-    # In der Reihenfolge der Datei, dann die neue Angabe.
-    angaben = f"{_block('Alt.')}\n\n{_block('Zweit.')}\n\n    {UNBELEGT}"
-    assert angaben in fall.uebergaben(PRUEFER_TEXT)[1]
-    assert angaben in fall.uebergaben(KORREKTUR_TEXT)[0]
+    # Der Bestand als Verweis, die neue Angabe im Wortlaut.
+    for uebergabe in (
+        fall.uebergaben(PRUEFER_TEXT)[1], fall.uebergaben(KORREKTUR_TEXT)[0],
+    ):
+        _, _, angaben = uebergabe.partition(_verweis(2))
+        assert angaben.partition("\n")[2].startswith(f"\n    {UNBELEGT}")
+        assert "Zweit." not in uebergabe
+    assert [a["text"] for a in _datei(fall)] == ["Alt.", "Zweit."]
     assert _entries(fall) == [{"text": UNBELEGT}]
 
 

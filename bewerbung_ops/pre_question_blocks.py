@@ -8,6 +8,8 @@ Korrektor. Wie ``blocks`` importiert
 dieses Modul kein ki_dev.
 """
 
+from pathlib import Path
+
 import yaml
 
 from .block_teile import FORMER_WORDING, befundliste
@@ -15,6 +17,7 @@ from .block_teile import indented as _indented
 from .concerns import open_hit_lines, short_concern_lines
 from .quotes import normalized
 from .reworded_answers import is_demoted
+from .stock_files import answers_line
 from .wording_reads import short_reading_lines
 from .wordings import missing_text
 
@@ -34,24 +37,29 @@ def _value(value):
     return text.removesuffix("...\n").rstrip()
 
 
+EARLIER_RULES = """\
+Sie stehen in den YAML-Dateien des folgenden Ordners; spätere Dateinamen sind
+neuer. Felder je Eintrag: kind (motivation, evidence oder objection),
+question, answer, title (Titel der Bewerbung oder null) und, wenn der Mensch
+eine Fassung bestätigt hat, wording; wording geht answer vor. Suche dort nach
+kind und Begriffen der Stelle und lies jeden Treffer ganz; ein Text kann über
+mehrere Zeilen gehen. Als source nennst du answer oder wording im vollen
+Wortlaut."""
+
+
 def earlier_answers(turn):
-    """Antworten früherer Bewerbungen, älteste zuerst."""
+    """Verweis auf die Antworten früherer Bewerbungen; ohne welche nichts.
+
+    Ihr Wortlaut steht nur im Ordner (``stock_files``). Fehlt dort eine
+    Antwort der Laufdaten, hält ein ``ValueError`` den Lauf vor dem Aufruf.
+    """
     entries = turn.data["earlier_answers"]
     if not entries:
         return []
-    lines = ["", "## Frühere Antworten des Menschen"]
-    for entry in entries:
-        title = entry["title"] or "ohne Titel"
-        lines += [
-            "", f"{entry['kind']}, Bewerbung: {title}",
-            "", "Frage:", "", *_indented(entry["question"]),
-            "", "Antwort:", "", *_indented(entry["answer"]),
-        ]
-        if "wording" in entry:
-            lines += [
-                "", "Bestätigte Fassung:", "", *_indented(entry["wording"]),
-            ]
-    return lines
+    return [
+        "", "## Frühere Antworten des Menschen", "", EARLIER_RULES,
+        "", answers_line(Path.cwd(), entries),
+    ]
 
 
 def suggestion_findings(turn):

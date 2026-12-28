@@ -27,6 +27,7 @@ from wording_hilfen import (
     _zum_zweiten_halt,
 )
 
+from bewerbung_ops.entry_files import write_entries
 from bewerbung_ops.pre_question_blocks import earlier_answers
 from bewerbung_ops.pre_questions import (
     check_suggestions,
@@ -260,7 +261,7 @@ def test_number_without_own_text_is_unknown_at_second_halt(fall):
     assert _abgelegt(fall) is None
 
 
-def test_confirmed_wording_of_earlier_answer_is_a_source(tmp_path):
+def test_confirmed_wording_of_earlier_answer_is_a_source(tmp_path, monkeypatch):
     frueher = {
         "kind": "motivation", "question": "Warum?", "answer": STICHWORTE,
         "wording": FASSUNG, "title": None,
@@ -274,12 +275,16 @@ def test_confirmed_wording_of_earlier_answer_is_a_source(tmp_path):
         suggestion_rejections=0, projects={},
     )
     context.workdir = tmp_path
+    write_entries(tmp_path / "eingabe/antworten/0001.yaml", [frueher])
+    monkeypatch.chdir(tmp_path)
 
     (frage,) = check_suggestions(context)["pre_questions"]
 
     assert frage["suggestions"][0]["origin"] == "frühere Antwort"
     block = "\n".join(earlier_answers(context))
-    assert f"Bestätigte Fassung:\n\n    {FASSUNG}" in block
+    assert "- eingabe/antworten/ (1 Antworten in 1 Dateien, " in block
+    assert "wording geht answer vor" in block
+    assert FASSUNG not in block
 
 
 def test_stored_files_with_wording_are_read_again(tmp_path):

@@ -1,11 +1,14 @@
 """Kontextblöcke zu unbelegten und bestätigten Aussagen."""
 
+from pathlib import Path
+
 from .block_teile import FORMER_WORDING, befundliste
 from .claim_sources import source_of, source_text
 from .confirmed_entries import DETAIL_FIELDS, SCOPES
 from .objects import STATUS_LABELS
 from .quotes import normalized
 from .reworded_answers import former_texts
+from .stock_files import confirmed_line
 
 CLAIM_PLACES = {
     "brief": "Anschreiben oder E-Mail", "auswahl": "Belege oder Lebenslauf",
@@ -95,6 +98,19 @@ def confirmation_findings(turn):
 
 CONFIRMED_HEADING = "## Vom Menschen bestätigte Angaben; sie gelten als belegt"
 
+_SCOPE_MEANINGS = "\n".join(f"- {name}: {SCOPES[name]}" for name in SCOPES)
+
+STOCK_RULES = f"""\
+Die Angaben der folgenden Datei gehören zu diesem Abschnitt und gelten als
+belegt. Felder je Eintrag: text (die Angabe), status, quellen (titel, dazu
+fundstelle und zitat, der Wortlaut dort) und, soweit bekannt, projekt und
+umfang. Suche dort mit Begriffen der Stelle und deiner Aufgabe und lies jeden
+Treffer ganz; ein Text kann über mehrere Zeilen gehen. Suche dort, bevor du
+etwas als unbelegt meldest oder erfragst. Was in dieser Übergabe als früherer
+Wortlaut vermerkt ist, übernimmst du auch von dort nicht. Nenne eine Angabe
+nur in ihrem Umfang:
+{_SCOPE_MEANINGS}"""
+
 DETAIL_RULES = (
     "Unter einer Angabe stehen, soweit bekannt, Status, Projekt, Umfang, "
     "Quelle (Fundstelle) und Zitat (Wortlaut dort). Nenne sie nur in diesem Umfang."
@@ -112,30 +128,54 @@ def human_claims(turn):
 
 
 def confirmed_claims(turn):
-    """Angaben, die der Mensch bestätigt hat, jede eingerückt.
+    """Angaben, die der Mensch bestätigt hat: Verweis und Wortlaut.
 
-    Unter einem Text stehen Status und Zusatzfelder aus
-    ``confirmed_details``. Laufdaten von vor der Ablage haben keinen Status,
-    eine erst im Lauf bestätigte Angabe hat keine Zusatzfelder. Wer den Brief
-    schreibt, sieht an einem früheren Wortlaut einer Antwort den Vermerk, ihn
-    nicht zu übernehmen; belegt bleibt die Angabe.
+    Der Bestand aus der Ablage (Texte mit ``status`` in
+    ``confirmed_details``) wächst mit jeder Bewerbung; für ihn steht nur der
+    Verweis auf seine Datei (``stock_files``). Fehlt dort etwas, hält ein
+    ``ValueError`` den Lauf vor dem Aufruf. Im Wortlaut steht, was zum Lauf
+    gehört: im Lauf Bestätigtes, Angaben aus Läufen von vor der Ablage und
+    ein früherer Wortlaut einer Antwort.
     """
     claims = turn.data["confirmed_claims"]
-    details = turn.data["confirmed_details"]
     if not claims:
         return []
+    details = turn.data["confirmed_details"]
     former = _former_wordings(turn)
-    lines = ["", CONFIRMED_HEADING, ""]
+    stock = [text for text in claims if "status" in details.get(text, {})]
+    written = [
+        text for text in claims
+        if text not in stock or normalized(text) in former
+    ]
+    return [
+        "", CONFIRMED_HEADING, *_stock_lines(stock),
+        *_written_claims(written, details, former),
+    ]
+
+
+def _stock_lines(stock):
+    """Leseregel und Verweis auf die Datei; ohne Bestand nichts."""
+    if not stock:
+        return []
+    return ["", STOCK_RULES, "", confirmed_line(Path.cwd(), stock)]
+
+
+def _written_claims(claims, details, former):
+    """Jede Angabe eingerückt, darunter ihre Zusatzfelder.
+
+    Wer den Brief schreibt, sieht an einem früheren Wortlaut (``former``)
+    den Vermerk, ihn nicht zu übernehmen; belegt bleibt die Angabe.
+    """
+    lines = []
     if any(text in details for text in claims):
-        lines += [DETAIL_RULES, ""]
+        lines += ["", DETAIL_RULES]
     for text in claims:
-        lines += [f"    {line}" for line in text.splitlines()]
+        lines += ["", *(f"    {line}" for line in text.splitlines())]
         if normalized(text) in former:
             lines.append(f"      {FORMER_WORDING}")
         if text in details:
             lines += _detail_lines(details[text])
-        lines.append("")
-    return lines[:-1]
+    return lines
 
 
 # Die Zustände, in denen eine Rolle Sätze des Briefs schreibt.

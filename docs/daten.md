@@ -609,6 +609,15 @@ Aufruf der KI. Zeigt ein Verweis in der Datenbank ins Leere, bricht schon der
 Startbefehl ab. Enthält ein Zitat den Wortlaut einer
 abgelehnten Aussage, fehlt `zitat` hier; Titel und Fundstelle bleiben.
 
+Die Übergaben enthalten den Inhalt beider Dateien nicht, sondern je Datei eine
+Zeile mit Pfad und Zeichenzahl, bei `belegt.yaml` auch mit der Anzahl der
+Angaben. Die Rollen suchen dort gezielt, siehe
+[Bestand als Verweis](rollen.md#rollen-und-kosten). Dasselbe gilt für frühere
+Antworten auf Vorabfragen in `eingabe/antworten/`. Beide Bestände bleiben
+während des Laufs liegen: Fehlt `belegt.yaml`, der Ordner der Antworten oder
+darin ein Eintrag, den der Lauf kennt, hält der Lauf vor dem Aufruf, der darauf
+verweist, und nennt den Pfad.
+
 ## Projektdateien
 
 `python -m bewerbung projekte` speichert je eigenem Git-Repo ein Objekt der Art

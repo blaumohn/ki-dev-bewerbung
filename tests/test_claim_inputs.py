@@ -296,7 +296,7 @@ def _angaben_block(uebergabe):
 
 
 def test_lauf_belegt_aus_der_ablage_eines_zweiten_datenordners(tmp_path):
-    """Zwei Quellen; Schreiber und Prüfer sehen Text, Status und Quelle gleich."""
+    """Zwei Quellen; Schreiber und Prüfer bekommen denselben Verweis."""
     (tmp_path / "anwender").mkdir()
     anwender = Anwender(tmp_path / "anwender")
     kiesel = git_ordner(tmp_path / "repos/kiesel", {"a.md": f"{ZITAT}\n"})
@@ -337,11 +337,14 @@ def test_lauf_belegt_aus_der_ablage_eines_zweiten_datenordners(tmp_path):
         if u.startswith((SCHREIBER_TEXT.rstrip(), PRUEFER_TEXT.rstrip()))
     }
     (block,) = bloecke
-    assert block.endswith(
-        f"    {JA}\n      Status: bestätigt\n"
-        "      Quelle: Fundstelle in kiesel (a.md:1)\n"
-        f"      Zitat: {ZITAT}"
-    )
+    assert "- eingabe/aussagen/belegt.yaml (1 Angaben, " in block
+    assert JA not in block
+    datei = anwender.daten / "bewerbungen/0001/eingabe/aussagen/belegt.yaml"
+    (belegt,) = yaml.safe_load(datei.read_text("utf-8"))
+    assert (belegt["text"], belegt["status"]) == (JA, "bestaetigt")
+    assert belegt["quellen"] == [
+        {"titel": "Fundstelle in kiesel", "fundstelle": "a.md:1", "zitat": ZITAT},
+    ]
     (frage,) = _record(anwender, "0001")["data"]["pre_questions"]
     assert frage["suggestions"][0]["origin"] == "offene Aussage"
     arbeit = anwender.daten / "bewerbungen/0001"

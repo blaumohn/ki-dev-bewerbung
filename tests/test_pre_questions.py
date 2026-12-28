@@ -154,7 +154,8 @@ def test_later_run_offers_earlier_answer_as_source(fall):
 
     (uebergabe,) = fall.uebergaben(FRAGEN_TEXT)
     assert "## Frühere Antworten des Menschen" in uebergabe
-    assert frueher in uebergabe
+    assert "- eingabe/antworten/ (1 Antworten in 1 Dateien, " in uebergabe
+    assert frueher not in uebergabe
     assert "Fundstelle: frühere Antwort (Lernplattform)" in _message(fall)
 
 

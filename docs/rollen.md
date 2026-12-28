@@ -8,13 +8,35 @@ Zurück zum [README](../README.md).
 Das Profil nennt sieben Rollen, `uebersetzer` davon freiwillig. Jede
 sieht nur, was sie braucht;
 `auswaehler`, `schreiber` und `korrektor` dazu ihre
-[Leitlinien](daten.md#leitlinien):
+[Leitlinien](daten.md#leitlinien).
+
+**Bestand als Verweis.** Bestätigte Angaben und frühere Antworten werden mit
+jeder Bewerbung mehr; damit keine Übergabe mitwächst, steht dort je Bestand nur
+eine Zeile mit Pfad, Anzahl und Zeichenzahl samt Leseregel. Die Rolle sucht
+selbst mit Begriffen der Stelle und ihrer Aufgabe und liest die Treffer ganz:
+
+- Bestätigte Angaben aus der Ablage stehen in
+  [`eingabe/aussagen/belegt.yaml`](daten.md#aussagen-in-einer-bewerbung).
+  Den Verweis bekommen `auswaehler`, `schreiber`, `pruefer`, `korrektor` und
+  `letter_checker`. Im Wortlaut stehen daneben nur die Angaben, die du erst in
+  diesem Lauf bestätigst, bei `revise` die übernommenen Antworten und für
+  Schreiber und Korrektor ein früherer Wortlaut mit dem Vermerk, ihn nicht zu
+  übernehmen.
+- Frühere Antworten auf Vorabfragen stehen in `eingabe/antworten/`. Den Verweis
+  bekommt nur der `auswaehler` für die Vorabfragen.
+
+Fehlt die Datei, der Ordner oder darin ein Eintrag, den der Lauf kennt, hält der
+Lauf vor dem Aufruf und nennt den Pfad. Das Programm prüft Belege und
+Fundstellen weiter gegen den ganzen Bestand.
+
+Die Rollen im Einzelnen:
 
 - `auswaehler`: Stelle, die Liste der Lebenslauf-Fassungen und der
   Anschreiben-Bögen und, falls da, der
   [Projektdateien](daten.md#projektdateien) und der [offenen
   Aussagen](daten.md#aussagen-in-einer-bewerbung) mit Pfad und Zeichenzahl,
-  der Pfad des Schemas, die bestätigten Angaben, dazu Befunde zur letzten
+  der Pfad des Schemas, der Verweis auf die bestätigten Angaben, für die
+  Vorabfragen auch der auf die früheren Antworten, dazu Befunde zur letzten
   Auswahl und nach einem Hinweis die letzte Auswahl. Er liest gezielt: die
   gewählte Grundlage ganz, andere Fassungen und Bögen nach eigenem Urteil,
   ohne nach Sprache vorzufiltern. Er liest nur; die Shell (etwa Python und
@@ -56,8 +78,8 @@ sieht nur, was sie braucht;
   Freigabe. Bestätigst du sie dort nicht und verlangst eine Änderung, bleibt
   sie an der Freigabe, solange ihr Zitat in Anschreiben, E-Mail oder
   Lebenslauf steht, auch wenn der nächste Prüfer sie nicht mehr meldet.
-  Bestätigte Angaben gelten ihm als belegt; er sieht sie mit
-  demselben Wortlaut, Status und derselben Quelle wie der Schreiber. Ein Zitat aus einer
+  Bestätigte Angaben gelten ihm als belegt; er liest dieselbe Datei wie der
+  Schreiber, also denselben Wortlaut, Status und dieselbe Quelle. Ein Zitat aus einer
   Projektdatei gilt nur für das, was es sagt, nicht für deinen Anteil. Nach einer
   Streichung an der Freigabe sieht er die nicht bestätigten Aussagen mit
   derselben Quelle wie der Mensch und meldet einen Befund, wenn Brief oder

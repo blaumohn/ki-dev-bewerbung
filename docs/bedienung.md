@@ -291,7 +291,7 @@ mit einer Meldung wieder in `freigabe`, schreibt nichts und streicht
 nichts: Nicht genannt heißt nicht nein.
 
 Bestätigte Angaben gelten im Rest des Laufs als belegt: Prüfer, Auswahl,
-Schreiber und Korrektor sehen sie in einem eigenen Abschnitt. Das Paket
+Schreiber und Korrektor sehen sie im Wortlaut in einem eigenen Abschnitt. Das Paket
 legt sie je Bewerbung in `DATENORDNER/confirmed/NNNN.yaml` ab, einer Liste
 von Einträgen mit `text`. Den Pfad nennt `eingabe/ablauf.json` als
 `confirmed_file`. Ist eine vorhandene Datei dort ungültig, bricht der Lauf
@@ -305,8 +305,11 @@ Befehl brauchst du nicht. Danach entscheidet der Status:
 
 - **Bestätigt**: Die Aussage steht mit Status und Quellen in
   `eingabe/aussagen/belegt.yaml` und gilt von Anfang an als belegt, für
-  Auswahl, Schreiber, Prüfer und Korrektor. Bestätigst du im neuen Lauf
-  weitere, sehen spätere Übergaben beide zusammen.
+  Auswahl, Schreiber, Prüfer und Korrektor. Die Übergaben nennen nur Pfad,
+  Anzahl und Zeichenzahl der Datei; die Rollen suchen dort gezielt
+  ([Bestand als Verweis](rollen.md#rollen-und-kosten)). So bleibt die Übergabe
+  gleich lang, gleich wie viel du schon bestätigt hast. Bestätigst du im neuen
+  Lauf weitere, stehen sie in späteren Übergaben im Wortlaut daneben.
 - **Offen**: Sie steht in `eingabe/aussagen/offen.yaml` und kommt nur als
   Vorschlag einer Vorabfrage vor, nie als Beleg. Texte, die schon unter
   `antworten/` stehen, fehlen dort; der Auswähler sieht sie als frühere Antwort.
@@ -348,10 +351,10 @@ tragen, jedes ein nicht leerer Text:
   umfang: grundentwurf
 ```
 
-Auswahl, Schreiber, Prüfer, Prüfung des Briefs und Korrektor sehen unter dem
-Text der Angabe denselben Status, Projekt, Umfang, Titel und Fundstelle der
-ersten Quelle und ihr Zitat, damit sie deinen Beitrag im richtigen Umfang
-nennen. Der Leser ohne Vorwissen sieht sie nicht: Was er wissen soll, muss im
+Auswahl, Schreiber, Prüfer, Prüfung des Briefs und Korrektor lesen in
+`eingabe/aussagen/belegt.yaml` zu jeder Angabe denselben Status, Projekt,
+Umfang und dieselben Quellen mit Titel, Fundstelle und Zitat, damit sie deinen
+Beitrag im richtigen Umfang nennen. Der Leser ohne Vorwissen sieht sie nicht: Was er wissen soll, muss im
 Brief oder Lebenslauf stehen.
 
 Ist eine Datei im Eingang ungültig (kein YAML, fehlendes, leeres oder
@@ -362,7 +365,9 @@ ein Verweis ins Leere.
 
 Einen Lauf, der vor der Ablage begann und bei dir hält, setzt du fort wie
 bisher. Hält ein alter Lauf schon beim Einlesen, weil
-`eingabe/aussagen/belegt.yaml` fehlt, starte die Bewerbung neu.
+`eingabe/aussagen/belegt.yaml` fehlt, starte die Bewerbung neu. Fehlt die
+Datei erst später oder steht darin eine Angabe nicht mehr, die der Lauf kennt,
+hält er vor dem nächsten Aufruf, der auf sie verweist, und nennt den Pfad.
 
 **Vorabfragen.** Vor dem ersten Brief eines Laufs hält der Lauf einmal in
 `pre_question`. Eine frische Sitzung des Auswählers schlägt höchstens drei
@@ -466,7 +471,11 @@ einem Einwand steht in `answer` nur die bestätigte Fassung, weder der
 bemängelte Vorschlag noch der Einwand; so kommt beides in der nächsten
 Bewerbung nicht zurück. Der Startbefehl kopiert `antworten/*.yaml` ohne
 abgelehnte Aussagen nach `eingabe/antworten/`; die nächste Bewerbung schlägt
-eine passende Antwort als erste vor. Nach einer Korrektur der Auswahl oder
+eine passende Antwort als erste vor. Ihre Übergabe nennt nur den Ordner mit
+Anzahl und Zeichenzahl, und der Auswähler sucht dort nach Art der Frage und
+Begriffen der Stelle. Fehlt der Ordner oder eine Antwort, die der Lauf kennt,
+hält er vor dem Aufruf und nennt den Pfad; ohne frühere Antworten fehlt der
+Abschnitt. Nach einer Korrektur der Auswahl oder
 einem Hinweis fragt der Lauf nicht erneut. Ohne Anschreiben und bei `revise
 --nur-pruefen` oder `--brief` gibt es keine Vorabfragen.
 

@@ -27,6 +27,7 @@ from .schema import (
     verstoesse,
 )
 from .sprachen import DATUMSFELDER, SPRACHE_SCHEMA
+from .stock_files import ANSWERS_FOLDER
 from .store import hinweise_loeschen
 from .validierung import pruefen
 
@@ -92,8 +93,7 @@ def lesen(context):
     ablauf = _ablauf_lesen(context.workdir)
     confirmed, details = read_confirmed_claims(context.workdir)
     earlier = read_answers_dir(
-        Path(context.workdir) / EINGABE_ORDNER / "antworten",
-        f"{EINGABE_ORDNER}/antworten",
+        Path(context.workdir) / ANSWERS_FOLDER, ANSWERS_FOLDER,
     )
     _felder_pruefen(eingaben, bewerbung)
     schema = buendel_lesen(context.workdir)
